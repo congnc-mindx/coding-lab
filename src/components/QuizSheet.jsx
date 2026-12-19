@@ -53,8 +53,9 @@ export default function QuizSheet({ quiz, storeKey, title, classCode }) {
     const head = [`BÀI LÀM: ${title}`, `Lớp: ${classCode}`, `Họ tên: ${name || "(chưa ghi)"}`, `Thời gian nộp: ${new Date().toLocaleString("vi-VN")}`, ""];
     const body = quiz.questions.map((q) => {
       const v = ans[q.id];
-      if (q.type === "choice") return `Câu ${q.no} (${q.points}đ): ${v === undefined ? "(bỏ trống)" : `${LETTERS[v]}. ${q.options[v]?.text}`}`;
-      return `Câu ${q.no} (${q.points}đ):\n${v?.trim() ? v : "(bỏ trống)"}`;
+      const pts = q.points ? ` (${q.points}đ)` : "";
+      if (q.type === "choice") return `Câu ${q.no}${pts}: ${v === undefined ? "(bỏ trống)" : `${LETTERS[v]}. ${q.options[v]?.text}`}`;
+      return `Câu ${q.no}${pts}:\n${v?.trim() ? v : "(bỏ trống)"}`;
     });
     return [...head, ...body].join("\n\n");
   }, [ans, name, quiz, title, classCode]);
@@ -78,7 +79,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode }) {
           <span className="whitespace-nowrap font-display text-lg font-bold">Họ tên:</span>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Gõ tên của bạn" className="field !py-2 font-semibold" />
         </label>
-        <div className="text-sm font-semibold text-ink-soft">{quiz.questions.length} câu · {quiz.total} điểm</div>
+        <div className="text-sm font-semibold text-ink-soft">{quiz.questions.length} câu{quiz.total > 0 ? ` · ${quiz.total} điểm` : ""}</div>
       </div>
 
       <div className="no-print sticky top-[8.5rem] z-20">
@@ -105,7 +106,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode }) {
             className={`chunk scroll-mt-48 p-5 sm:p-6 ${answered ? "ring-4 ring-mint/30" : ""}`}>
             <div className="mb-2 flex items-center gap-2">
               <span className={`grid h-9 min-w-9 place-items-center rounded-xl border-2 border-ink px-2 font-display text-lg font-extrabold ${answered ? "bg-mint" : "bg-sun"}`}>{answered ? <Check size={18} /> : q.no}</span>
-              <span className="font-display text-xl font-bold">Câu {q.no}</span>
+              <span className="font-display text-xl font-bold">{q.type === "code" && /THỰC HÀNH/.test(q.prompt) ? "Thực hành" : `Câu ${q.no}`}</span>
               {q.points > 0 && <span className="rounded-full bg-violet-soft px-2 py-0.5 text-xs font-bold text-violet">{q.points} điểm</span>}
               <span className="ml-auto text-xs font-semibold text-ink-soft">{q.type === "choice" ? "Trắc nghiệm" : q.type === "code" ? "Viết code" : "Tự luận"}</span>
             </div>
