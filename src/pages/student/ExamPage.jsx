@@ -7,6 +7,8 @@ import useAsync from "../../hooks/useAsync";
 import { api, track } from "../../lib/store";
 import { checkpointOf } from "../../lib/constants";
 import Markdown from "../../components/Markdown";
+import QuizSheet from "../../components/QuizSheet";
+import { parseQuiz } from "../../lib/quiz";
 import Spinner from "../../components/Spinner";
 import NotFound from "./NotFound";
 
@@ -68,6 +70,7 @@ export default function ExamPage() {
   const start = () => { sessionStorage.setItem(startKey, "1"); setStarted(true); burst(); };
   const toggleFocus = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
   const low = left !== null && left <= 300;
+  const quiz = parseQuiz(paper.content);
 
   return (
     <div className="mx-auto max-w-4xl px-5 pt-6">
@@ -84,7 +87,7 @@ export default function ExamPage() {
           <motion.div key="pre" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }} className="chunk mt-6 p-6 sm:p-8">
             <h2 className="font-display text-2xl font-bold">Trước khi bắt đầu 💪</h2>
             <ul className="mt-3 space-y-2">
-              {["Đọc hết đề một lượt rồi mới bắt tay làm.", "Tự làm bằng sức mình — sai thì sửa, không sao cả!", "Lưu bài thường xuyên để không mất code.", paper.durationMin ? `Thời gian làm bài: ${paper.durationMin} phút, đồng hồ chạy khi bấm Bắt đầu.` : "Làm xong thì nộp theo hướng dẫn trong đề."].map((t, i) => (
+              {["Đọc hết đề một lượt rồi mới bắt tay làm.", "Tự làm bằng sức mình — sai thì sửa, không sao cả!", "Lưu bài thường xuyên để không mất code.", quiz ? `Đề có ${quiz.questions.length} câu, tổng ${quiz.total} điểm. Bài làm tự lưu, xong thì bấm Lưu bài làm.` : paper.durationMin ? `Thời gian làm bài: ${paper.durationMin} phút, đồng hồ chạy khi bấm Bắt đầu.` : "Làm xong thì nộp theo hướng dẫn trong đề."].map((t, i) => (
                 <motion.li key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08 }} className="flex gap-3">
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2 border-ink bg-mint font-display font-bold">{i + 1}</span><span className="pt-0.5">{t}</span>
                 </motion.li>
@@ -111,8 +114,8 @@ export default function ExamPage() {
               <button onClick={toggleFocus} className="btn btn-ghost !px-3 !py-2" title="Toàn màn hình">{focus ? <Shrink size={16} /> : <Expand size={16} />}</button>
               <button onClick={() => window.print()} className="btn btn-ghost !px-3 !py-2" title="In đề"><Printer size={16} /></button>
             </div>
-            <article className="chunk mt-4 p-6 sm:p-9" style={{ fontSize: `${size}rem` }}>
-              <Markdown>{paper.content}</Markdown>
+            <article className={quiz ? "mt-4" : "chunk mt-4 p-6 sm:p-9"} style={{ fontSize: `${size}rem` }}>
+              {quiz ? <QuizSheet quiz={quiz} storeKey={`lm-ans:${id}:${cp}`} title={paper.title} classCode={cls.code} /> : <Markdown>{paper.content}</Markdown>}
               {paper.attachmentUrl && (
                 <a href={paper.attachmentUrl} target="_blank" rel="noreferrer" className="btn btn-mint no-print mt-6"><FileDown size={18} /> Tải file đính kèm</a>
               )}

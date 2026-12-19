@@ -2,10 +2,11 @@ import {
   addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp,
   setDoc, Timestamp, where, writeBatch,
 } from "firebase/firestore";
-import { db, IS_DEMO, OWNER_UID, auth } from "./firebase";
+import { db, IS_DEMO, SALARY_OWNER_UID, getSalary } from "./firebase";
 import { DEFAULT_SITE, mergeSite } from "./defaults";
 import { ADMIN_DEFAULTS, mapCourse } from "./salarySync";
 import { DEMO_COURSES, DEMO_EXAMS } from "./demo";
+import { stripAnswers } from "./quiz";
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const now = () => Date.now();
@@ -66,7 +67,7 @@ const demoApi = {
 
 function paperOf(exam, open) {
   return {
-    examId: exam.id, open: !!open, title: exam.title || "", content: exam.content || "",
+    examId: exam.id, open: !!open, title: exam.title || "", content: stripAnswers(exam.content || ""),
     attachmentUrl: exam.attachmentUrl || "", durationMin: Number(exam.durationMin) || 0,
     group: exam.group || "", level: exam.level || "", checkpoint: exam.checkpoint || "", updatedAt: now(),
   };
@@ -148,10 +149,12 @@ const fireApi = {
     return s.docs.map((d) => ({ id: d.id, ...d.data(), at: toMs(d.data().at) }));
   },
   async syncFromSalary() {
-    const owner = OWNER_UID || auth.currentUser?.uid;
+    const sal = getSalary();
+    if (!sal) throw new Error("Chưa cấu hình VITE_SALARY_* trong .env.local");
+    if (sal.auth.currentUser?.uid !== SALARY_OWNER_UID) { const e = new Error("Cần đăng nhập Salary Tracker"); e.code = "salary/login"; throw e; }
     const [coursesSnap, settingsSnap, existing] = await Promise.all([
-      getDocs(collection(db, "users", owner, "courses")),
-      getDoc(doc(db, "users", owner, "settings", "income")),
+      getDocs(collection(sal.db, "users", SALARY_OWNER_UID, "courses")),
+      getDoc(doc(sal.db, "users", SALARY_OWNER_UID, "settings", "income")),
       this.listAllClasses(),
     ]);
     const catalog = settingsSnap.exists() ? settingsSnap.data().subjectCatalog : null;

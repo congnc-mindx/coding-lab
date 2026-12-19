@@ -1,3 +1,5 @@
+import trialPython from "../../exams/python-trial.json";
+
 const iso = (offsetWeeks) => {
   const d = new Date();
   d.setDate(d.getDate() - offsetWeeks * 7 - 1);
@@ -14,6 +16,7 @@ export const DEMO_COURSES = [
 ];
 
 export const DEMO_EXAMS = [
+  ...trialPython,
   {
     id: "e1", title: "Máy tính tiền trà sữa", group: "Python", level: "basic", checkpoint: "s5", difficulty: "easy", durationMin: 45, attachmentUrl: "",
     content: "## Đề bài\nViết chương trình hỏi **tên** và **số ly trà sữa** muốn mua, mỗi ly 25.000đ.\n\n1. In lời chào kèm tên.\n2. In tổng tiền phải trả.\n3. Nếu mua từ 3 ly trở lên, giảm 10%.\n\n> Gợi ý: dùng `input()`, `int()` và `if`.\n\n## Nộp bài\nLưu file tên `ten-cua-ban.py` và nộp theo hướng dẫn của thầy cô.",

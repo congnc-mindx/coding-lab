@@ -14,6 +14,9 @@ import { Drawer, Field, Seg, confirmBox } from "./ui";
 const BLANK = { title: "", group: "Python", level: "basic", checkpoint: "s5", difficulty: "medium", durationMin: 45, attachmentUrl: "", content: "## Đề bài\n\n\n## Yêu cầu\n1. \n2. \n\n## Nộp bài\n" };
 
 const SNIPPETS = [
+  [ListOrdered, "Câu trắc nghiệm", "\n### Câu 1 (1.0đ)\nNội dung câu hỏi?\n- [ ] Phương án A\n- [x] Phương án đúng\n- [ ] Phương án C\n- [ ] Phương án D\n"],
+  [Code2, "Câu viết code", "\n### Câu 2 (2.0đ) {code}\nYêu cầu viết chương trình...\n"],
+  [Pencil, "Câu tự luận", "\n### Câu 3 (1.0đ) {text}\nCâu hỏi...\n"],
   [Heading2, "Tiêu đề", "\n## Tiêu đề\n"],
   [List, "Danh sách", "\n- Ý 1\n- Ý 2\n"],
   [ListOrdered, "Các bước", "\n1. Bước 1\n2. Bước 2\n"],
@@ -71,7 +74,7 @@ function ExamEditor({ exam, onClose }) {
       <div className="mt-4"><Field label="File đính kèm (tuỳ chọn)" hint="Link Drive tới file mẫu, hình ảnh, project khởi đầu..."><input className="field" placeholder="https://..." value={f.attachmentUrl} onChange={set("attachmentUrl")} /></Field></div>
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
-        <span className="label !mb-0 mr-auto">Nội dung đề (Markdown)</span>
+        <span className="label !mb-0 mr-auto">Nội dung đề (Markdown) <span className="font-normal">— viết “### Câu N (xđ)” để thành bài làm tương tác; “- [x]” = đáp án đúng, học sinh không thấy</span></span>
         <Seg size="sm" value={view} onChange={setView} options={[{ id: "edit", label: "Soạn" }, { id: "split", label: "Song song" }, { id: "preview", label: "Xem trước" }]} />
       </div>
       {view !== "preview" && (

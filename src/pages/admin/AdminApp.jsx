@@ -3,7 +3,7 @@ import { NavLink, Route, Routes, Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { BarChart3, ExternalLink, FileText, LayoutTemplate, LogOut, RefreshCw, School, Menu, X } from "lucide-react";
-import { auth, IS_DEMO, isAdminUser } from "../../lib/firebase";
+import { auth, getSalary, HAS_SALARY, IS_DEMO, isAdminUser } from "../../lib/firebase";
 import { api } from "../../lib/store";
 import Logo from "../../components/Logo";
 import Spinner from "../../components/Spinner";
@@ -23,7 +23,12 @@ function Login({ onDemo }) {
   const [err, setErr] = useState("");
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setErr("");
-    try { await signInWithEmailAndPassword(auth, email.trim(), pw); }
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), pw);
+      // Cùng email/mật khẩu thì đăng nhập luôn Salary Tracker (chỉ dùng khi đồng bộ).
+      const sal = getSalary();
+      if (sal) await signInWithEmailAndPassword(sal.auth, email.trim(), pw).catch(() => {});
+    }
     catch (er) { setErr(er.code === "auth/too-many-requests" ? "Thử quá nhiều lần, đợi một lúc nhé." : "Email hoặc mật khẩu chưa đúng."); }
     setBusy(false);
   };
@@ -60,12 +65,40 @@ const NAV = [
   ["giao-dien", "Giao diện trang", LayoutTemplate],
 ];
 
+function SalaryLogin({ onDone, onClose }) {
+  const [email, setEmail] = useState("");
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setErr("");
+    try { await signInWithEmailAndPassword(getSalary().auth, email.trim(), pw); onDone(); }
+    catch { setErr("Email hoặc mật khẩu Salary Tracker chưa đúng."); }
+    setBusy(false);
+  };
+  return (
+    <div className="fixed inset-0 z-[90] grid place-items-center bg-ink/40 px-5">
+      <motion.form onSubmit={submit} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="chunk w-full max-w-sm p-6 shadow-chunk-lg">
+        <h3 className="font-display text-2xl font-extrabold">Đăng nhập Salary Tracker</h3>
+        <p className="mt-1 text-sm text-ink-soft">Chỉ dùng để đọc danh sách lớp khi đồng bộ.</p>
+        <div className="mt-4 space-y-3">
+          <input className="field" type="email" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input className="field" type="password" autoComplete="current-password" placeholder="Mật khẩu" value={pw} onChange={(e) => setPw(e.target.value)} required />
+        </div>
+        {err && <p className="mt-3 text-sm font-semibold text-coral">{err}</p>}
+        <div className="mt-5 flex gap-2"><button type="button" onClick={onClose} className="btn btn-ghost flex-1">Huỷ</button><button disabled={busy} className="btn btn-primary flex-1">{busy ? "Đang vào..." : "Đăng nhập & đồng bộ"}</button></div>
+      </motion.form>
+    </div>
+  );
+}
+
 function Shell({ user, onLogout }) {
   const [classes, setClasses] = useState([]);
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [askSalary, setAskSalary] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -82,7 +115,10 @@ function Shell({ user, onLogout }) {
       const r = await api.syncFromSalary();
       toast.ok(`Đồng bộ xong: ${r.added} lớp mới, ${r.updated} lớp cập nhật`);
       await reload();
-    } catch (er) { toast.err(er.code === "permission-denied" ? "Không đọc được salary-tracker — kiểm tra UID/Rules" : er.message); }
+    } catch (er) {
+      if (er.code === "salary/login") setAskSalary(true);
+      else toast.err(er.code === "permission-denied" ? "Không đọc/ghi được dữ liệu — kiểm tra UID và Rules của 2 project" : er.message);
+    }
     setSyncing(false);
   };
 
@@ -115,6 +151,7 @@ function Shell({ user, onLogout }) {
             </div>
           </div>
         </aside>
+        {askSalary && HAS_SALARY && <SalaryLogin onClose={() => setAskSalary(false)} onDone={() => { setAskSalary(false); sync(); }} />}
         {menu && <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" onClick={() => setMenu(false)} />}
         <main className="min-w-0">
           <div className="sticky top-0 z-30 flex items-center gap-2 border-b-2 border-ink bg-white px-4 py-2 lg:hidden">
@@ -145,7 +182,12 @@ export default function AdminApp() {
     return onAuthStateChanged(auth, (u) => setUser(u || null));
   }, []);
   if (user === undefined) return <div className="grid h-screen place-items-center"><Spinner /></div>;
-  const logout = async () => { if (IS_DEMO) { sessionStorage.removeItem("lm-demo-admin"); setUser(null); } else await signOut(auth); };
+  const logout = async () => {
+    if (IS_DEMO) { sessionStorage.removeItem("lm-demo-admin"); setUser(null); return; }
+    const sal = getSalary();
+    if (sal?.auth.currentUser) await signOut(sal.auth);
+    await signOut(auth);
+  };
   if (!user) return <Login onDemo={() => { sessionStorage.setItem("lm-demo-admin", "1"); setUser({ uid: "demo", email: "demo@local" }); }} />;
   if (!isAdminUser(user)) return (
     <div className="grid min-h-screen place-items-center px-5 text-center">

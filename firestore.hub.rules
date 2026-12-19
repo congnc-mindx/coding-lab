@@ -1,5 +1,8 @@
-// Dán các khối match này vào bên trong `match /databases/{database}/documents { ... }`
-// của file Rules hiện tại (cùng project với salary-tracker). Thay OWNER_UID.
+// Rules cho project Firebase RIÊNG của Lớp Mình. Thay OWNER_UID bằng UID admin của project này.
+// Project salary-tracker giữ nguyên Rules cũ (chủ tài khoản đọc users/{uid}/...).
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
 
 function isHubOwner() {
   return request.auth != null && request.auth.uid == "OWNER_UID";
@@ -38,4 +41,6 @@ match /hubEvents/{eventId} {
     && request.resource.data.checkpoint is string && request.resource.data.checkpoint.size() < 20
     && request.resource.data.at == request.time;
   allow read, delete: if isHubOwner();
+}
+  }
 }
