@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-display: "Baloo 2", "Be Vietnam Pro", system-ui, sans-serif;
+  --color-paper: #FFF8EE;
+  --color-cream: #FFF1DC;
+  --color-ink: #1E1B3A;
+  --color-ink-soft: #57537A;
+  --color-violet: #6C4CF1;
+  --color-violet-soft: #ECE7FF;
+  --color-sun: #FFC83D;
+  --color-mint: #2BD9A6;
+  --color-coral: #FF6B6B;
+  --color-sky: #3DB4FF;
+  --color-pink: #FF6B9A;
+  --shadow-chunk: 4px 4px 0 0 #1E1B3A;
+  --shadow-chunk-sm: 2px 2px 0 0 #1E1B3A;
+  --shadow-chunk-lg: 7px 7px 0 0 #1E1B3A;
+}
+
+html { scroll-behavior: auto; -webkit-tap-highlight-color: transparent; }
+html.big-text { font-size: 118%; }
+body { @apply bg-paper text-ink font-sans antialiased; }
+::selection { background: var(--color-sun); color: var(--color-ink); }
+
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+
+.chunk { @apply border-2 border-ink rounded-2xl bg-white shadow-chunk; }
+.chunk-sm { @apply border-2 border-ink rounded-xl bg-white shadow-chunk-sm; }
+.btn { @apply inline-flex items-center justify-center gap-2 font-semibold rounded-xl border-2 border-ink px-4 py-2.5 shadow-chunk-sm transition-[transform,box-shadow,background] duration-150 select-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed; }
+.btn:not(:disabled):hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 #1E1B3A; }
+.btn:not(:disabled):active { transform: translate(2px, 2px); box-shadow: 0 0 0 0 #1E1B3A; }
+.btn-primary { @apply bg-violet text-white; }
+.btn-sun { @apply bg-sun text-ink; }
+.btn-ghost { @apply bg-white text-ink; }
+.btn-mint { @apply bg-mint text-ink; }
+.btn-danger { @apply bg-coral text-white; }
+
+.field { @apply w-full rounded-xl border-2 border-ink/15 bg-white px-3 py-2.5 text-[15px] outline-none transition focus:border-violet focus:ring-4 focus:ring-violet/15; }
+.label { @apply block text-[13px] font-semibold text-ink-soft mb-1.5; }
+
+.dots-bg { background-image: radial-gradient(rgba(30,27,58,.11) 1.2px, transparent 1.2px); background-size: 22px 22px; }
+
+.marquee { display: flex; width: max-content; animation: marquee 32s linear infinite; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+.prose-exam h1, .prose-exam h2, .prose-exam h3 { @apply font-display font-bold leading-tight mt-6 mb-2; }
+.prose-exam h1 { @apply text-3xl; } .prose-exam h2 { @apply text-2xl; } .prose-exam h3 { @apply text-xl; }
+.prose-exam p { @apply my-3 leading-relaxed; }
+.prose-exam ul { @apply list-disc pl-6 my-3 space-y-1.5; }
+.prose-exam ol { @apply list-decimal pl-6 my-3 space-y-1.5; }
+.prose-exam li::marker { color: var(--color-violet); font-weight: 700; }
+.prose-exam code { @apply bg-violet-soft text-violet rounded-md px-1.5 py-0.5 text-[0.92em] font-mono; }
+.prose-exam pre { @apply bg-ink text-white rounded-xl p-4 my-4 overflow-x-auto text-sm; }
+.prose-exam pre code { @apply bg-transparent text-white p-0; }
+.prose-exam blockquote { @apply border-l-4 border-sun bg-cream rounded-r-xl px-4 py-2 my-4; }
+.prose-exam table { @apply w-full my-4 border-collapse text-sm; }
+.prose-exam th, .prose-exam td { @apply border-2 border-ink/10 px-3 py-2 text-left; }
+.prose-exam th { @apply bg-violet-soft; }
+.prose-exam a { @apply text-violet underline underline-offset-2 font-semibold; }
+.prose-exam img { @apply rounded-xl border-2 border-ink my-4 max-w-full; }
+.prose-exam > :first-child { @apply mt-0; }
+
+.scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(30,27,58,.2); border-radius: 99px; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .chunk { box-shadow: none; }
+}

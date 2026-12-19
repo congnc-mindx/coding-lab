@@ -1,0 +1,161 @@
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { NavLink, Route, Routes, Link } from "react-router-dom";
+import { motion } from "motion/react";
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { BarChart3, ExternalLink, FileText, LayoutTemplate, LogOut, RefreshCw, School, Menu, X } from "lucide-react";
+import { auth, IS_DEMO, isAdminUser } from "../../lib/firebase";
+import { api } from "../../lib/store";
+import Logo from "../../components/Logo";
+import Spinner from "../../components/Spinner";
+import { toast } from "../../components/Toaster";
+import Dashboard from "./Dashboard";
+import ClassesAdmin from "./ClassesAdmin";
+import ExamsAdmin from "./ExamsAdmin";
+import BuilderAdmin from "./BuilderAdmin";
+
+const AdminCtx = createContext(null);
+export const useAdmin = () => useContext(AdminCtx);
+
+function Login({ onDemo }) {
+  const [email, setEmail] = useState("");
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setErr("");
+    try { await signInWithEmailAndPassword(auth, email.trim(), pw); }
+    catch (er) { setErr(er.code === "auth/too-many-requests" ? "Thử quá nhiều lần, đợi một lúc nhé." : "Email hoặc mật khẩu chưa đúng."); }
+    setBusy(false);
+  };
+  return (
+    <div className="dots-bg grid min-h-screen place-items-center px-5">
+      <motion.form onSubmit={submit} initial={{ opacity: 0, y: 20, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} className="chunk w-full max-w-sm p-7 shadow-chunk-lg">
+        <div className="flex items-center gap-2"><Logo size={40} /><span className="font-display text-3xl font-extrabold">Quản trị</span></div>
+        <p className="mt-1 text-sm text-ink-soft">Chỉ tài khoản được chỉ định mới vào được.</p>
+        {IS_DEMO ? (
+          <>
+            <div className="mt-5 rounded-xl border-2 border-ink bg-sun px-3 py-2 text-sm font-semibold">Chưa cấu hình Firebase (.env.local) → đang chạy chế độ demo, dữ liệu lưu trong trình duyệt.</div>
+            <button type="button" onClick={onDemo} className="btn btn-primary mt-5 w-full">Vào thử chế độ demo</button>
+          </>
+        ) : (
+          <>
+            <div className="mt-5 space-y-3">
+              <input className="field" type="email" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <input className="field" type="password" autoComplete="current-password" placeholder="Mật khẩu" value={pw} onChange={(e) => setPw(e.target.value)} required />
+            </div>
+            {err && <p className="mt-3 text-sm font-semibold text-coral">{err}</p>}
+            <button disabled={busy} className="btn btn-primary mt-5 w-full">{busy ? "Đang vào..." : "Đăng nhập"}</button>
+          </>
+        )}
+        <Link to="/" className="mt-4 block text-center text-sm font-semibold text-ink-soft hover:text-violet">← Về trang học sinh</Link>
+      </motion.form>
+    </div>
+  );
+}
+
+const NAV = [
+  ["", "Báo cáo", BarChart3],
+  ["lop", "Lớp học & giao đề", School],
+  ["de", "Ngân hàng đề", FileText],
+  ["giao-dien", "Giao diện trang", LayoutTemplate],
+];
+
+function Shell({ user, onLogout }) {
+  const [classes, setClasses] = useState([]);
+  const [exams, setExams] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [menu, setMenu] = useState(false);
+
+  const reload = useCallback(async () => {
+    try {
+      const [c, e] = await Promise.all([api.listAllClasses(), api.listExams()]);
+      setClasses(c); setExams(e);
+    } catch (er) { toast.err(er.code === "permission-denied" ? "Không có quyền — kiểm tra Firestore Rules" : er.message); }
+    setLoading(false);
+  }, []);
+  useEffect(() => { reload(); }, [reload]);
+
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      const r = await api.syncFromSalary();
+      toast.ok(`Đồng bộ xong: ${r.added} lớp mới, ${r.updated} lớp cập nhật`);
+      await reload();
+    } catch (er) { toast.err(er.code === "permission-denied" ? "Không đọc được salary-tracker — kiểm tra UID/Rules" : er.message); }
+    setSyncing(false);
+  };
+
+  const ctx = { classes, setClasses, exams, setExams, reload, loading, user };
+  return (
+    <AdminCtx.Provider value={ctx}>
+      <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[250px_1fr]">
+        <aside className={`fixed inset-y-0 left-0 z-50 w-[250px] border-r-2 border-ink bg-white p-4 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${menu ? "translate-x-0" : "-translate-x-full"}`}>
+          <div className="flex items-center gap-2 px-1"><Logo size={34} /><span className="font-display text-2xl font-extrabold">Quản trị</span>
+            <button className="ml-auto lg:hidden" onClick={() => setMenu(false)}><X /></button></div>
+          {IS_DEMO && <div className="mt-3 rounded-lg bg-sun px-2 py-1 text-center text-xs font-bold">CHẾ ĐỘ DEMO</div>}
+          <nav className="mt-5 space-y-1">
+            {NAV.map(([to, label, Icon]) => (
+              <NavLink key={to} to={to} end onClick={() => setMenu(false)} className={({ isActive }) => `relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${isActive ? "text-ink" : "text-ink-soft hover:bg-cream"}`}>
+                {({ isActive }) => (<>
+                  {isActive && <motion.span layoutId="adm-nav" className="absolute inset-0 rounded-xl border-2 border-ink bg-violet-soft shadow-chunk-sm" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
+                  <Icon size={18} className="relative" /><span className="relative">{label}</span>
+                </>)}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="absolute inset-x-4 bottom-4 space-y-2">
+            <button onClick={sync} disabled={syncing} className="btn btn-sun w-full !text-sm">
+              <RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> {syncing ? "Đang đồng bộ..." : "Đồng bộ từ Salary Tracker"}
+            </button>
+            <a href="#/" target="_blank" rel="noreferrer" className="btn btn-ghost w-full !text-sm"><ExternalLink size={16} /> Xem trang học sinh</a>
+            <div className="flex items-center gap-2 px-1 pt-1 text-xs text-ink-soft">
+              <span className="flex-1 truncate">{user.email || "demo"}</span>
+              <button onClick={onLogout} className="rounded-lg p-1.5 hover:bg-cream" title="Đăng xuất"><LogOut size={16} /></button>
+            </div>
+          </div>
+        </aside>
+        {menu && <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" onClick={() => setMenu(false)} />}
+        <main className="min-w-0">
+          <div className="sticky top-0 z-30 flex items-center gap-2 border-b-2 border-ink bg-white px-4 py-2 lg:hidden">
+            <button onClick={() => setMenu(true)} className="rounded-lg p-1.5 hover:bg-cream"><Menu /></button>
+            <span className="font-display text-xl font-extrabold">Quản trị</span>
+          </div>
+          {loading ? <div className="py-24"><Spinner /></div> : (
+            <div className="mx-auto max-w-7xl p-4 sm:p-6">
+              <Routes>
+                <Route index element={<Dashboard onSync={sync} syncing={syncing} />} />
+                <Route path="lop" element={<ClassesAdmin onSync={sync} syncing={syncing} />} />
+                <Route path="de" element={<ExamsAdmin />} />
+                <Route path="giao-dien" element={<BuilderAdmin />} />
+              </Routes>
+            </div>
+          )}
+        </main>
+      </div>
+    </AdminCtx.Provider>
+  );
+}
+
+export default function AdminApp() {
+  const [user, setUser] = useState(undefined);
+  useEffect(() => {
+    document.title = "Quản trị – Lớp Mình";
+    if (IS_DEMO) { setUser(sessionStorage.getItem("lm-demo-admin") ? { uid: "demo", email: "demo@local" } : null); return; }
+    return onAuthStateChanged(auth, (u) => setUser(u || null));
+  }, []);
+  if (user === undefined) return <div className="grid h-screen place-items-center"><Spinner /></div>;
+  const logout = async () => { if (IS_DEMO) { sessionStorage.removeItem("lm-demo-admin"); setUser(null); } else await signOut(auth); };
+  if (!user) return <Login onDemo={() => { sessionStorage.setItem("lm-demo-admin", "1"); setUser({ uid: "demo", email: "demo@local" }); }} />;
+  if (!isAdminUser(user)) return (
+    <div className="grid min-h-screen place-items-center px-5 text-center">
+      <div className="chunk max-w-sm p-7">
+        <div className="text-5xl">🚫</div>
+        <h1 className="mt-2 font-display text-3xl font-extrabold">Không có quyền</h1>
+        <p className="mt-1 text-sm text-ink-soft">Tài khoản {user.email} không nằm trong danh sách quản trị.</p>
+        <button onClick={logout} className="btn btn-ghost mt-5">Đăng xuất</button>
+      </div>
+    </div>
+  );
+  return <Shell user={user} onLogout={logout} />;
+}

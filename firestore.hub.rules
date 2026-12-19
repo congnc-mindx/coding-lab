@@ -1,0 +1,41 @@
+// Dán các khối match này vào bên trong `match /databases/{database}/documents { ... }`
+// của file Rules hiện tại (cùng project với salary-tracker). Thay OWNER_UID.
+
+function isHubOwner() {
+  return request.auth != null && request.auth.uid == "OWNER_UID";
+}
+
+match /hubSite/{docId} {
+  allow read: if true;
+  allow write: if isHubOwner();
+}
+
+match /hubResources/{docId} {
+  allow read: if true;
+  allow write: if isHubOwner();
+}
+
+match /hubExams/{docId} {
+  // Ngân hàng đề: chỉ chủ tài khoản xem được, học sinh không đọc trộm đề.
+  allow read, write: if isHubOwner();
+}
+
+match /hubClasses/{classId} {
+  allow read: if isHubOwner() || resource.data.published == true;
+  allow write: if isHubOwner();
+
+  match /papers/{checkpoint} {
+    // Đề đã giao: học sinh chỉ đọc được khi đề đang mở.
+    allow read: if isHubOwner() || resource.data.open == true;
+    allow write: if isHubOwner();
+  }
+}
+
+match /hubEvents/{eventId} {
+  allow create: if request.resource.data.keys().hasOnly(["type", "classId", "checkpoint", "at"])
+    && request.resource.data.type in ["view_class", "open_paper", "click_slides", "click_product", "click_resource", "search"]
+    && request.resource.data.classId is string && request.resource.data.classId.size() < 120
+    && request.resource.data.checkpoint is string && request.resource.data.checkpoint.size() < 20
+    && request.resource.data.at == request.time;
+  allow read, delete: if isHubOwner();
+}

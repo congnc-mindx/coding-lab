@@ -1,0 +1,180 @@
+import {
+  addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp,
+  setDoc, Timestamp, where, writeBatch,
+} from "firebase/firestore";
+import { db, IS_DEMO, OWNER_UID, auth } from "./firebase";
+import { DEFAULT_SITE, mergeSite } from "./defaults";
+import { ADMIN_DEFAULTS, mapCourse } from "./salarySync";
+import { DEMO_COURSES, DEMO_EXAMS } from "./demo";
+
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const now = () => Date.now();
+
+/* ---------------------------- Demo (localStorage) ---------------------------- */
+const KEY = "lop-minh-demo-v1";
+function loadDemo() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY));
+    if (raw) return raw;
+  } catch { /* bỏ qua */ }
+  return { site: DEFAULT_SITE, classes: {}, papers: {}, exams: Object.fromEntries(DEMO_EXAMS.map((e) => [e.id, { ...e, updatedAt: now() }])), resources: {}, events: [] };
+}
+let demo = loadDemo();
+const saveDemo = () => { try { localStorage.setItem(KEY, JSON.stringify(demo)); } catch { /* đầy bộ nhớ */ } };
+const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 120));
+
+const demoApi = {
+  getSite: () => wait(mergeSite(demo.site)),
+  saveSite: (site) => { demo.site = site; saveDemo(); return wait(true); },
+  listPublicClasses: () => wait(Object.values(demo.classes).filter((c) => c.published)),
+  getPublicClass: (id) => wait(demo.classes[id]?.published ? demo.classes[id] : null),
+  getPaper: (classId, cp) => { const p = demo.papers[`${classId}/${cp}`]; return wait(p?.open ? p : null); },
+  listResources: () => wait(Object.values(demo.resources)),
+  logEvent: (type, classId = "", checkpoint = "") => { demo.events.push({ id: uid(), type, classId, checkpoint, at: now() }); demo.events = demo.events.slice(-3000); saveDemo(); return Promise.resolve(); },
+
+  listAllClasses: () => wait(Object.values(demo.classes)),
+  saveClass: (id, patch) => { demo.classes[id] = { ...(demo.classes[id] || {}), ...patch, id, updatedAt: now() }; saveDemo(); return wait(demo.classes[id]); },
+  bulkUpdateClasses: (ids, patch) => { ids.forEach((id) => { if (demo.classes[id]) demo.classes[id] = { ...demo.classes[id], ...patch, updatedAt: now() }; }); saveDemo(); return wait(true); },
+  deleteClass: (id) => { delete demo.classes[id]; Object.keys(demo.papers).filter((k) => k.startsWith(`${id}/`)).forEach((k) => delete demo.papers[k]); saveDemo(); return wait(true); },
+  setAssignment: (classId, cp, exam, open) => {
+    const cls = demo.classes[classId];
+    if (!cls) return wait(false);
+    cls.assignments = { ...(cls.assignments || {}) };
+    if (!exam) { delete cls.assignments[cp]; delete demo.papers[`${classId}/${cp}`]; }
+    else {
+      cls.assignments[cp] = { examId: exam.id, open: !!open };
+      demo.papers[`${classId}/${cp}`] = paperOf(exam, open);
+    }
+    cls.updatedAt = now(); saveDemo(); return wait(cls);
+  },
+  listExams: () => wait(Object.values(demo.exams)),
+  saveExam: (exam) => {
+    const id = exam.id || uid();
+    demo.exams[id] = { ...exam, id, updatedAt: now() };
+    Object.values(demo.classes).forEach((c) => Object.entries(c.assignments || {}).forEach(([cp, a]) => {
+      if (a.examId === id) demo.papers[`${c.id}/${cp}`] = paperOf(demo.exams[id], a.open);
+    }));
+    saveDemo(); return wait(demo.exams[id]);
+  },
+  deleteExam: (id) => { delete demo.exams[id]; saveDemo(); return wait(true); },
+  saveResource: (r) => { const id = r.id || uid(); demo.resources[id] = { ...r, id }; saveDemo(); return wait(demo.resources[id]); },
+  deleteResource: (id) => { delete demo.resources[id]; saveDemo(); return wait(true); },
+  listEvents: (days = 30) => { const from = now() - days * 86400000; return wait(demo.events.filter((e) => e.at >= from)); },
+  syncFromSalary: () => mergeCourses(DEMO_COURSES, null, Object.values(demo.classes), (id, data) => { demo.classes[id] = { ...(demo.classes[id] || {}), ...data, id }; }).then((r) => { saveDemo(); return r; }),
+  resetDemo: () => { localStorage.removeItem(KEY); demo = loadDemo(); return wait(true); },
+};
+
+function paperOf(exam, open) {
+  return {
+    examId: exam.id, open: !!open, title: exam.title || "", content: exam.content || "",
+    attachmentUrl: exam.attachmentUrl || "", durationMin: Number(exam.durationMin) || 0,
+    group: exam.group || "", level: exam.level || "", checkpoint: exam.checkpoint || "", updatedAt: now(),
+  };
+}
+
+async function mergeCourses(courses, catalog, existing, write) {
+  const byId = new Map(existing.map((c) => [c.id, c]));
+  let added = 0; let updated = 0;
+  for (const course of courses) {
+    if (!course?.id || !course.code) continue;
+    const id = encodeURIComponent(course.id);
+    const mapped = { ...mapCourse(course, catalog), syncedAt: now() };
+    if (byId.has(id)) { updated++; await write(id, mapped, false); }
+    else { added++; await write(id, { ...ADMIN_DEFAULTS, ...mapped, createdAt: now() }, true); }
+  }
+  return { added, updated, total: courses.length };
+}
+
+/* --------------------------------- Firestore --------------------------------- */
+const snap = (s) => ({ id: s.id, ...s.data() });
+const toMs = (v) => (v?.toMillis ? v.toMillis() : v);
+
+const fireApi = {
+  async getSite() { const s = await getDoc(doc(db, "hubSite", "main")); return mergeSite(s.exists() ? s.data() : null); },
+  async saveSite(site) { await setDoc(doc(db, "hubSite", "main"), clean(site)); return true; },
+  async listPublicClasses() { const s = await getDocs(query(collection(db, "hubClasses"), where("published", "==", true))); return s.docs.map(snap); },
+  async getPublicClass(id) {
+    try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() ? snap(s) : null; } catch { return null; }
+  },
+  async getPaper(classId, cp) {
+    try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() && s.data().open ? s.data() : null; } catch { return null; }
+  },
+  async listResources() { const s = await getDocs(collection(db, "hubResources")); return s.docs.map(snap); },
+  async logEvent(type, classId = "", checkpoint = "") {
+    try { await addDoc(collection(db, "hubEvents"), { type, classId: String(classId).slice(0, 110), checkpoint: String(checkpoint).slice(0, 18), at: serverTimestamp() }); } catch { /* không chặn học sinh */ }
+  },
+
+  async listAllClasses() { const s = await getDocs(collection(db, "hubClasses")); return s.docs.map(snap); },
+  async saveClass(id, patch) { await setDoc(doc(db, "hubClasses", id), clean({ ...patch, updatedAt: now() }), { merge: true }); return { id, ...patch }; },
+  async bulkUpdateClasses(ids, patch) {
+    for (let i = 0; i < ids.length; i += 400) {
+      const b = writeBatch(db);
+      ids.slice(i, i + 400).forEach((id) => b.set(doc(db, "hubClasses", id), clean({ ...patch, updatedAt: now() }), { merge: true }));
+      await b.commit();
+    }
+    return true;
+  },
+  async deleteClass(id) {
+    const b = writeBatch(db);
+    ["s5", "s9", "s14", "trial"].forEach((cp) => b.delete(doc(db, "hubClasses", id, "papers", cp)));
+    b.delete(doc(db, "hubClasses", id));
+    await b.commit(); return true;
+  },
+  async setAssignment(classId, cp, exam, open) {
+    const b = writeBatch(db);
+    const cRef = doc(db, "hubClasses", classId);
+    const pRef = doc(db, "hubClasses", classId, "papers", cp);
+    if (!exam) { b.set(cRef, { assignments: { [cp]: deleteField() }, updatedAt: now() }, { merge: true }); b.delete(pRef); }
+    else { b.set(cRef, { assignments: { [cp]: { examId: exam.id, open: !!open } }, updatedAt: now() }, { merge: true }); b.set(pRef, paperOf(exam, open)); }
+    await b.commit(); return true;
+  },
+  async listExams() { const s = await getDocs(collection(db, "hubExams")); return s.docs.map(snap); },
+  async saveExam(exam, classes = []) {
+    const id = exam.id || doc(collection(db, "hubExams")).id;
+    const data = clean({ ...exam, id, updatedAt: now() });
+    const b = writeBatch(db);
+    b.set(doc(db, "hubExams", id), data);
+    classes.forEach((c) => Object.entries(c.assignments || {}).forEach(([cp, a]) => {
+      if (a?.examId === id) b.set(doc(db, "hubClasses", c.id, "papers", cp), paperOf(data, a.open));
+    }));
+    await b.commit(); return data;
+  },
+  async deleteExam(id) { await deleteDoc(doc(db, "hubExams", id)); return true; },
+  async saveResource(r) { const id = r.id || doc(collection(db, "hubResources")).id; await setDoc(doc(db, "hubResources", id), clean({ ...r, id })); return { ...r, id }; },
+  async deleteResource(id) { await deleteDoc(doc(db, "hubResources", id)); return true; },
+  async listEvents(days = 30) {
+    const from = Timestamp.fromMillis(now() - days * 86400000);
+    const s = await getDocs(query(collection(db, "hubEvents"), where("at", ">=", from)));
+    return s.docs.map((d) => ({ id: d.id, ...d.data(), at: toMs(d.data().at) }));
+  },
+  async syncFromSalary() {
+    const owner = OWNER_UID || auth.currentUser?.uid;
+    const [coursesSnap, settingsSnap, existing] = await Promise.all([
+      getDocs(collection(db, "users", owner, "courses")),
+      getDoc(doc(db, "users", owner, "settings", "income")),
+      this.listAllClasses(),
+    ]);
+    const catalog = settingsSnap.exists() ? settingsSnap.data().subjectCatalog : null;
+    const courses = coursesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const writes = [];
+    const result = await mergeCourses(courses, catalog, existing, (id, data) => { writes.push([id, data]); });
+    for (let i = 0; i < writes.length; i += 400) {
+      const b = writeBatch(db);
+      writes.slice(i, i + 400).forEach(([id, data]) => b.set(doc(db, "hubClasses", id), clean(data), { merge: true }));
+      await b.commit();
+    }
+    return result;
+  },
+  resetDemo: async () => true,
+};
+
+function clean(v) { return JSON.parse(JSON.stringify(v)); }
+
+export const api = IS_DEMO ? demoApi : fireApi;
+
+// Ghi sự kiện 1 lần/phiên cho mỗi khoá để số liệu không bị thổi phồng.
+export function track(type, classId = "", checkpoint = "") {
+  const k = `lm-ev:${type}:${classId}:${checkpoint}`;
+  try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch { /* ẩn danh */ }
+  api.logEvent(type, classId, checkpoint);
+}

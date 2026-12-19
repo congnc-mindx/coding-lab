@@ -1,0 +1,57 @@
+// Chuyển dữ liệu lớp của salary-tracker (users/{uid}/courses) sang lớp công khai.
+// Chỉ lấy thông tin lớp; tuyệt đối không mang dữ liệu lương, nhận xét học sinh.
+const DEFAULT_CATALOG = [
+  ["Scratch", ["SB", "SA", "SI"]],
+  ["Game", ["GB", "GA", "GI"]],
+  ["Python", ["PTB", "PTA", "PTI"]],
+  ["JavaScript", ["JSB", "JSA", "JSI"]],
+  ["Computer Science", ["CSB", "CSA", "CSI"]],
+  ["PRE", ["PREB", "PREA", "PREI"]],
+  ["ARM", ["ARM"]],
+].map(([name, codes]) => ({ name, subjects: codes.map((code) => ({ id: code, code })) }));
+
+const LEVEL_BY_SUFFIX = { B: "basic", A: "advanced", I: "intensive" };
+
+export function cleanCode(code) {
+  return String(code || "").trim().toUpperCase().split("-").filter((x) => !["C4K", "ROB"].includes(x)).join("-");
+}
+
+function flat(catalog) {
+  return (catalog?.length ? catalog : DEFAULT_CATALOG).flatMap((g) =>
+    (g.subjects || []).map((s) => ({ ...s, group: g.name })),
+  );
+}
+
+export function mapCourse(course, catalog) {
+  const subjects = flat(catalog);
+  const code = cleanCode(course.code);
+  let subject = subjects.find((s) => s.id === course.subject) || subjects.find((s) => s.code === String(course.subject || "").toUpperCase());
+  if (!subject) {
+    const hits = subjects.filter((s) => [s.code, ...(s.aliases || [])].some((t) => new RegExp(`(?:^|[\\s_-])${t}(?=\\d)`).test(code) || code.startsWith(t)));
+    subject = hits.sort((a, b) => b.code.length - a.code.length)[0];
+  }
+  const subjectCode = subject?.code || "";
+  const level = LEVEL_BY_SUFFIX[subjectCode.slice(-1)] || "";
+  return {
+    sourceId: course.id,
+    code,
+    group: subject?.group || "Khác",
+    subjectCode,
+    level,
+    campus: course.campus || "",
+    weekday: course.weekday ?? null,
+    startTime: course.startTime || "",
+    startDate: course.startDate || "",
+    totalSessions: Number(course.totalSessions) || 14,
+  };
+}
+
+export const ADMIN_DEFAULTS = {
+  strength: "average",
+  published: false,
+  slidesUrl: "",
+  productUrl: "",
+  resourceUrl: "",
+  noteForStudents: "",
+  assignments: {},
+};
