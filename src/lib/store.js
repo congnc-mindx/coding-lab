@@ -81,13 +81,13 @@ function paperOf(exam, open) {
   };
 }
 
-async function mergeCourses(courses, catalog, existing, write) {
+async function mergeCourses(courses, catalog, existing, write, holidays = []) {
   const byId = new Map(existing.map((c) => [c.id, c]));
   let added = 0; let updated = 0;
   for (const course of courses) {
     if (!course?.id || !course.code) continue;
     const id = encodeURIComponent(course.id);
-    const mapped = { ...mapCourse(course, catalog), syncedAt: now() };
+    const mapped = { ...mapCourse(course, catalog, holidays), syncedAt: now() };
     if (byId.has(id)) { updated++; await write(id, mapped, false); }
     else { added++; await write(id, { ...ADMIN_DEFAULTS, ...mapped, createdAt: now() }, true); }
   }
@@ -168,15 +168,17 @@ const fireApi = {
     if (!sal) throw new Error("Chưa cấu hình VITE_SALARY_* trong .env.local");
     if (sal.auth.currentUser?.uid !== SALARY_OWNER_UID) { const e = new Error("Cần đăng nhập Salary Tracker"); e.code = "salary/login"; throw e; }
     const tag = (where) => (e) => { if (e?.code === "permission-denied") e.code = `${where}/denied`; throw e; };
-    const [coursesSnap, settingsSnap] = await Promise.all([
+    const [coursesSnap, settingsSnap, holidaysSnap] = await Promise.all([
       getDocs(collection(sal.db, "users", SALARY_OWNER_UID, "courses")),
       getDoc(doc(sal.db, "users", SALARY_OWNER_UID, "settings", "income")),
+      getDocs(collection(sal.db, "users", SALARY_OWNER_UID, "holidays")).catch(() => ({ docs: [] })),
     ]).catch(tag("salary"));
+    const holidays = holidaysSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const existing = await this.listAllClasses().catch(tag("hub"));
     const catalog = settingsSnap.exists() ? settingsSnap.data().subjectCatalog : null;
     const courses = coursesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const writes = [];
-    const result = await mergeCourses(courses, catalog, existing, (id, data) => { writes.push([id, data]); });
+    const result = await mergeCourses(courses, catalog, existing, (id, data) => { writes.push([id, data]); }, holidays);
     for (let i = 0; i < writes.length; i += 400) {
       const b = writeBatch(db);
       writes.slice(i, i + 400).forEach(([id, data]) => b.set(doc(db, "hubClasses", id), clean(data), { merge: true }));

@@ -1,20 +1,20 @@
-// Ước tính buổi học hiện tại theo lịch tuần (1 buổi/tuần).
-// Lịch chính xác (nghỉ, dạy bù) nằm ở salary-tracker; ở đây chỉ để gợi ý.
-export function estimateSession(cls, now = new Date()) {
-  if (!cls?.startDate) return { session: 0, total: cls?.totalSessions || 14, finished: false, started: false };
-  const total = Number(cls.totalSessions) || 14;
-  const start = new Date(`${cls.startDate}T00:00:00`);
-  const days = Math.floor((now - start) / 86400000);
-  if (days < 0) return { session: 0, total, finished: false, started: false, startsIn: -days };
-  const raw = Math.floor(days / 7) + 1;
-  return { session: Math.min(raw, total), total, finished: raw > total, started: true };
+import { buildSessionDates, todayISO } from "./schedule";
+
+// Ngày các buổi: ưu tiên lịch đã đồng bộ từ Salary Tracker (có tính ngày nghỉ).
+export const sessionDatesOf = (cls) => (cls?.sessionDates?.length ? cls.sessionDates : buildSessionDates(cls));
+
+export function estimateSession(cls) {
+  const dates = sessionDatesOf(cls);
+  const total = dates.length || Number(cls?.totalSessions) || 14;
+  if (!dates.length) return { session: 0, total, finished: false, started: false };
+  const today = todayISO();
+  const done = dates.filter((d) => d <= today).length; // số buổi đã tới
+  return { session: done, total, started: done > 0, finished: today > dates[dates.length - 1] };
 }
 
 export function dateOfSession(cls, n) {
-  if (!cls?.startDate || !n) return null;
-  const d = new Date(`${cls.startDate}T00:00:00`);
-  d.setDate(d.getDate() + (n - 1) * 7);
-  return d;
+  const d = sessionDatesOf(cls)[n - 1];
+  return d ? new Date(`${d}T00:00:00`) : null;
 }
 
 export const fmtDate = (d) => (d ? d.toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit" }) : "");

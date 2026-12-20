@@ -190,7 +190,7 @@ function ClassEditor({ cls, onClose }) {
         <section className="chunk-sm grid gap-4 p-4 sm:grid-cols-2">
           <div className="sm:col-span-2 flex flex-wrap items-center gap-4">
             <Toggle checked={!form.hidden} onChange={(v) => setForm((f) => ({ ...f, hidden: !v }))} label={form.hidden ? "Đang ẩn với học sinh" : "Đang hiện với học sinh"} />
-            <span className="text-xs text-ink-soft">{form.group} · {form.campus} · {scheduleText(form)} · {p.finished ? "đã xong" : `~buổi ${p.session}/${p.total}`}</span>
+            <span className="text-xs text-ink-soft">{form.group} · {form.campus} · {scheduleText(form)} · {p.finished ? "đã xong" : `buổi ${p.session}/${p.total}`}</span>
           </div>
           {cls.manual && <>
             <Field label="Mã lớp"><input className="field uppercase" value={form.code} onChange={set("code")} /></Field>
@@ -329,7 +329,7 @@ export default function ClassesAdmin({ onSync, syncing }) {
                   </button>
                   <div className="hidden text-xs text-ink-soft lg:block">
                     <div>{c.campus} · {scheduleText(c)}</div>
-                    <div className="mt-1 flex items-center gap-2"><div className="h-1.5 w-20 overflow-hidden rounded-full bg-cream"><div className="h-full bg-violet" style={{ width: `${(Math.min(p.session, p.total) / p.total) * 100}%` }} /></div>{p.finished ? "Đã xong" : p.started ? `~B${p.session}/${p.total}` : "Chưa khai giảng"}</div>
+                    <div className="mt-1 flex items-center gap-2"><div className="h-1.5 w-20 overflow-hidden rounded-full bg-cream"><div className="h-full bg-violet" style={{ width: `${(Math.min(p.session, p.total) / p.total) * 100}%` }} /></div>{p.finished ? "Đã xong" : p.started ? `B${p.session}/${p.total}` : "Chưa khai giảng"}</div>
                   </div>
                   <div className="hidden lg:block"><Seg size="sm" value={c.strength || "average"} onChange={(v) => quickStrength(c, v)} options={STRENGTHS.map((s) => ({ id: s.id, label: s.label === "Trung bình" ? "TB" : s.label, color: s.color }))} /></div>
                   <div className="col-span-3 col-start-2 flex flex-wrap gap-1.5 lg:col-span-1 lg:col-start-auto">

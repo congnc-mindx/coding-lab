@@ -123,7 +123,7 @@ export default function ClassPage() {
           <p className="mt-2 font-mono text-sm text-ink-soft">{[cls.campus, scheduleText(cls), cls.startDate && `KG ${new Date(cls.startDate).toLocaleDateString("vi-VN")}`].filter(Boolean).join("  ·  ")}</p>
         </div>
         <div className="w-full sm:w-56">
-          <div className="flex justify-between font-mono text-xs text-ink-soft"><span>Tiến độ</span><span>{p.finished ? "xong" : `buổi ~${p.session}/${p.total}`}</span></div>
+          <div className="flex justify-between font-mono text-xs text-ink-soft"><span>Tiến độ</span><span>{p.finished ? "xong" : `buổi ${p.session}/${p.total}`}</span></div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-cream">
             <motion.div className="h-full rounded-full" style={{ background: g.color }} initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 1, ease: "easeOut" }} />
           </div>

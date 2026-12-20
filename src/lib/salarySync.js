@@ -22,7 +22,9 @@ function flat(catalog) {
   );
 }
 
-export function mapCourse(course, catalog) {
+import { buildSessionDates } from "./schedule";
+
+export function mapCourse(course, catalog, holidays = []) {
   const subjects = flat(catalog);
   const code = cleanCode(course.code);
   let subject = subjects.find((s) => s.id === course.subject) || subjects.find((s) => s.code === String(course.subject || "").toUpperCase());
@@ -43,6 +45,7 @@ export function mapCourse(course, catalog) {
     startTime: course.startTime || "",
     startDate: course.startDate || "",
     totalSessions: Number(course.totalSessions) || 14,
+    sessionDates: buildSessionDates({ ...course, sourceId: course.id }, holidays),
   };
 }
 

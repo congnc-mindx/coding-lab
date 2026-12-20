@@ -35,7 +35,7 @@ export default function ClassCard({ cls, preview }) {
             <div className="h-full rounded-full" style={{ width: `${pct}%`, background: g.color }} />
           </div>
           <div className="mt-1.5 flex justify-between font-mono text-[11px] text-ink-soft">
-            <span>{p.finished ? "đã xong khoá" : `buổi ~${p.session}/${p.total}`}</span>
+            <span>{p.finished ? "đã xong khoá" : `buổi ${p.session}/${p.total}`}</span>
             <span className="flex gap-2">
               {CHECKPOINTS.filter((c) => c.id !== "trial" || cls.assignments?.trial).map((cp) => {
                 const a = cls.assignments?.[cp.id];
