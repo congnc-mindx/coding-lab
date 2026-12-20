@@ -72,6 +72,8 @@ body { @apply bg-paper text-ink font-sans antialiased; font-feature-settings: "s
 
 .scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(22,24,29,.18); border-radius: 99px; }
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
 
 @media print {
   .no-print { display: none !important; }

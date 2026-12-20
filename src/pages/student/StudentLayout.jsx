@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useOutlet } from "react-router-dom";
+import { Menu, X } from "lucide-react";
 import { motion, useScroll } from "motion/react";
 import { SiteContext } from "../../hooks/useSite";
 import { api } from "../../lib/store";
@@ -47,8 +48,10 @@ function IntentModal() {
 
 function Nav({ brand }) {
   const [scrolled, setScrolled] = useState(false);
+  const [menu, setMenu] = useState(false);
   const nav = useNavigate();
   const { pathname } = useLocation();
+  useEffect(() => { setMenu(false); }, [pathname]);
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 8);
     on(); window.addEventListener("scroll", on, { passive: true });
@@ -78,8 +81,17 @@ function Nav({ brand }) {
           {route("/tai-lieu", "Tài liệu")}
           {route("/hoc-thu", "Học thử")}
           <button onClick={enter} className="btn btn-primary ml-2 py-2 text-sm">Vào lớp</button>
+          <button onClick={() => setMenu((m) => !m)} className="ml-1 grid h-10 w-10 place-items-center rounded-lg border border-line bg-white lg:hidden" aria-label="Menu" aria-expanded={menu}>{menu ? <X size={18} /> : <Menu size={18} />}</button>
         </div>
       </nav>
+      {menu && (
+        <div className="border-t border-line bg-paper px-5 pb-4 pt-2 lg:hidden" onClick={() => setMenu(false)}>
+          {[["/", "Trang chủ"], ["/hoc-thu", "Học thử"], ["/tai-lieu", "Tài liệu"], ["/hoc-thu/danh-gia", "Phiếu đánh giá trải nghiệm"]].map(([to, label]) => (
+            <Link key={to} to={to} className={`block rounded-lg px-3 py-3 font-semibold ${pathname === to ? "bg-white text-ink" : "text-ink-soft"}`}>{label}</Link>
+          ))}
+          {links.map(([id, label]) => <button key={id} onClick={() => go(id)} className="block w-full rounded-lg px-3 py-3 text-left font-semibold text-ink-soft">{label}</button>)}
+        </div>
+      )}
     </header>
   );
 }

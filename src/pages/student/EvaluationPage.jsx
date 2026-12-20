@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Download, FileText, Loader2 } from "lucide-react";
+import { ArrowLeft, Download, Loader2 } from "lucide-react";
 import { useSite } from "../../hooks/useSite";
 import { listAttempts } from "../../lib/attempts";
 import { levelOf } from "../../lib/constants";
@@ -65,7 +66,19 @@ export default function EvaluationPage() {
   const [f, setF] = useState(() => init(attempt));
   const [exporting, setExporting] = useState(false);
   const sheet = useRef(null);
+  const topRef = useRef(null); const endRef = useRef(null);
+  const [seen, setSeen] = useState({ top: true, end: false });
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => setSeen((v) => { const n = { ...v }; es.forEach((e) => { n[e.target === topRef.current ? "top" : "end"] = e.isIntersecting; }); return n; }));
+    if (topRef.current) io.observe(topRef.current); if (endRef.current) io.observe(endRef.current);
+    return () => io.disconnect();
+  }, []);
+  const bar = !seen.top && !seen.end;
   const choose = (v) => { setPick(v); setF(init(attempts.find((a) => String(a.at) === v) || null)); };
+  const picker = (
+    <Select value={pick} onChange={choose} placeholder="Phiếu trống"
+      options={[{ value: "", label: "Phiếu trống" }, ...attempts.map((a) => ({ value: String(a.at), label: `${a.name} · ${a.group}`, hint: `${fmt(a.score.total)}/${a.score.max} · ${new Date(a.at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}` }))]} />
+  );
   const total = f.marks.flat().filter(Boolean).length * 0.25;
   const lv = levelFor(total);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -114,18 +127,15 @@ export default function EvaluationPage() {
         <div className="flex-1">
           <p className="kicker">Sau buổi học thử</p>
           <h1 className="mt-2 font-display text-3xl font-extrabold">Phiếu đánh giá trải nghiệm</h1>
-          <p className="mt-1 text-sm text-ink-soft">Chọn ca làm bài để lấy điểm, chỉnh các tiêu chí rồi tải PDF.</p>
+          <p className="mt-1 text-sm text-ink-soft">Chọn ca làm bài để lấy điểm, chỉnh các tiêu chí rồi tải PDF ở cuối phiếu.</p>
         </div>
-        <a href="phieu-danh-gia-trai-nghiem.pdf" download className="btn btn-ghost"><FileText size={16} /> Mẫu trống</a>
-        <button onClick={download} disabled={exporting} className="btn btn-primary">{exporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Tải PDF</button>
       </div>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
+      <div ref={topRef} className="mt-5 flex flex-wrap items-center gap-3">
         <span className="text-sm font-semibold">Ca làm bài</span>
-        <div className="w-full max-w-md"><Select value={pick} onChange={choose} placeholder="Chưa có ca làm bài trên máy này"
-          options={[{ value: "", label: "Phiếu trống" }, ...attempts.map((a) => ({ value: String(a.at), label: `${a.name} · ${a.group}`, hint: `${fmt(a.score.total)}/${a.score.max} · ${new Date(a.at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}` }))]} /></div>
+        <div className="w-full max-w-md">{picker}</div>
       </div>
 
-      <div ref={sheet} className={`mt-5 bg-white p-8 ${exporting ? "" : "rounded-xl border border-line"}`} style={{ fontSize: 14, lineHeight: 1.6 }}>
+      <div ref={sheet} className={`mt-5 bg-white p-5 sm:p-10 ${exporting ? "" : "rounded-xl border border-line"}`} style={{ fontSize: 14, lineHeight: 1.6 }}>
         <h2 className="text-center font-display text-2xl font-extrabold tracking-tight">PHIẾU ĐÁNH GIÁ TRẢI NGHIỆM CODING</h2>
         <h3 className="mt-6 font-display text-base font-bold">A. THÔNG TIN HỌC VIÊN</h3>
         <div className="mt-2 grid gap-x-8 sm:grid-cols-2">
@@ -138,7 +148,7 @@ export default function EvaluationPage() {
 
         <h3 className="mt-6 font-display text-base font-bold">B. ĐÁNH GIÁ TƯ DUY, KỸ NĂNG</h3>
         <table className="mt-2 w-full border-collapse text-left">
-          <thead><tr className="border-b-2 border-ink text-xs uppercase tracking-wide"><th className="py-2">Tiêu chí đánh giá</th><th className="w-28 py-2 text-center">Chưa đạt / Đạt</th><th className="w-16 py-2 text-right">Điểm</th></tr></thead>
+          <thead><tr className="border-b-2 border-ink text-xs uppercase tracking-wide"><th className="py-2">Tiêu chí đánh giá</th><th className="w-24 py-2 text-center sm:w-28">Đánh giá</th><th className="hidden w-16 py-2 text-right sm:table-cell">Điểm</th></tr></thead>
           <tbody>
             {SECTIONS.map((s, si) => [
               <tr key={s.t}><td colSpan={3} className="pb-1 pt-4 font-bold">{s.t}</td></tr>,
@@ -150,7 +160,7 @@ export default function EvaluationPage() {
                     <td className="py-2 text-center">
                       <button type="button" onClick={() => toggle(si, i)} className={`rounded-md px-2.5 py-0.5 text-xs font-bold ${ok ? "bg-mint/20 text-[#167a5c]" : "bg-cream text-ink-soft"}`}>{ok ? "Đạt" : "Chưa đạt"}</button>
                     </td>
-                    <td className="py-2 text-right font-mono">{ok ? "0,25" : "0"}</td>
+                    <td className="hidden py-2 text-right font-mono sm:table-cell">{ok ? "0,25" : "0"}</td>
                   </tr>
                 );
               }),
@@ -167,6 +177,24 @@ export default function EvaluationPage() {
           : <textarea value={f.comment} onChange={set("comment")} rows={6} className="mt-2 w-full rounded-lg border border-line p-3 outline-none focus:border-ink" placeholder="Nhận xét về học viên…" />}
         <p className="mt-6 text-right text-xs text-ink-soft">{new Date().toLocaleDateString("vi-VN")} · {site.brand}</p>
       </div>
+
+      <div ref={endRef} className="mt-5 flex flex-wrap items-center justify-end gap-3">
+        <span className="text-sm text-ink-soft">Kiểm tra lại các tiêu chí và nhận xét trước khi tải.</span>
+        <button onClick={download} disabled={exporting} className="btn btn-primary w-full sm:w-auto">{exporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Tải PDF</button>
+      </div>
+
+      {/* Thanh dưới màn hình: hiện khi đang lướt giữa phiếu, thu lại ở đầu và cuối trang */}
+      <AnimatePresence>
+        {bar && (
+          <motion.div initial={{ y: 90 }} animate={{ y: 0 }} exit={{ y: 90 }} transition={{ type: "spring", stiffness: 380, damping: 34 }}
+            className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+            <div className="mx-auto flex max-w-4xl items-center gap-2">
+              <div className="min-w-0 flex-1">{picker}</div>
+              <button onClick={download} disabled={exporting} className="btn btn-primary shrink-0">{exporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}<span className="hidden sm:inline">Tải PDF</span></button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

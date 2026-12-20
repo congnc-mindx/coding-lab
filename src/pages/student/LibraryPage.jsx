@@ -4,8 +4,7 @@ import { useSite } from "../../hooks/useSite";
 import { LEVEL_SUFFIX, LEVELS, SUBJECT_GROUPS, SUBJECT_PREFIX, RESOURCE_KINDS } from "../../lib/constants";
 import { isRobotics } from "../../lib/subjects";
 import { track } from "../../lib/store";
-import { GroupEmoji } from "../../components/Badges";
-import { Select } from "../../components/ui";
+import SubjectChips from "../../components/SubjectChips";
 
 function Row({ href, icon: Icon, title, desc }) {
   if (!href) return (
@@ -29,16 +28,13 @@ export default function LibraryPage() {
   const group = SUBJECT_GROUPS.includes(params.get("mon")) ? params.get("mon") : SUBJECT_GROUPS[0];
   const robot = isRobotics({ code: SUBJECT_PREFIX[group] });
   return (
-    <div className="mx-auto max-w-6xl px-5 pt-10">
+    <div className="mx-auto max-w-6xl px-5 pt-8 sm:pt-10">
       <div className="mb-8 border-b border-line pb-5">
         <p className="kicker">Tài liệu</p>
-        <h1 className="mt-2 font-display text-4xl font-extrabold">Thư viện theo môn</h1>
+        <h1 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">Thư viện theo môn</h1>
         <p className="mt-2 max-w-2xl text-ink-soft">Chọn môn để lấy sách bài học, sản phẩm tham khảo và tài nguyên của từng khoá.</p>
       </div>
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <GroupEmoji group={group} size={40} />
-        <div className="w-60"><Select value={group} onChange={(v) => setParams({ mon: v }, { replace: true })} options={SUBJECT_GROUPS.map((g) => ({ value: g, label: g }))} /></div>
-      </div>
+      <div className="mb-6"><SubjectChips value={group} onChange={(v) => setParams({ mon: v }, { replace: true })} options={SUBJECT_GROUPS} /></div>
       <div className="grid gap-4 md:grid-cols-3">
         {LEVELS.map((l) => {
           const code = `${SUBJECT_PREFIX[group]}${LEVEL_SUFFIX[l.id]}`;

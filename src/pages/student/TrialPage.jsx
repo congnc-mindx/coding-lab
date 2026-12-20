@@ -6,7 +6,8 @@ import useAsync from "../../hooks/useAsync";
 import { api } from "../../lib/store";
 import { LEVELS, levelOf } from "../../lib/constants";
 import { GroupEmoji } from "../../components/Badges";
-import { Segmented, Select } from "../../components/ui";
+import { Segmented } from "../../components/ui";
+import SubjectChips from "../../components/SubjectChips";
 import Spinner from "../../components/Spinner";
 import { stagger } from "../../components/Reveal";
 
@@ -63,19 +64,21 @@ export default function TrialPage() {
     .sort((a, b) => a.group.localeCompare(b.group) || LEVELS.findIndex((l) => l.id === a.level) - LEVELS.findIndex((l) => l.id === b.level));
 
   return (
-    <div className="mx-auto max-w-6xl px-5 pt-10">
+    <div className="mx-auto max-w-6xl px-5 pt-8 sm:pt-10">
       <div className="mb-8 border-b border-line pb-5">
         <p className="kicker">Học thử</p>
-        <h1 className="mt-2 font-display text-4xl font-extrabold">Đề học thử theo môn</h1>
-        <div className="mt-2 flex flex-wrap items-end gap-3">
+        <h1 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">Đề học thử theo môn</h1>
+        <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end">
           <p className="max-w-2xl flex-1 text-ink-soft">Chọn môn và khoá, rồi chọn mức Dễ, Vừa hoặc Khó khi ghi tên. Không cần mã lớp.</p>
           <Link to="/hoc-thu/danh-gia" className="btn btn-ghost"><ClipboardCheck size={16} /> Phiếu đánh giá trải nghiệm</Link>
         </div>
       </div>
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="w-52"><Select value={group} onChange={(v) => { setGroup(v); setLevel("all"); }} options={[{ value: "all", label: "Mọi môn" }, ...groups.map((g) => ({ value: g, label: g }))]} /></div>
-        {levels.length > 1 && <Segmented value={level} onChange={setLevel} options={[{ id: "all", label: "Tất cả" }, ...levels]} />}
-        <span className="ml-auto font-mono text-xs text-ink-soft">{sets.length} bộ đề</span>
+      <div className="mb-6 space-y-3">
+        <SubjectChips value={group} onChange={(v) => { setGroup(v); setLevel("all"); }} options={groups} all="Tất cả" />
+        <div className="flex flex-wrap items-center gap-3">
+          {levels.length > 1 && <Segmented value={level} onChange={setLevel} options={[{ id: "all", label: "Mọi khoá" }, ...levels]} />}
+          <span className="ml-auto font-mono text-xs text-ink-soft">{sets.length} bộ đề</span>
+        </div>
       </div>
       {loading ? <Spinner /> : (
         <motion.div key={`${group}-${level}`} variants={stagger} initial="hidden" animate="show" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

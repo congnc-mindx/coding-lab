@@ -59,7 +59,7 @@ function Hero({ site, classes, preview }) {
   return (
     <section className="relative border-b border-line">
       <div className="grid-bg pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black_30%,transparent)]" />
-      <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-12 md:grid-cols-[1.2fr_1fr] md:pt-20">
+      <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-5 pb-16 pt-10 md:grid-cols-[1.2fr_1fr] md:pt-20 [&>*]:min-w-0">
         <div>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="kicker">{site.heroBadge}</motion.p>
           <motion.h1 initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
