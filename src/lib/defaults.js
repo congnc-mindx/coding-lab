@@ -1,7 +1,6 @@
 export const SECTION_META = {
-  classes: { label: "Tìm lớp" },
   journey: { label: "Lộ trình checkpoint" },
-  resources: { label: "Tài nguyên theo môn" },
+  resources: { label: "Thư viện tài liệu" },
   selfstudy: { label: "Tự học thêm" },
   faq: { label: "Hỏi nhanh – đáp gọn" },
   trial: { label: "Học thử" },
@@ -18,7 +17,6 @@ export const DEFAULT_SITE = {
   heroSubtitle: "Đề checkpoint, sách bài học và tài nguyên của từng lớp. Gõ mã lớp để vào xem.",
   announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra. Tự làm bài, sai thì sửa — cách làm cũng được tính điểm.", tone: "sun" },
   sections: [
-    { id: "classes", visible: true },
     { id: "trial", visible: true },
     { id: "journey", visible: true },
     { id: "resources", visible: true },

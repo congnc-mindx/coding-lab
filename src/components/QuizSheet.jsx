@@ -125,7 +125,7 @@ function Question({ q, value, onChange, canRun }) {
  * Bài làm: tách Phần 1 (trắc nghiệm) và Phần 2 (thực hành) thành 2 trang, nộp trực tiếp lên hệ thống.
  * onSubmit(answers) → Promise; không truyền onSubmit (thử đề) thì không nộp.
  */
-export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit, gradeNow, onFinish }) {
+export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit, gradeNow, gradeFirst, onFinish }) {
   const [ans, setAns] = useState(() => load(storeKey));
   const [done, setDone] = useState(() => load(`${storeKey}:done`));
   const [confirm, setConfirm] = useState(false);
@@ -175,8 +175,10 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
     setSending(true);
     try {
       const a = answers();
-      await onSubmit(a);
       let score = null;
+      // Bài kiểm tra của lớp: chấm ngay trên máy rồi nộp kèm điểm (quản trị vẫn chấm lại được).
+      if (gradeFirst) { setConfirm(false); setGrading(true); try { score = await gradeFirst(a); } catch { score = null; } }
+      try { await onSubmit(a, score); } finally { if (gradeFirst) setGrading(false); }
       if (gradeNow) { setConfirm(false); setGrading(true); try { score = await gradeNow(a); } catch { /* chấm sau */ } setGrading(false); }
       const d = { at: Date.now(), score }; setDone(d); localStorage.setItem(`${storeKey}:done`, JSON.stringify(d));
       toast.ok("Đã nộp bài");
@@ -207,23 +209,24 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
             <h2 className="font-display text-2xl font-extrabold">{pct >= 0.8 ? "Rất tốt!" : pct >= 0.5 ? "Làm tốt lắm!" : "Cố lên, bạn làm được mà!"}</h2>
             <p className="mt-1 text-ink-soft">{name} · {new Date(done.at).toLocaleString("vi-VN")}</p>
             {sc.note && <p className="mt-2 font-medium">{sc.note}</p>}
+            {sc.pending > 0 && <p className="mt-2 text-sm text-ink-soft">{sc.pending} câu tự luận sẽ được chấm thêm, điểm có thể thay đổi.</p>}
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-cream"><div className="h-full rounded-full bg-mint" style={{ width: `${Math.round(pct * 100)}%` }} /></div>
           </div>
         </div>
         <div className="grid grid-cols-4 border-t border-line sm:grid-cols-8">
           {quiz.questions.map((q) => {
-            const v = sc.per[q.id]; const full = v >= pointsOf(q); const zero = !v;
+            const v = sc.per[q.id]; const wait = v === null || v === undefined; const full = !wait && v >= pointsOf(q); const zero = !wait && !v;
             return (
               <div key={q.id} className="border-b border-r border-line px-3 py-3 text-center">
                 <p className="font-mono text-[11px] text-ink-soft">Câu {q.no}</p>
-                <p className={`mt-0.5 font-mono text-sm font-semibold ${full ? "text-mint" : zero ? "text-coral" : ""}`}>{fmtN(v || 0)}/{pointsOf(q)}</p>
+                <p className={`mt-0.5 font-mono text-sm font-semibold ${full ? "text-mint" : zero ? "text-coral" : ""}`}>{wait ? "chờ chấm" : `${fmtN(v)}/${pointsOf(q)}`}</p>
               </div>
             );
           })}
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 p-5">
           <button onClick={download} className="btn btn-ghost"><Download size={15} /> Tải bản sao bài làm</button>
-          <button onClick={retry} className="btn btn-primary">Làm lại đề</button>
+          {gradeNow && <button onClick={retry} className="btn btn-primary">Làm lại đề</button>}
         </div>
       </div>
     );

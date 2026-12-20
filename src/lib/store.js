@@ -1,6 +1,6 @@
 import {
   addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp,
-  increment, setDoc, Timestamp, where, writeBatch,
+  increment, limit, setDoc, Timestamp, where, writeBatch,
 } from "firebase/firestore";
 import { db, IS_DEMO, SALARY_OWNER_UID } from "./firebase";
 import { normalizeGroup } from "./constants";
@@ -32,6 +32,9 @@ const demoApi = {
   saveSite: (site) => { demo.site = site; saveDemo(); return wait(true); },
   listPublicClasses: () => wait(Object.values(demo.classes).map(fixClass).filter(isVisible)),
   getPublicClass: (id) => wait(isVisible(demo.classes[id]) ? demo.classes[id] : null),
+  findClassByCode: (code) => wait(Object.values(demo.classes).map(fixClass).find((c) => c.code === code && isVisible(c)) || null),
+  setStudentScore: (classId, key, cp, score) => { const s = demo.students?.[classId]?.[key]; if (s) { s.scores = { ...(s.scores || {}), [cp]: score }; saveDemo(); } return wait(true); },
+  setTeamPapers: (classId, list) => { list.forEach(({ teamId, exam, meta }) => { if (exam) demo.papers[`${classId}/s14-${teamId}`] = paperOf(exam, false, meta); else delete demo.papers[`${classId}/s14-${teamId}`]; }); saveDemo(); return wait(true); },
   getPaper: (classId, cp) => { const p = demo.papers[`${classId}/${cp}`]; return wait(paperOpen(p) ? p : null); },
   listResources: () => wait(Object.values(demo.resources)),
   getPresets: () => wait(demo.presets || {}),
@@ -73,7 +76,7 @@ const demoApi = {
     cls.assignments = { ...(cls.assignments || {}) };
     if (!exam) { if (meta.mode === "none") cls.assignments[cp] = { mode: "none" }; else delete cls.assignments[cp]; delete demo.papers[`${classId}/${cp}`]; }
     else {
-      cls.assignments[cp] = { examId: exam.id, open: !!open, mode: meta.mode || "auto", openAt: meta.openAt || null, closeAt: meta.closeAt || null, ver: exam.updatedAt || 0 };
+      cls.assignments[cp] = { examId: exam.id, open: !!open, mode: meta.mode || "auto", openAt: meta.openAt || null, closeAt: meta.closeAt || null, ver: exam.updatedAt || 0, pv: meta.pv || 0 };
       demo.papers[`${classId}/${cp}`] = paperOf(exam, open, meta);
     }
     cls.updatedAt = now(); saveDemo(); return wait(cls);
@@ -108,7 +111,7 @@ const demoApi = {
 function paperOf(exam, open, meta = {}) {
   return {
     examId: exam.id, open: !!open, openAt: meta.openAt || null, closeAt: meta.closeAt || null, title: exam.title || "", content: stripAnswers(exam.content || ""),
-    attachmentUrl: exam.attachmentUrl || "", durationMin: Number(exam.durationMin) || 0,
+    attachmentUrl: exam.attachmentUrl || "", durationMin: Number(exam.durationMin) || 0, key: hideKey(exam.content || ""),
     group: exam.group || "", level: exam.level || "", checkpoint: exam.checkpoint || "", updatedAt: now(),
   };
 }
@@ -137,6 +140,17 @@ const fireApi = {
   async listPublicClasses() { const s = await getDocs(query(collection(db, "hubClasses"), where("hidden", "==", false))); return s.docs.map(snap).filter(isVisible); },
   async getPublicClass(id) {
     try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() && isVisible(snap(s)) ? snap(s) : null; } catch { return null; }
+  },
+  // Tìm lớp theo đúng mã (không liệt kê các lớp khác).
+  async findClassByCode(code) {
+    try { const s = await getDocs(query(collection(db, "hubClasses"), where("hidden", "==", false), where("code", "==", code), limit(1))); const c = s.docs[0] ? snap(s.docs[0]) : null; return c && isVisible(c) ? c : null; } catch { return null; }
+  },
+  // Điểm (thang 10) hiện ở bảng xếp hạng trang lớp.
+  async setStudentScore(classId, key, cp, score) { try { await setDoc(doc(db, "hubClasses", classId, "students", key), { scores: { [cp]: score } }, { merge: true }); } catch { /* quản trị đồng bộ sau */ } return true; },
+  async setTeamPapers(classId, list) {
+    const b = writeBatch(db);
+    list.forEach(({ teamId, exam, meta }) => { const ref = doc(db, "hubClasses", classId, "papers", `s14-${teamId}`); if (exam) b.set(ref, withTs(paperOf(exam, false, meta))); else b.delete(ref); });
+    await b.commit(); return true;
   },
   async getPaper(classId, cp) {
     try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); const p = s.exists() ? unTs(s.data()) : null; return paperOpen(p) ? p : null; } catch { return null; }
@@ -195,7 +209,7 @@ const fireApi = {
     const pRef = doc(db, "hubClasses", classId, "papers", cp);
     if (!exam) { b.set(cRef, { assignments: { [cp]: meta.mode === "none" ? { mode: "none" } : deleteField() }, updatedAt: now() }, { merge: true }); b.delete(pRef); }
     else {
-      const a = { examId: exam.id, open: !!open, mode: meta.mode || "auto", openAt: meta.openAt || null, closeAt: meta.closeAt || null, ver: exam.updatedAt || 0 };
+      const a = { examId: exam.id, open: !!open, mode: meta.mode || "auto", openAt: meta.openAt || null, closeAt: meta.closeAt || null, ver: exam.updatedAt || 0, pv: meta.pv || 0 };
       b.set(cRef, { assignments: { [cp]: a }, updatedAt: now() }, { merge: true });
       b.set(pRef, withTs(paperOf(exam, open, meta)));
     }
@@ -286,6 +300,7 @@ export const api = {
   ...base,
   async listPublicClasses() { return (await previewOn()) ? (await base.listAllClasses()).filter(isActive) : base.listPublicClasses(); },
   async getPublicClass(id) { return (await previewOn()) ? base.getClassRaw(id) : base.getPublicClass(id); },
+  async findClassByCode(code) { return (await previewOn()) ? (await base.listAllClasses()).filter(isActive).find((c) => c.code === code) || null : base.findClassByCode(code); },
   async getPaper(classId, cp) { return (await previewOn()) ? base.getPaperRaw(classId, cp) : base.getPaper(classId, cp); },
   async getExam(id) { return (await adminReady()) ? base.getExam(id) : null; },
   async addTrialStat(id, bucket) { return isPreview() ? true : base.addTrialStat(id, bucket); },

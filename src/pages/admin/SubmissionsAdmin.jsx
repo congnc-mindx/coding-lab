@@ -95,7 +95,14 @@ export default function SubmissionsAdmin() {
     (trial ? api.listTrialSubs() : api.listSubmissions(classId)).then(setSubs).catch((e) => { toast.err(e.message); setSubs([]); });
   };
   useEffect(loadSubs, [classId, trial]); // eslint-disable-line react-hooks/exhaustive-deps
-  const saveG = (id, g) => (trial ? api.saveTrialGrade(id, g) : api.saveGrade(classId, id, g));
+  const saveG = async (id, g) => {
+    if (trial) return api.saveTrialGrade(id, g);
+    await api.saveGrade(classId, id, g);
+    // Cập nhật điểm (thang 10) ở bảng xếp hạng trang lớp.
+    const s = (subs || []).find((x) => x.id === id);
+    if (s && g.max) await api.setStudentScore(classId, s.studentKey, s.checkpoint, Math.round((g.total / g.max) * 100) / 10);
+    return true;
+  };
 
   const list = (subs || []).filter((s) => (trial ? trialExam === "all" || s.examId === trialExam : s.checkpoint === cp))
     .sort((a, b) => (trial ? (b.submittedAt || 0) - (a.submittedAt || 0) : a.name.localeCompare(b.name, "vi")));

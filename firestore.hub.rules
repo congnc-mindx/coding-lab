@@ -24,7 +24,9 @@ match /hubExams/{docId} {
 }
 
 match /hubClasses/{classId} {
-  allow read: if isHubOwner() || resource.data.hidden == false;
+  // Học sinh chỉ mở được lớp theo đường dẫn hoặc tìm đúng 1 lớp theo mã, không liệt kê được các lớp.
+  allow get: if isHubOwner() || resource.data.hidden == false;
+  allow list: if isHubOwner() || (resource.data.hidden == false && request.query.limit <= 1);
   allow write: if isHubOwner();
 
   // Danh sách học sinh: học sinh tự ghi tên ở checkpoint 1 (không sửa/xoá được), quản trị sửa phần còn lại.
@@ -35,13 +37,17 @@ match /hubClasses/{classId} {
       && request.resource.data.name.matches("^[\\p{L} ]+$")
       && request.resource.data.nameKey == studentId && studentId.size() <= 60
       && request.resource.data.order is int && request.resource.data.createdAt == request.time;
-    allow update, delete: if isHubOwner();
+    // Học sinh tự ghi điểm (thang 10) của một buổi vào bảng xếp hạng, mỗi buổi một lần; quản trị sửa lại được.
+    allow update: if isHubOwner() || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(["scores"])
+      && request.resource.data.scores.diff(resource.data.get("scores", {})).affectedKeys().size() == 1
+      && request.resource.data.scores.diff(resource.data.get("scores", {})).addedKeys().size() == 1);
+    allow delete: if isHubOwner();
   }
 
   // Bài nộp: học sinh nộp 1 lần (không sửa được), chỉ quản trị xem / chấm / xoá để cho làm lại.
   match /submissions/{subId} {
     allow read, update, delete: if isHubOwner();
-    allow create: if request.resource.data.keys().hasOnly(["studentKey", "name", "checkpoint", "examId", "answers", "leaves", "durationSec", "submittedAt"])
+    allow create: if request.resource.data.keys().hasOnly(["studentKey", "name", "checkpoint", "examId", "answers", "leaves", "durationSec", "submittedAt", "grade"])
       && subId == request.resource.data.studentKey + "_" + request.resource.data.checkpoint
       && request.resource.data.studentKey is string && request.resource.data.studentKey.size() <= 60
       && request.resource.data.name is string && request.resource.data.name.size() <= 40

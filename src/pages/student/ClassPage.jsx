@@ -51,36 +51,79 @@ function Ext({ href, label, onClick }) {
   return <a href={href} target="_blank" rel="noreferrer" onClick={onClick} className="inline-flex items-center gap-1 font-medium text-accent hover:underline">{label}<ArrowUpRight size={13} /></a>;
 }
 
+const fmt10 = (v) => (v === undefined || v === null ? null : Number.isInteger(v) ? String(v) : v.toFixed(1));
+const total10 = (r) => { const v = CLASS_CHECKPOINTS.map((c) => r.scores?.[c.id]).filter((x) => typeof x === "number"); return v.length ? v.reduce((t, x) => t + x, 0) : null; };
+
+function ScoreCells({ r }) {
+  return CLASS_CHECKPOINTS.map((c) => {
+    const v = fmt10(r.scores?.[c.id]);
+    return <td key={c.id} className="px-3 py-3 text-center font-mono text-sm">{v ? <span style={{ color: c.color }} className="font-semibold">{v}</span> : <span className="text-ink-soft/40">—</span>}</td>;
+  });
+}
+const ScoreHead = () => CLASS_CHECKPOINTS.map((c) => <th key={c.id} className="px-3 py-2.5 text-center" style={{ color: c.color }}>B{c.session}</th>);
+
+// Môn không thuyết trình: bảng điểm các checkpoint, xếp hạng theo tổng điểm giảm dần.
+function RankTable({ rows }) {
+  const list = [...rows].sort((a, b) => (total10(b) ?? -1) - (total10(a) ?? -1) || (a.order || 999) - (b.order || 999));
+  let rank = 0; let prev = null;
+  return (
+    <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-white">
+      <table className="w-full min-w-[520px] text-left text-sm">
+        <thead className="border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft">
+          <tr><th className="w-16 px-4 py-2.5">Hạng</th><th className="px-4 py-2.5">Học sinh</th><ScoreHead /><th className="px-4 py-2.5 text-right">Tổng</th></tr>
+        </thead>
+        <tbody>
+          {list.map((r, i) => {
+            const t = total10(r);
+            if (t !== prev) { rank = i + 1; prev = t; }
+            const medal = t !== null && rank <= 3 ? ["#E8B10E", "#A7A9AE", "#C97B43"][rank - 1] : null;
+            return (
+              <tr key={r.id} className="border-t border-line first:border-0">
+                <td className="px-4 py-3">{t === null ? <span className="font-mono text-ink-soft/40">—</span> : <span className="grid h-7 w-7 place-items-center rounded-full font-mono text-xs font-bold" style={medal ? { background: medal, color: "#fff" } : { background: "var(--color-cream)" }}>{rank}</span>}</td>
+                <td className="px-4 py-3 font-semibold">{r.name}</td>
+                <ScoreCells r={r} />
+                <td className="px-4 py-3 text-right font-mono font-bold">{t === null ? "—" : fmt10(t)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function ProjectsTable({ cls, students, present }) {
   const rows = students.filter((r) => r.name);
+  if (!present) return (
+    <section className="mt-12">
+      <Reveal><p className="kicker">03 — Cuối khoá</p><h2 className="mt-2 font-display text-2xl font-extrabold">Bảng điểm & xếp hạng</h2></Reveal>
+      <a href={SHOWDOWN_URL} target="_blank" rel="noreferrer" className="group mt-4 flex items-center gap-4 rounded-xl border border-ink bg-ink px-5 py-4 text-white transition hover:border-accent hover:bg-accent">
+        <Trophy size={22} className="shrink-0" />
+        <div className="min-w-0 flex-1"><p className="font-display text-lg font-bold">Coding Showdown Arena</p><p className="text-sm text-white/70">Môn này không thuyết trình, thi đấu cuối khoá trên Coding Showdown.</p></div>
+        <ArrowUpRight size={20} className="shrink-0 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+      </a>
+      {rows.length ? <RankTable rows={rows} /> : <p className="mt-4 rounded-xl border border-dashed border-line px-5 py-6 text-center text-sm text-ink-soft">Bảng điểm sẽ có sau bài checkpoint 1.</p>}
+      <p className="mt-2 font-mono text-xs text-ink-soft">Điểm thang 10, tự chấm khi nộp bài; câu tự luận được chấm thêm sau.</p>
+    </section>
+  );
   return (
     <section className="mt-12">
-      <Reveal><p className="kicker">03 — Cuối khoá</p><h2 className="mt-2 font-display text-2xl font-extrabold">{present ? "Sản phẩm & thứ tự thuyết trình" : "Sản phẩm cuối khoá"}</h2></Reveal>
-      {!present && (
-        <a href={SHOWDOWN_URL} target="_blank" rel="noreferrer" className="group mt-4 flex items-center gap-4 rounded-xl border border-ink bg-ink px-5 py-4 text-white transition hover:bg-accent hover:border-accent">
-          <Trophy size={22} className="shrink-0" />
-          <div className="min-w-0 flex-1"><p className="font-display text-lg font-bold">Coding Showdown Arena</p><p className="text-sm text-white/70">Môn này không thuyết trình, thi đấu cuối khoá trên Coding Showdown.</p></div>
-          <ArrowUpRight size={20} className="shrink-0 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-        </a>
-      )}
+      <Reveal><p className="kicker">03 — Cuối khoá</p><h2 className="mt-2 font-display text-2xl font-extrabold">Sản phẩm & thứ tự thuyết trình</h2></Reveal>
       {rows.length > 0 ? (
-        <div className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="hidden border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft sm:table-header-group">
-              <tr>{present && <th className="w-16 px-4 py-2.5">Lượt</th>}<th className="px-4 py-2.5">Học sinh</th><th className="px-4 py-2.5">Tên sản phẩm</th><th className="px-4 py-2.5">Bài thuyết trình</th><th className="px-4 py-2.5">Sản phẩm</th></tr>
+        <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-white">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead className="border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft">
+              <tr><th className="w-16 px-4 py-2.5">Lượt</th><th className="px-4 py-2.5">Học sinh</th><th className="px-4 py-2.5">Tên sản phẩm</th><th className="px-4 py-2.5">Bài thuyết trình</th><th className="px-4 py-2.5">Sản phẩm</th><ScoreHead /></tr>
             </thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={r.id} className="grid grid-cols-[3rem_1fr] gap-x-2 border-t border-line px-4 py-3 first:border-0 sm:table-row sm:px-0 sm:py-0">
-                  <td className={`row-span-3 font-mono font-semibold text-accent sm:px-4 sm:py-3 ${present ? "" : "sm:hidden"}`}>{String(i + 1).padStart(2, "0")}</td>
-                  <td className="font-semibold sm:px-4 sm:py-3">{r.name}</td>
-                  <td className="text-ink-soft sm:px-4 sm:py-3 sm:text-ink">{r.product || "—"}</td>
-                  <td className="hidden sm:table-cell sm:px-4 sm:py-3"><Ext href={r.slidesUrl} label="Mở bài thuyết trình" onClick={() => track("click_slides", cls.id)} /></td>
-                  <td className="hidden sm:table-cell sm:px-4 sm:py-3"><Ext href={r.productUrl} label="Xem sản phẩm" onClick={() => track("click_product", cls.id)} /></td>
-                  <td className="col-start-2 mt-1 flex gap-4 sm:hidden">
-                    <Ext href={r.slidesUrl} label="Thuyết trình" onClick={() => track("click_slides", cls.id)} />
-                    <Ext href={r.productUrl} label="Sản phẩm" onClick={() => track("click_product", cls.id)} />
-                  </td>
+                <tr key={r.id} className="border-t border-line first:border-0">
+                  <td className="px-4 py-3 font-mono font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
+                  <td className="px-4 py-3 font-semibold">{r.name}</td>
+                  <td className="px-4 py-3">{r.product || <span className="text-ink-soft/50">—</span>}</td>
+                  <td className="px-4 py-3"><Ext href={r.slidesUrl} label="Mở" onClick={() => track("click_slides", cls.id)} /></td>
+                  <td className="px-4 py-3"><Ext href={r.productUrl} label="Xem" onClick={() => track("click_product", cls.id)} /></td>
+                  <ScoreCells r={r} />
                 </tr>
               ))}
             </tbody>
@@ -93,7 +136,7 @@ function ProjectsTable({ cls, students, present }) {
   );
 }
 
-function TeamsSection({ teams }) {
+function TeamsSection({ cls, teams }) {
   const list = (teams || []).filter((t) => t.members?.length);
   return (
     <>
@@ -112,6 +155,19 @@ function TeamsSection({ teams }) {
               <ul className="mt-3 space-y-1.5">
                 {t.members.map((m) => <li key={m} className="text-[15px]">{m}</li>)}
               </ul>
+              {t.examId && (() => {
+                const open = isOpenNow({ examId: t.examId, openAt: t.openAt, closeAt: t.closeAt });
+                const c = CLASS_CHECKPOINTS.find((x) => x.id === "s14");
+                return (
+                  <div className="mt-4 border-t border-line pt-3">
+                    <p className="font-mono text-[11px] uppercase tracking-wide" style={{ color: c?.color }}>Đề buổi 14</p>
+                    <p className="mt-0.5 font-semibold">{t.examTitle || "Đề của nhóm"}</p>
+                    {open
+                      ? <Link to={`/lop/${cls.id}/de/s14-${t.id}`} className="btn btn-primary mt-3 w-full !py-2 text-sm">Làm đề của nhóm <ArrowRight size={15} /></Link>
+                      : <p className="mt-1 text-xs text-ink-soft">Đề mở trong buổi 14{t.openAt ? ` · ${fmtDate(new Date(t.openAt))}` : ""}</p>}
+                  </div>
+                );
+              })()}
             </motion.div>
           ))}
         </motion.div>
@@ -155,7 +211,7 @@ export default function ClassPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 pt-6">
-      <Link to="/" className="no-print inline-flex items-center gap-1.5 font-mono text-sm text-ink-soft hover:text-ink"><ArrowLeft size={15} /> tất cả lớp</Link>
+      <Link to="/" className="no-print inline-flex items-center gap-1.5 font-mono text-sm text-ink-soft hover:text-ink"><ArrowLeft size={15} /> trang chủ</Link>
 
       <section className="mt-6 flex flex-wrap items-end gap-6 border-b border-line pb-8">
         <GroupEmoji group={cls.group} size={64} />
@@ -192,7 +248,7 @@ export default function ClassPage() {
         {extra.map((r) => <LinkRow key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={`Tài liệu chung môn ${cls.group}`} onClick={() => track("click_resource", cls.id)} />)}
       </div>
 
-      {robot ? <TeamsSection teams={cls.teams} /> : <ProjectsTable cls={cls} students={students || []} present={hasPresentation(cls, presets)} />}
+      {robot ? <TeamsSection cls={cls} teams={cls.teams} /> : <ProjectsTable cls={cls} students={students || []} present={hasPresentation(cls, presets)} />}
 
       <Reveal className="no-print mt-10">
         <p className="max-w-2xl border-l-2 border-accent pl-4 text-sm leading-relaxed text-ink-soft">

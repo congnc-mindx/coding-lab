@@ -35,21 +35,28 @@ function noteFor(pct, stats) {
   return "Lần đầu làm chưa quen là bình thường. Xem lại các câu sai rồi bấm Làm lại đề, điểm sẽ lên ngay thôi!";
 }
 
-// Học thử: chấm ngay trên máy học sinh (trắc nghiệm + chạy bộ test code).
-async function gradeTrial(key, answers, examId) {
+// Chấm ngay trên máy học sinh: trắc nghiệm so đáp án, code chạy bộ test. Câu tự luận để quản trị chấm.
+async function gradeWith(key, answers) {
   const full = parseQuiz(showKey(key));
   if (!full) return null;
   const auto = {};
   for (const q of full.questions.filter((x) => x.tests?.length)) {
     const r = await runTests(q, answers[q.id], runPython);
-    auto[q.id] = { passed: r.passed, total: r.total };
+    auto[q.id] = { passed: r.passed, total: r.total, details: r.details.map((d) => ({ ok: d.ok, reasons: d.reasons, out: String(d.out || "").slice(0, 300), error: d.error || null })) };
   }
   const sc = scoreSubmission(full, { answers, grade: { auto } });
+  return { ...sc, auto };
+}
+
+async function gradeTrial(key, answers, examId) {
+  const sc = await gradeWith(key, answers);
+  if (!sc) return null;
   Object.keys(sc.per).forEach((k) => { if (sc.per[k] === null) sc.per[k] = 0; });
   const pct = sc.max ? sc.total / sc.max : 0;
   const stats = await api.getTrialStats(examId);
   sc.note = noteFor(pct, stats);
   api.addTrialStat(examId, Math.round(pct * 10));
+  delete sc.auto;
   return sc;
 }
 
@@ -90,7 +97,9 @@ export default function ExamPage() {
   }, [examId, trialId, params.id, params.cp]);
   const id = trialId ? `trial-${trialId}` : examId ? `thu-${examId}` : params.id;
   const cp = trialId ? "trial" : data?.cp || params.cp || "s5";
-  const meta = checkpointOf(cp);
+  // Đề theo nhóm (môn robot, buổi 14): mã dạng s14-<nhóm>, vẫn tính là buổi 14.
+  const baseCp = String(cp).split("-")[0];
+  const meta = checkpointOf(baseCp);
   const back = trialId ? "/hoc-thu" : examId ? "/admin/de" : `/lop/${id}`;
   const startKey = `lm-start:${id}:${cp}`;
   // Đã bắt đầu (tải lại trang giữa chừng) hoặc đã nộp thì vào thẳng bài làm / kết quả.
@@ -127,6 +136,7 @@ export default function ExamPage() {
   const start = () => { document.documentElement.requestFullscreen?.().catch(() => {}); sessionStorage.setItem(startKey, "1"); sessionStorage.setItem(startKey + ":t", String(Date.now())); setStarted(true); };
   const toggleFocus = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
   const low = left !== null && left <= 300;
+  const secs = () => Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000);
   const quiz = parseQuiz(paper.content);
   const nChoice = quiz ? quiz.questions.filter((q) => q.type === "choice").length : 0;
   const nOther = quiz ? quiz.questions.length - nChoice : 0;
@@ -181,7 +191,7 @@ export default function ExamPage() {
                       options={DIFFICULTIES.map((d) => ({ id: d.id, label: d.label, color: d.color, disabled: !data.siblings.some((x) => x.difficulty === d.id), title: data.siblings.some((x) => x.difficulty === d.id) ? "" : "Chưa có đề mức này" }))} />
                   </div>
                 )}
-                <StudentPicker classId={params.id || id} cp={cp} save={!examId && !trialId} value={student} onChange={setStudent} />
+                <StudentPicker classId={params.id || id} cp={baseCp} save={!examId && !trialId} value={student} onChange={setStudent} />
                 <motion.button whileTap={{ scale: 0.98 }} onClick={start} disabled={!student} className="btn btn-sun mt-5 w-full py-3 text-base">
                   <Rocket size={17} /> Bắt đầu làm bài
                 </motion.button>
@@ -212,7 +222,13 @@ export default function ExamPage() {
                 canRun={["Python", "Computer Science"].includes(paper.group || cls.group)}
                 onFinish={() => setFinished(true)}
                 gradeNow={trialId && paper.key ? (answers) => gradeTrial(paper.key, answers, trialId) : null}
-                onSubmit={examId ? null : trialId ? (answers) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) }) : (answers) => api.submitExam(params.id, { studentKey: nameKey(student), name: student, checkpoint: cp, examId: paper.examId || "", answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) })} /> : <Markdown>{paper.content}</Markdown>}
+                gradeFirst={!trialId && !examId && paper.key ? (answers) => gradeWith(paper.key, answers) : null}
+                onSubmit={examId ? null : trialId ? (answers) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: secs() }) : async (answers, sc) => {
+                  const key = nameKey(student);
+                  const grade = sc ? { auto: sc.auto, total: sc.total, max: sc.max, pending: sc.pending, by: "auto" } : null;
+                  await api.submitExam(params.id, { studentKey: key, name: student, checkpoint: baseCp, examId: paper.examId || "", answers, leaves: guard.count, durationSec: secs(), ...(grade ? { grade } : {}) });
+                  if (sc?.max) api.setStudentScore(params.id, key, baseCp, Math.round((sc.total / sc.max) * 100) / 10);
+                }} /> : <Markdown>{paper.content}</Markdown>}
               {paper.attachmentUrl && (
                 <a href={paper.attachmentUrl} target="_blank" rel="noreferrer" className="btn btn-mint no-print mt-6"><FileDown size={18} /> Tải file đính kèm</a>
               )}

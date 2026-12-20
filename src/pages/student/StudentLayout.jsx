@@ -7,6 +7,43 @@ import { DEFAULT_SITE } from "../../lib/defaults";
 import { isPreview, stopPreview } from "../../lib/preview";
 import { scrollToId } from "../../components/SmoothScroll";
 import Logo from "../../components/Logo";
+import ClassCodeForm from "../../components/ClassCodeForm";
+import { Modal } from "../../components/ui";
+
+// Lần đầu vào trang: hỏi mục đích để đưa thẳng tới đúng chỗ.
+function IntentModal() {
+  const { pathname } = useLocation();
+  const nav = useNavigate();
+  const [open, setOpen] = useState(() => { try { return pathname === "/" && !localStorage.getItem("lm-intent") && !isPreview(); } catch { return false; } });
+  const [step, setStep] = useState("ask");
+  const close = (v) => { try { localStorage.setItem("lm-intent", v); } catch { /* ẩn danh */ } setOpen(false); };
+  const opts = [
+    { id: "class", t: "Vào lớp của mình", d: "Làm bài kiểm tra, xem sách bài học của lớp", act: () => setStep("code") },
+    { id: "trial", t: "Làm bài học thử", d: "Chọn môn, chọn mức đề rồi làm bài, có điểm ngay", act: () => { close("trial"); nav("/hoc-thu"); } },
+    { id: "lib", t: "Tìm tài liệu", d: "Sách bài học, sản phẩm tham khảo theo môn", act: () => { close("lib"); nav("/tai-lieu"); } },
+    { id: "look", t: "Xem quanh trang", d: "Tự do khám phá", act: () => close("look") },
+  ];
+  return (
+    <Modal open={open} width="max-w-md" onClose={() => close("look")} kicker="Chào bạn" title={step === "code" ? "Nhập mã lớp" : "Bạn vào CodingLab để làm gì?"}>
+      {step === "ask" ? (
+        <div className="grid gap-2">
+          {opts.map((o) => (
+            <button key={o.id} type="button" onClick={o.act} className="flex items-center gap-3 rounded-lg border border-line bg-white px-4 py-3 text-left transition hover:border-ink">
+              <span className="min-w-0 flex-1"><span className="block font-semibold">{o.t}</span><span className="block truncate text-sm text-ink-soft">{o.d}</span></span>
+              <span className="text-ink-soft">→</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div>
+          <p className="mb-3 text-sm text-ink-soft">Mã lớp được gửi trong nhóm lớp, ví dụ PTB17.</p>
+          <ClassCodeForm autoFocus showRecent onDone={() => close("class")} />
+          <button type="button" onClick={() => setStep("ask")} className="mt-3 text-sm font-semibold text-ink-soft hover:text-ink">← Quay lại</button>
+        </div>
+      )}
+    </Modal>
+  );
+}
 
 function Nav({ brand }) {
   const [scrolled, setScrolled] = useState(false);
@@ -20,7 +57,13 @@ function Nav({ brand }) {
   const go = (id) => {
     if (pathname !== "/") { nav("/"); setTimeout(() => scrollToId(id), 60); } else scrollToId(id);
   };
-  const links = [["classes", "Tìm lớp"], ["journey", "Lộ trình"], ["selfstudy", "Tự học thêm"]];
+  // Vào lớp: về đầu trang chủ và đặt con trỏ vào ô mã lớp.
+  const enter = () => {
+    const f = () => { window.scrollTo({ top: 0, behavior: "smooth" }); setTimeout(() => document.getElementById("class-code")?.focus(), 250); };
+    if (pathname !== "/") { nav("/"); setTimeout(f, 80); } else f();
+  };
+  const links = [["journey", "Lộ trình"], ["selfstudy", "Tự học thêm"]];
+  const route = (to, label) => <Link to={to} className={`hidden rounded-md px-3 py-2 text-sm font-medium transition hover:text-ink sm:block ${pathname.startsWith(to) ? "text-ink" : "text-ink-soft"}`}>{label}</Link>;
   return (
     <header className={`no-print sticky top-0 z-40 border-b transition-colors ${scrolled ? "border-line bg-paper/85 backdrop-blur" : "border-transparent bg-paper"}`}>
       <nav className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-5">
@@ -30,10 +73,11 @@ function Nav({ brand }) {
         </Link>
         <div className="ml-auto flex items-center gap-1">
           {links.map(([id, label]) => (
-            <button key={id} onClick={() => go(id)} className="hidden rounded-md px-3 py-2 text-sm font-medium text-ink-soft transition hover:text-ink md:block">{label}</button>
+            <button key={id} onClick={() => go(id)} className="hidden rounded-md px-3 py-2 text-sm font-medium text-ink-soft transition hover:text-ink lg:block">{label}</button>
           ))}
-          <Link to="/hoc-thu" className={`rounded-md px-3 py-2 text-sm font-medium transition hover:text-ink ${pathname.startsWith("/hoc-thu") ? "text-ink" : "text-ink-soft"}`}>Học thử</Link>
-          <button onClick={() => go("classes")} className="btn btn-primary ml-2 py-2 text-sm md:hidden">Tìm lớp</button>
+          {route("/tai-lieu", "Tài liệu")}
+          {route("/hoc-thu", "Học thử")}
+          <button onClick={enter} className="btn btn-primary ml-2 py-2 text-sm">Vào lớp</button>
         </div>
       </nav>
     </header>
@@ -64,7 +108,7 @@ function Footer({ site }) {
   );
 }
 
-const CACHE = "lm-public-v1";
+const CACHE = "lm-public-v2";
 const readCache = () => { if (isPreview()) return null; try { return JSON.parse(localStorage.getItem(CACHE)); } catch { return null; } };
 
 function PreviewBar() {
@@ -85,7 +129,8 @@ export default function StudentLayout() {
   const [loading, setLoading] = useState(!data);
   useEffect(() => {
     let alive = true;
-    Promise.all([api.getSite(), api.listPublicClasses(), api.listResources(), api.getPresets()])
+    // Không tải danh sách lớp cho học sinh (mỗi bạn chỉ vào lớp của mình bằng mã lớp). Xem thử thì có.
+    Promise.all([api.getSite(), isPreview() ? api.listPublicClasses() : Promise.resolve([]), api.listResources(), api.getPresets()])
       .then(([site, classes, resources, presets]) => {
         if (!alive) return;
         const next = { site, classes, resources, presets };
@@ -105,6 +150,7 @@ export default function StudentLayout() {
       <div className="relative min-h-screen overflow-x-clip">
         <Nav brand={ctx.site.brand} />
         <main>{outlet}</main>
+        <IntentModal />
         <Footer site={ctx.site} />
       </div>
     </SiteContext.Provider>

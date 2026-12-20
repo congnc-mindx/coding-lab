@@ -32,6 +32,9 @@ export const STRENGTHS = [
 export const strengthOf = (id) => STRENGTHS.find((s) => s.id === id) || STRENGTHS[1];
 
 export const SUBJECT_GROUPS = ["Scratch", "Game Maker", "Python", "JavaScript", "Computer Science", "PRE", "ARM"];
+// Tiền tố mã lớp của từng môn; mã khoá = tiền tố + B (Basic) / A (Advanced) / I (Intensive).
+export const SUBJECT_PREFIX = { Scratch: "S", "Game Maker": "G", Python: "PT", JavaScript: "JS", "Computer Science": "CS", PRE: "PRE", ARM: "ARM" };
+export const LEVEL_SUFFIX = { basic: "B", advanced: "A", intensive: "I" };
 
 export const GROUP_STYLE = {
   Scratch: { mono: "Sc", color: "#D97706" },

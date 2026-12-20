@@ -19,6 +19,9 @@ export function windowOf(cls, cp) {
   return { openAt: start, closeAt: start + 86400000 };
 }
 
+// Tăng khi đổi cấu trúc bản đề gửi học sinh (vd. thêm mã chấm tự động) để các lớp được ghi lại đề.
+export const PAPER_VERSION = 2;
+
 export const isOpenNow = (a, now = Date.now()) => !!a?.examId && (a.open || (a.openAt && now >= a.openAt && now < a.closeAt));
 
 // Danh sách thay đổi cần ghi để lớp khớp với lực học / ngân hàng đề / lịch hiện tại.
@@ -29,8 +32,8 @@ export function planAssignments(cls, exams) {
     const mode = cur.mode === "manual" || cur.mode === "none" ? cur.mode : "auto";
     const exam = mode === "auto" ? pickExam(exams, cls, cp.id) : mode === "manual" ? exams.find((e) => e.id === cur.examId) || null : null;
     const win = windowOf(cls, cp.id);
-    const next = exam ? { examId: exam.id, mode, open: !!cur.open, openAt: win.openAt, closeAt: win.closeAt, ver: exam.updatedAt || 0 } : null;
-    const same = next ? cur.examId === next.examId && cur.mode === next.mode && cur.openAt === next.openAt && cur.closeAt === next.closeAt && (cur.ver || 0) === next.ver : !cur.examId;
+    const next = exam ? { examId: exam.id, mode, open: !!cur.open, openAt: win.openAt, closeAt: win.closeAt, ver: exam.updatedAt || 0, pv: PAPER_VERSION } : null;
+    const same = next ? cur.examId === next.examId && cur.mode === next.mode && cur.openAt === next.openAt && cur.closeAt === next.closeAt && (cur.ver || 0) === next.ver && cur.pv === next.pv : !cur.examId;
     if (!same) out.push({ cp: cp.id, exam, meta: next, mode });
   });
   return out;

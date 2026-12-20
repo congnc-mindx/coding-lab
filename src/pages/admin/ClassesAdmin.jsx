@@ -8,7 +8,7 @@ import { checkpointOf, CHECKPOINTS, CLASS_CHECKPOINTS, DIFFICULTIES, LEVELS, STR
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { isUrl, normalize } from "../../lib/text";
 import { isActive } from "../../lib/visibility";
-import { isOpenNow, pickExam } from "../../lib/assign";
+import { isOpenNow, pickExam, windowOf } from "../../lib/assign";
 import { presetKey } from "../../lib/presets";
 import { isRobotics } from "../../lib/subjects";
 import { formatName, nameKey } from "../../lib/names";
@@ -168,11 +168,14 @@ function ProjectsEditor({ rows, onChange, robot }) {
 }
 
 // Chia nhóm cuối khoá (môn robot). Nhóm hiện ngay ở trang lớp sau khi lưu.
-function TeamsEditor({ names, teams, onChange }) {
+function TeamsEditor({ names, teams, onChange, exams = [] }) {
   const [count, setCount] = useState(String(Math.max(2, teams.length || 3)));
   const inTeam = new Set(teams.flatMap((t) => t.members));
   const pool = names.filter((n) => !inTeam.has(n));
-  const make = (n, list) => Array.from({ length: n }, (_, i) => ({ id: teams[i]?.id || rid(), name: teams[i]?.name || `Nhóm ${i + 1}`, members: list[i] || [] }));
+  const make = (n, list) => Array.from({ length: n }, (_, i) => ({ id: teams[i]?.id || rid(), name: teams[i]?.name || `Nhóm ${i + 1}`, members: list[i] || [], examId: teams[i]?.examId || "" }));
+  // Chia đề buổi 14 cho các nhóm: mỗi nhóm một đề khác nhau (nếu đủ đề).
+  const dealExams = () => { const a = [...exams]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } onChange(teams.map((t, i) => ({ ...t, examId: a.length ? a[i % a.length].id : "" }))); };
+  const setExam = (id, examId) => onChange(teams.map((t) => (t.id === id ? { ...t, examId } : t)));
   const random = () => {
     const n = Number(count); const a = [...names];
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -189,6 +192,7 @@ function TeamsEditor({ names, teams, onChange }) {
         <h4 className="mr-auto font-display text-xl font-extrabold">Chia nhóm cuối khoá</h4>
         <div className="w-32"><Select size="sm" value={count} onChange={setTeams} options={[2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `${n} nhóm` }))} /></div>
         <button type="button" onClick={random} disabled={!names.length} className="btn btn-ghost !px-3 !py-1.5 !text-sm"><Shuffle size={14} /> Chia ngẫu nhiên</button>
+        {teams.length > 0 && <button type="button" onClick={dealExams} disabled={!exams.length} className="btn btn-ghost !px-3 !py-1.5 !text-sm" title={exams.length ? "" : "Ngân hàng đề chưa có đề môn này"}>Chia đề</button>}
         {teams.length > 0 && <button type="button" onClick={() => onChange([])} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Xoá nhóm</button>}
       </div>
       {!names.length ? <p className="mt-3 text-sm text-ink-soft">Chưa có học sinh. Học sinh ghi tên ở checkpoint 1, hoặc thêm ở bảng trên.</p> : !teams.length ? (
@@ -198,6 +202,7 @@ function TeamsEditor({ names, teams, onChange }) {
           {teams.map((t) => (
             <div key={t.id} className="rounded-lg border border-line bg-white p-3">
               <input value={t.name} onChange={(e) => rename(t.id, e.target.value)} maxLength={40} className="w-full rounded-md border border-transparent px-1.5 py-1 font-display text-lg font-bold outline-none hover:border-line focus:border-ink" />
+              <div className="mb-2 mt-1"><Select size="sm" value={t.examId || ""} onChange={(v) => setExam(t.id, v)} placeholder="Đề buổi 14 của nhóm" options={[{ value: "", label: "— Chưa có đề —" }, ...exams.map((e) => { const d = difficultyOf(e.difficulty); return { value: e.id, label: e.title, tag: { label: d.label, color: d.color } }; })]} /></div>
               <ul className="mt-1 space-y-1">
                 {t.members.map((m) => (
                   <li key={m} className="flex items-center gap-2 text-sm">
@@ -246,7 +251,10 @@ function ClassEditor({ cls, onClose }) {
     if (bad.length) return toast.err("Có đường link chưa đúng (cần bắt đầu bằng https://)");
     setSaving(true);
     const patch = { hidden: !!form.hidden, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
-    if (robot) { const ok = new Set((students || []).map((r) => formatName(r.name))); patch.teams = (form.teams || []).map((t, i) => ({ id: t.id, name: t.name.trim() || `Nhóm ${i + 1}`, members: t.members.filter((m) => ok.has(m)) })); }
+    if (robot) { const ok = new Set((students || []).map((r) => formatName(r.name))); const win = windowOf(form, "s14");
+      patch.teams = (form.teams || []).map((t, i) => { const ex = examById[t.examId]; return { id: t.id, name: t.name.trim() || `Nhóm ${i + 1}`, members: t.members.filter((m) => ok.has(m)), examId: ex ? ex.id : "", examTitle: ex ? ex.title : "", openAt: win.openAt, closeAt: win.closeAt }; });
+      const gone = (cls.teams || []).filter((t) => !patch.teams.some((x) => x.id === t.id)).map((t) => ({ teamId: t.id, exam: null }));
+      await api.setTeamPapers(cls.id, [...patch.teams.map((t) => ({ teamId: t.id, exam: examById[t.examId] || null, meta: win })), ...gone]); }
     if (cls.manual) Object.assign(patch, { code: form.code.trim().toUpperCase(), group: form.group, level: form.level, startDate: form.startDate, totalSessions: Number(form.totalSessions) || 14, campus: form.campus });
     try {
       await api.saveClass(cls.id, patch); setClasses((list) => list.map((c) => (c.id === cls.id ? { ...c, ...patch } : c))); if (patch.teams) setForm((f) => ({ ...f, teams: patch.teams }));
@@ -331,7 +339,7 @@ function ClassEditor({ cls, onClose }) {
         </section>
 
         {students ? <ProjectsEditor rows={students} onChange={setStudents} robot={robot} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
-        {robot && students && <TeamsEditor names={[...new Set(students.map((r) => formatName(r.name)).filter(Boolean))]} teams={form.teams || []} onChange={(t) => setForm((f) => ({ ...f, teams: t }))} />}
+        {robot && students && <TeamsEditor exams={exams.filter((e) => e.group === form.group && e.checkpoint !== "trial").sort((a, b) => (a.checkpoint === "s14" ? 0 : 1) - (b.checkpoint === "s14" ? 0 : 1) || a.title.localeCompare(b.title))} names={[...new Set(students.map((r) => formatName(r.name)).filter(Boolean))]} teams={form.teams || []} onChange={(t) => setForm((f) => ({ ...f, teams: t }))} />}
 
         <section>
           <h4 className="mb-2 font-display text-2xl font-extrabold">Giao đề checkpoint</h4>

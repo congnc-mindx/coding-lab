@@ -1,73 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, ArrowUpRight, Megaphone, Minus, Plus, Search, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Megaphone, Minus, Plus } from "lucide-react";
 import { useSite } from "../../hooks/useSite";
-import { getRecent } from "../../hooks/usePrefs";
-import { CLASS_CHECKPOINTS, LEVELS, levelOf, RESOURCE_KINDS } from "../../lib/constants";
-import { estimateSession } from "../../lib/progress";
-import { api, track } from "../../lib/store";
-import { normalize } from "../../lib/text";
-import ClassCard from "../../components/ClassCard";
-import Reveal, { stagger } from "../../components/Reveal";
+import { CLASS_CHECKPOINTS, LEVELS, SUBJECT_GROUPS } from "../../lib/constants";
+import { api } from "../../lib/store";
+import ClassCodeForm from "../../components/ClassCodeForm";
+import Reveal from "../../components/Reveal";
 import Spinner from "../../components/Spinner";
 import { GroupEmoji } from "../../components/Badges";
-import { Segmented, Select } from "../../components/ui";
-import { isOpenNow } from "../../lib/assign";
 
 /* ------------------------------- Đầu trang ------------------------------- */
-function SearchBox({ classes, preview }) {
-  const [q, setQ] = useState("");
-  const [focus, setFocus] = useState(false);
-  const nav = useNavigate();
-  const results = useMemo(() => {
-    const k = normalize(q).replace(/[\s-]/g, "");
-    if (!k) return [];
-    return classes.filter((c) => normalize(c.code).replace(/[\s-]/g, "").includes(k)).slice(0, 6);
-  }, [q, classes]);
-  const open = (c) => { if (preview) return; track("search", c.id); nav(`/lop/${c.id}`); };
-  const recent = preview ? [] : getRecent().filter((r) => classes.some((c) => c.id === r.id));
-  return (
-    <div className="relative w-full max-w-xl">
-      <form onSubmit={(e) => { e.preventDefault(); if (results[0]) open(results[0]); }}
-        className={`flex items-center gap-2 rounded-xl border bg-white p-1.5 pl-4 transition ${focus ? "border-ink ring-4 ring-ink/5" : "border-line"}`}>
-        <Search className="shrink-0 text-ink-soft" size={18} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
-          placeholder="Mã lớp, ví dụ PTB17" aria-label="Mã lớp"
-          className="min-w-0 flex-1 bg-transparent py-2 font-mono text-lg font-semibold uppercase outline-none placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:normal-case placeholder:text-ink-soft/70" />
-        {q && <button type="button" onClick={() => setQ("")} className="rounded-md p-1 text-ink-soft hover:bg-cream" aria-label="Xoá"><X size={16} /></button>}
-        <button className="btn btn-primary">Vào lớp <ArrowRight size={16} /></button>
-      </form>
-      <AnimatePresence>
-        {focus && q && (
-          <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
-            className="chunk absolute inset-x-0 top-[calc(100%+8px)] z-20 overflow-hidden p-1 shadow-chunk-lg">
-            {results.length ? results.map((c) => (
-              <button key={c.id} onMouseDown={() => open(c)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-paper">
-                <GroupEmoji group={c.group} size={30} />
-                <span className="font-mono font-semibold">{c.code}</span>
-                <span className="text-sm text-ink-soft">{c.group} · {levelOf(c.level).label}</span>
-                <ArrowRight size={15} className="ml-auto text-ink-soft" />
-              </button>
-            )) : <div className="px-3 py-3 text-sm text-ink-soft">Chưa thấy lớp <b className="font-mono">{q.toUpperCase()}</b>. Kiểm tra lại mã lớp nhé.</div>}
-          </motion.div>
-        )}
-      </AnimatePresence>
-      {recent.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-ink-soft">Vừa xem:</span>
-          {recent.map((r) => (
-            <button key={r.id} onClick={() => nav(`/lop/${r.id}`)} className="rounded-md border border-line bg-white px-2.5 py-0.5 font-mono text-sm font-semibold transition hover:border-ink">{r.code}</button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 // Thẻ cố định ở đầu trang: giới thiệu người làm ra trang.
-function MakerCard({ maker, classes }) {
-  const active = classes.filter((c) => !estimateSession(c).finished).length;
+function MakerCard({ maker }) {
   const initials = maker.name.split(" ").map((w) => w[0]).join("").slice(-2).toUpperCase();
   return (
     <motion.aside initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
@@ -101,7 +47,7 @@ function MakerCard({ maker, classes }) {
         </div>
       </div>
       <div className="flex justify-between border-t border-white/10 px-4 py-2.5 font-mono text-xs text-white/50">
-        <span>{active} lớp đang học</span><span>CodingLab</span>
+        <span>CodingLab</span><span>học thật, làm thật</span>
       </div>
     </motion.aside>
   );
@@ -122,10 +68,10 @@ function Hero({ site, classes, preview }) {
           </motion.h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-5 max-w-lg text-lg leading-relaxed text-ink-soft">{site.heroSubtitle}</motion.p>
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }} className="mt-8">
-            <SearchBox classes={classes.filter((c) => !estimateSession(c).finished)} preview={preview} />
+            <ClassCodeForm id="class-code" />
           </motion.div>
         </div>
-        <MakerCard maker={site.maker} classes={classes} />
+        <MakerCard maker={site.maker} />
       </div>
     </section>
   );
@@ -157,37 +103,6 @@ function SectionTitle({ n, kicker, title, desc }) {
   );
 }
 
-function ClassesSection({ classes, loading, preview, n }) {
-  const [level, setLevel] = useState("all");
-  const [group, setGroup] = useState("all");
-  const groups = [...new Set(classes.map((c) => c.group))].sort();
-  const list = classes
-    .filter((c) => level === "all" || c.level === level)
-    .filter((c) => group === "all" || c.group === group)
-    .filter((c) => !estimateSession(c).finished)
-    .sort((a, b) => a.code.localeCompare(b.code));
-  return (
-    <section id="classes" className="mx-auto mt-16 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle n={n} kicker="Danh sách lớp" title="Các lớp đang học" desc="Chọn khoá và môn, bấm vào lớp để xem đề và tài liệu." />
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <Segmented value={level} onChange={setLevel} options={[{ id: "all", label: "Tất cả" }, ...LEVELS]} />
-        <div className="w-48"><Select value={group} onChange={setGroup} options={[{ value: "all", label: "Mọi môn" }, ...groups.map((g) => ({ value: g, label: g }))]} /></div>
-        <span className="ml-auto font-mono text-xs text-ink-soft">{list.length} lớp</span>
-      </div>
-      {loading ? <Spinner /> : (
-        <motion.div key={`${level}-${group}`} variants={stagger} initial="hidden" animate="show" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((c) => <ClassCard key={c.id} cls={c} preview={preview} />)}
-          {!list.length && (
-            <div className="col-span-full rounded-xl border border-dashed border-line px-6 py-12 text-center">
-              <p className="font-display text-xl font-bold">Chưa có lớp nào ở mục này</p>
-              <p className="mt-1 text-sm text-ink-soft">Thử chọn khoá khác hoặc gõ mã lớp ở ô tìm kiếm.</p>
-            </div>
-          )}
-        </motion.div>
-      )}
-    </section>
-  );
-}
 
 function TrialSection({ n }) {
   const [papers, setPapers] = useState(null);
@@ -250,27 +165,18 @@ function JourneySection({ n }) {
   );
 }
 
-function ResourcesSection({ resources, n }) {
-  const byGroup = resources.reduce((m, r) => ((m[r.group || "Chung"] ||= []).push(r), m), {});
-  const entries = Object.entries(byGroup);
-  if (!entries.length) return null;
+// Lối tắt tới Thư viện tài liệu: sách bài học, sản phẩm tham khảo, tài nguyên theo từng môn và khoá.
+function ResourcesSection({ n }) {
   return (
     <section id="resources" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle n={n} kicker="Tài liệu" title="Tài nguyên theo môn" desc="File mẫu, hình ảnh, phần mềm cần cài cho từng môn." />
-      <div className="grid gap-3 md:grid-cols-2">
-        {entries.map(([g, list]) => (
-          <Reveal key={g} className="chunk p-4">
-            <div className="mb-2 flex items-center gap-3"><GroupEmoji group={g} size={32} /><h3 className="font-display text-lg font-bold">{g}</h3></div>
-            {list.map((r) => (
-              <a key={r.id} href={r.url} target="_blank" rel="noreferrer" onClick={() => track("click_resource", "", "")}
-                className="flex items-center gap-3 border-t border-line px-1 py-2.5 text-sm transition first:border-0 hover:text-accent">
-                <span className="w-16 font-mono text-[11px] uppercase text-ink-soft">{RESOURCE_KINDS.find((k) => k.id === r.kind)?.label || "Link"}</span>
-                <span className="flex-1 font-semibold">{r.title}</span>
-                {r.level && <span className="font-mono text-[11px] text-ink-soft">{levelOf(r.level).label}</span>}
-                <ArrowUpRight size={15} />
-              </a>
-            ))}
-          </Reveal>
+      <SectionTitle n={n} kicker="Tài liệu" title="Thư viện theo môn" desc="Sách bài học, sản phẩm tham khảo và tài nguyên của từng khoá." />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {SUBJECT_GROUPS.map((g) => (
+          <Link key={g} to={`/tai-lieu?mon=${encodeURIComponent(g)}`} className="chunk group flex items-center gap-3 p-4 transition hover:-translate-y-0.5 hover:border-ink/40">
+            <GroupEmoji group={g} size={36} />
+            <div className="min-w-0 flex-1"><p className="truncate font-display text-lg font-bold group-hover:text-accent">{g}</p><p className="text-xs text-ink-soft">Basic · Advanced · Intensive</p></div>
+            <ArrowRight size={16} className="text-ink-soft group-hover:text-accent" />
+          </Link>
         ))}
       </div>
     </section>
@@ -329,13 +235,12 @@ function FaqSection({ faq, n }) {
 
 export { SectionTitle };
 export function HomeView({ site, classes, resources, loading, preview }) {
-  const visible = site.sections.filter((s) => s.visible && (s.id !== "resources" || resources.length));
+  const visible = site.sections.filter((s) => s.visible);
   const num = (id) => String(visible.findIndex((s) => s.id === id) + 1).padStart(2, "0");
   const render = {
-    classes: () => <ClassesSection classes={classes} loading={loading} preview={preview} n={num("classes")} />,
     trial: () => <TrialSection n={num("trial")} />,
     journey: () => <JourneySection n={num("journey")} />,
-    resources: () => <ResourcesSection resources={resources} n={num("resources")} />,
+    resources: () => <ResourcesSection n={num("resources")} />,
     selfstudy: () => <SelfStudySection data={site.selfStudy} n={num("selfstudy")} />,
     faq: () => <FaqSection faq={site.faq} n={num("faq")} />,
   };
