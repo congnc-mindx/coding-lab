@@ -125,12 +125,22 @@ function Question({ q, value, onChange, canRun }) {
  * Bài làm: tách Phần 1 (trắc nghiệm) và Phần 2 (thực hành) thành 2 trang, nộp trực tiếp lên hệ thống.
  * onSubmit(answers) → Promise; không truyền onSubmit (thử đề) thì không nộp.
  */
-export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit, gradeNow }) {
+export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit, gradeNow, onFinish }) {
   const [ans, setAns] = useState(() => load(storeKey));
   const [done, setDone] = useState(() => load(`${storeKey}:done`));
   const [confirm, setConfirm] = useState(false);
   const [sending, setSending] = useState(false);
   const [grading, setGrading] = useState(false);
+  // Đã nộp: báo trang làm bài dừng đồng hồ, tắt theo dõi rời trang, thoát toàn màn hình.
+  useEffect(() => { if (done?.at || grading) onFinish?.(); }, [done?.at, grading]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Bài học thử nộp trước khi có chấm ngay: chấm lại từ bài làm đã lưu trên máy.
+  useEffect(() => {
+    if (!done?.at || done.score || !gradeNow) return;
+    let on = true; setGrading(true);
+    gradeNow(answers()).then((score) => { if (!on || !score) return; const d = { ...done, score }; setDone(d); localStorage.setItem(`${storeKey}:done`, JSON.stringify(d)); })
+      .catch(() => {}).finally(() => on && setGrading(false));
+    return () => { on = false; };
+  }, [done?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = fixedName || ans.__name || "";
   useEffect(() => { try { localStorage.setItem(storeKey, JSON.stringify({ ...ans, __name: name })); } catch { /* đầy */ } }, [ans, name, storeKey]);
 

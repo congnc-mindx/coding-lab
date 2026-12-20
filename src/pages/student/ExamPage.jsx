@@ -65,19 +65,22 @@ export default function ExamPage() {
     return { cls, paper, cp: params.cp };
   }, [examId, trialId, params.id, params.cp]);
   const id = trialId ? `trial-${trialId}` : examId ? `thu-${examId}` : params.id;
-  const cp = data?.cp || params.cp || "s5";
+  const cp = trialId ? "trial" : data?.cp || params.cp || "s5";
   const meta = checkpointOf(cp);
   const back = trialId ? "/hoc-thu" : examId ? "/admin/de" : `/lop/${id}`;
   const startKey = `lm-start:${id}:${cp}`;
-  const [started, setStarted] = useState(() => !!sessionStorage.getItem(startKey));
+  // Đã bắt đầu (tải lại trang giữa chừng) hoặc đã nộp thì vào thẳng bài làm / kết quả.
+  const [started, setStarted] = useState(() => !!sessionStorage.getItem(startKey) || !!localStorage.getItem(`lm-ans:${id}:${cp}:done`));
   const [size, setSize] = useState(1);
   const [student, setStudent] = useState(() => { try { return JSON.parse(localStorage.getItem(`lm-ans:${trialId ? `trial-${trialId}` : params.id}:${trialId ? "trial" : params.cp}`) || "{}").__name || ""; } catch { return ""; } });
   const [focus, setFocus] = useState(false);
-  const left = useTimer(`lm-end:${id}:${cp}`, data?.paper?.durationMin, started);
+  const [finished, setFinished] = useState(false);
+  const left = useTimer(`lm-end:${id}:${cp}`, data?.paper?.durationMin, started && !finished);
 
   useEffect(() => { if (data?.paper && !examId) track(trialId ? "open_trial" : "open_paper", trialId || id, cp); }, [data?.paper, id, cp, examId, trialId]);
   // Số lần rời trang chỉ gửi kèm bài nộp (xem ở Quản trị → Bài nộp & điểm).
-  const guard = useExamGuard(`lm-leave:${id}:${cp}`, started && !!data?.paper);
+  const guard = useExamGuard(`lm-leave:${id}:${cp}`, started && !!data?.paper && !finished);
+  useEffect(() => { if (finished && document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); }, [finished]);
   useEffect(() => {
     const on = () => setFocus(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", on);
@@ -158,12 +161,13 @@ export default function ExamPage() {
         ) : (
           <motion.div key="paper" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 160, damping: 20 }}>
             <div className="no-print sticky top-[4.5rem] z-30 mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper/90 p-1.5 backdrop-blur">
-              {left !== null && (
+              {left !== null && !finished && (
                 <motion.div animate={low ? { scale: [1, 1.06, 1] } : {}} transition={{ repeat: Infinity, duration: 1 }}
                   className={`flex items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-base font-semibold ${left === 0 ? "bg-coral text-white" : low ? "bg-sun" : "bg-white border border-line"}`}>
                   <AlarmClock size={18} /> {left === 0 ? "Hết giờ — lưu & nộp bài nhé!" : mmss(left)}
                 </motion.div>
               )}
+              {finished && <Link to={back} className="btn btn-primary !px-3 !py-2"><ArrowLeft size={16} /> {trialId ? "Về danh sách đề học thử" : examId ? "Về ngân hàng đề" : `Về trang lớp ${cls.code}`}</Link>}
               <div className="chunk-sm ml-auto flex items-center">
                 <button onClick={() => setSize((s) => Math.max(0.85, s - 0.1))} className="px-2.5 py-2" aria-label="Chữ nhỏ hơn"><Minus size={16} /></button>
                 <span className="px-1 text-sm font-bold">Aa</span>
@@ -175,6 +179,7 @@ export default function ExamPage() {
             <article onCopy={(e) => e.preventDefault()} onCut={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()} className={`select-none [&_input]:select-text [&_textarea]:select-text ${quiz ? "mt-4" : "chunk mt-4 p-6 sm:p-9"}`} style={{ fontSize: `${size}rem` }}>
               {quiz ? <QuizSheet quiz={quiz} storeKey={`lm-ans:${id}:${cp}`} title={paper.title} classCode={cls.code} fixedName={student} leaves={guard.count}
                 canRun={["Python", "Computer Science"].includes(paper.group || cls.group)}
+                onFinish={() => setFinished(true)}
                 gradeNow={trialId && paper.key ? (answers) => gradeTrial(paper.key, answers) : null}
                 onSubmit={examId ? null : trialId ? (answers) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) }) : (answers) => api.submitExam(params.id, { studentKey: nameKey(student), name: student, checkpoint: cp, examId: paper.examId || "", answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) })} /> : <Markdown>{paper.content}</Markdown>}
               {paper.attachmentUrl && (
@@ -185,7 +190,7 @@ export default function ExamPage() {
           </motion.div>
         )}
       </AnimatePresence>
-      <Modal open={started && guard.away} dismissable={false} kicker={`Đã rời trang làm bài · lần ${guard.count}`} title="Quay lại bài làm"
+      <Modal open={started && !finished && guard.away} dismissable={false} kicker={`Đã rời trang làm bài · lần ${guard.count}`} title="Quay lại bài làm"
         actions={<button onClick={guard.back} className="btn btn-primary w-full">Tiếp tục làm bài (toàn màn hình)</button>}>
         <p>Mỗi lần chuyển tab, mở ứng dụng khác hoặc thoát toàn màn hình đều được ghi lại và gửi kèm bài làm.</p>
       </Modal>

@@ -9,6 +9,8 @@ export default function useExamGuard(key, active, onLeave) {
   const cb = useRef(onLeave);
   cb.current = onLeave;
 
+  useEffect(() => { if (!active) setAway(false); }, [active]);
+
   useEffect(() => {
     if (!active) return;
     const leave = () => {
