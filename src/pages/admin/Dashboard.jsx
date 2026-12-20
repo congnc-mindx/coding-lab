@@ -111,7 +111,7 @@ export default function Dashboard({ onSync, syncing }) {
                   <b>{a.c.code}</b> · {a.cp.label} {a.when && <span className="text-ink-soft">({fmtDate(a.when)})</span>}
                   <div className="text-xs text-ink-soft">{a.kind === "missing" ? "Chưa giao đề" : "Đã giao nhưng chưa mở đề"}</div>
                 </div>
-                <button onClick={() => nav(`../lop?edit=${encodeURIComponent(a.c.id)}`)} className="btn btn-ghost !px-3 !py-1 !text-xs">{a.kind === "missing" ? "Giao đề" : "Mở đề"}</button>
+                <button onClick={() => nav(`/admin/lop?edit=${encodeURIComponent(a.c.id)}`)} className="btn btn-ghost !px-3 !py-1 !text-xs">{a.kind === "missing" ? "Giao đề" : "Mở đề"}</button>
               </div>
             ))}
           </div>

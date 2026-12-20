@@ -59,10 +59,10 @@ function Login({ onDemo }) {
 }
 
 const NAV = [
-  ["", "Báo cáo", BarChart3],
-  ["lop", "Lớp học & giao đề", School],
-  ["de", "Ngân hàng đề", FileText],
-  ["giao-dien", "Giao diện trang", LayoutTemplate],
+  ["/admin", "Báo cáo", BarChart3],
+  ["/admin/lop", "Lớp học & giao đề", School],
+  ["/admin/de", "Ngân hàng đề", FileText],
+  ["/admin/giao-dien", "Giao diện trang", LayoutTemplate],
 ];
 
 function SalaryLogin({ onDone, onClose }) {
@@ -117,7 +117,9 @@ function Shell({ user, onLogout }) {
       await reload();
     } catch (er) {
       if (er.code === "salary/login") setAskSalary(true);
-      else toast.err(er.code === "permission-denied" ? "Không đọc/ghi được dữ liệu — kiểm tra UID và Rules của 2 project" : er.message);
+      else if (er.code === "salary/denied") toast.err("Salary Tracker từ chối đọc lớp — kiểm tra VITE_SALARY_OWNER_UID và Rules bên salary-tracker");
+      else if (er.code === "hub/denied") toast.err("Project lop-minh từ chối ghi — kiểm tra OWNER_UID trong Rules lop-minh");
+      else toast.err(er.message);
     }
     setSyncing(false);
   };
