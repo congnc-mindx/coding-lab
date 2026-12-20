@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Code2, Copy, FileUp, Heading2, Image, List, ListOrdered, Pencil, Plus, Quote, Search, Table, Trash2 } from "lucide-react";
+import { Code2, Copy, Download, FileUp, Heading2, Image, List, ListOrdered, Pencil, Plus, Quote, Search, Table, Trash2 } from "lucide-react";
 import { api } from "../../lib/store";
 import { CHECKPOINTS, DIFFICULTIES, LEVELS, SUBJECT_GROUPS, checkpointOf, difficultyOf, levelOf } from "../../lib/constants";
 import { isUrl, normalize } from "../../lib/text";
+import { parseQuiz } from "../../lib/quiz";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
 import Markdown from "../../components/Markdown";
 import { toast } from "../../components/Toaster";
@@ -92,26 +93,63 @@ function ExamEditor({ exam, onClose }) {
   );
 }
 
+function parseExams(text) {
+  const data = JSON.parse(text);
+  const arr = Array.isArray(data) ? data : [data];
+  return arr.filter((x) => x && typeof x === "object" && x.title && x.content);
+}
+
+// Nhập đề từ file .json (kéo thả / chọn file) hoặc dán nội dung JSON. Đề trùng id sẽ được cập nhật.
 function ImportBox({ onClose }) {
-  const { classes, setExams } = useAdmin();
+  const { classes, exams, setExams } = useAdmin();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [drag, setDrag] = useState(false);
+  const fileRef = useRef(null);
+  let list = []; let error = "";
+  if (text.trim()) { try { list = parseExams(text); if (!list.length) error = "Không thấy đề nào (mỗi đề cần có title và content)."; } catch { error = "JSON chưa đúng định dạng."; } }
+  const have = new Set(exams.map((e) => e.id));
+
+  const readFiles = async (files) => {
+    const parts = [];
+    for (const f of files) { try { parts.push(...parseExams(await f.text())); } catch { toast.err(`File ${f.name} không đọc được`); } }
+    if (parts.length) setText(JSON.stringify(parts, null, 2));
+  };
   const run = async () => {
-    let arr;
-    try { arr = JSON.parse(text); if (!Array.isArray(arr)) throw 0; } catch { return toast.err("JSON chưa đúng — cần một mảng [ {...}, ... ]"); }
     setBusy(true);
     const saved = [];
-    for (const x of arr) {
-      if (!x?.title) continue;
-      saved.push(await api.saveExam({ ...BLANK, ...x, id: x.id || undefined }, classes));
-    }
+    for (const x of list) saved.push(await api.saveExam({ ...BLANK, ...x, id: x.id || undefined }, classes));
     setExams((l) => { const m = new Map(l.map((e) => [e.id, e])); saved.forEach((e) => m.set(e.id, e)); return [...m.values()]; });
     toast.ok(`Đã nhập ${saved.length} đề`); setBusy(false); onClose();
   };
   return (
-    <Drawer open onClose={onClose} title="Nhập nhiều đề cùng lúc" footer={<><button onClick={onClose} className="btn btn-ghost ml-auto">Huỷ</button><button onClick={run} disabled={busy || !text.trim()} className="btn btn-primary">{busy ? "Đang nhập..." : "Nhập đề"}</button></>}>
-      <p className="text-sm text-ink-soft">Dán mảng JSON. Mỗi đề gồm: <code>title, group, level (basic|advanced|intensive), checkpoint (s5|s9|s14|trial), difficulty (easy|medium|hard), durationMin, attachmentUrl, content</code>.</p>
-      <textarea className="field mt-3 min-h-[420px] font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} placeholder='[{"title":"...","group":"Python","level":"basic","checkpoint":"s5","difficulty":"easy","content":"## Đề bài..."}]' />
+    <Drawer open onClose={onClose} title="Nhập đề từ JSON"
+      footer={<><span className="text-xs text-ink-soft">{list.length ? `${list.length} đề · ${list.filter((x) => x.id && have.has(x.id)).length} đề sẽ được cập nhật` : ""}</span><button onClick={onClose} className="btn btn-ghost ml-auto">Huỷ</button><button onClick={run} disabled={busy || !list.length} className="btn btn-primary">{busy ? "Đang nhập..." : `Nhập ${list.length || ""} đề`}</button></>}>
+      <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); readFiles([...e.dataTransfer.files]); }}
+        onClick={() => fileRef.current?.click()}
+        className={`grid cursor-pointer place-items-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition ${drag ? "border-accent bg-accent-soft" : "border-line bg-white hover:border-ink/40"}`}>
+        <FileUp size={22} className="text-ink-soft" />
+        <p className="mt-2 font-semibold">Kéo thả file .json vào đây hoặc bấm để chọn</p>
+        <p className="text-xs text-ink-soft">Chọn được nhiều file cùng lúc</p>
+        <input ref={fileRef} type="file" accept=".json,application/json" multiple hidden onChange={(e) => { readFiles([...e.target.files]); e.target.value = ""; }} />
+      </div>
+      <p className="mt-4 text-xs text-ink-soft">Hoặc dán nội dung JSON. Mỗi đề gồm: <code>title, group, level (basic|advanced|intensive), checkpoint (s5|s9|s14|trial), difficulty (easy|medium|hard), durationMin, content</code>; có <code>id</code> thì đề cùng id sẽ được cập nhật.</p>
+      <textarea className="field mt-2 min-h-[180px] font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} placeholder='[{"title":"...","group":"Python","level":"basic","checkpoint":"s5","difficulty":"easy","content":"### Câu 1 ..."}]' />
+      {error && <p className="mt-2 text-sm font-semibold text-coral">{error}</p>}
+      {list.length > 0 && (
+        <div className="mt-4 overflow-hidden rounded-lg border border-line bg-white">
+          {list.map((x, i) => {
+            const q = parseQuiz(x.content);
+            return (
+              <div key={i} className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2 text-sm first:border-0">
+                <span className="font-semibold">{x.title}</span>
+                <span className="font-mono text-xs text-ink-soft">{x.group || "?"} · {levelOf(x.level).label} · {checkpointOf(x.checkpoint)?.label || x.checkpoint} · {difficultyOf(x.difficulty).label}{q ? ` · ${q.questions.length} câu` : ""}</span>
+                <span className={`ml-auto rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${x.id && have.has(x.id) ? "bg-sun/30" : "bg-mint/15 text-mint"}`}>{x.id && have.has(x.id) ? "CẬP NHẬT" : "MỚI"}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </Drawer>
   );
 }
@@ -146,6 +184,7 @@ export default function ExamsAdmin() {
     <div>
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Ngân hàng đề</h1><p className="text-sm text-ink-soft">Chỉ tài khoản quản trị xem được. Học sinh chỉ thấy đề khi đề đã được giao và mở cho lớp.</p></div>
+        <button onClick={() => { const blob = new Blob([JSON.stringify(exams, null, 2)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `ngan-hang-de-${new Date().toLocaleDateString("sv-SE")}.json`; a.click(); }} disabled={!exams.length} className="btn btn-ghost" title="Tải toàn bộ đề về máy để lưu trữ"><Download size={16} /> Xuất JSON</button>
         <button onClick={() => setImporting(true)} className="btn btn-ghost"><FileUp size={16} /> Nhập JSON</button>
         <button onClick={() => setEdit({ ...BLANK })} className="btn btn-primary"><Plus size={16} /> Đề mới</button>
       </div>
