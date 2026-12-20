@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Eye, EyeOff, ExternalLink, Lock, Pencil, Plus, RefreshCw, Search, Sparkles, Trash2, Unlock, Wand2 } from "lucide-react";
@@ -9,6 +9,7 @@ import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { isUrl, normalize } from "../../lib/text";
 import { isActive } from "../../lib/visibility";
 import { presetKey } from "../../lib/presets";
+import { formatName, nameKey } from "../../lib/names";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
 import { scheduleText } from "../../components/ClassCard";
 import Markdown from "../../components/Markdown";
@@ -89,7 +90,7 @@ function ProjectsEditor({ rows, onChange }) {
     if (lines[0] && /tên|học sinh|stt|họ/i.test(lines[0].join(" "))) lines.shift();
     const parsed = lines.map((c) => {
       const cells = /^\d+$/.test(c[0] || "") ? c.slice(1) : c; // bỏ cột STT nếu có
-      return { id: rid(), student: cells[0] || "", product: cells[1] || "", slidesUrl: cells[2] || "", productUrl: cells[3] || "" };
+      return { id: rid(), name: cells[0] || "", _new: true, product: cells[1] || "", slidesUrl: cells[2] || "", productUrl: cells[3] || "" };
     });
     onChange([...rows, ...parsed]); setPaste(null); toast.ok(`Đã thêm ${parsed.length} dòng`);
   };
@@ -97,7 +98,7 @@ function ProjectsEditor({ rows, onChange }) {
   return (
     <section className="chunk-sm p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="mr-auto font-display text-xl font-extrabold">Sản phẩm & thứ tự thuyết trình</h4>
+        <h4 className="mr-auto font-display text-xl font-extrabold">Học sinh & sản phẩm cuối khoá</h4>
         <button type="button" onClick={() => setPaste(paste === null ? "" : null)} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Dán từ Excel</button>
         <button type="button" onClick={shuffle} disabled={rows.length < 2} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Bốc thăm thứ tự</button>
       </div>
@@ -117,7 +118,7 @@ function ProjectsEditor({ rows, onChange }) {
             {rows.map((r, i) => (
               <tr key={r.id} className="border-t border-line">
                 <td className="px-2 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
-                <td><input className={cell} value={r.student} onChange={(e) => set(r.id, "student", e.target.value)} placeholder="Họ tên" /></td>
+                <td><input className={cell} value={r.name} onChange={(e) => set(r.id, "name", e.target.value)} placeholder="Họ tên" /></td>
                 <td><input className={cell} value={r.product} onChange={(e) => set(r.id, "product", e.target.value)} placeholder="Tên sản phẩm" /></td>
                 <td><input className={`${cell} ${r.slidesUrl && !isUrl(r.slidesUrl) ? "!border-coral" : ""}`} value={r.slidesUrl} onChange={(e) => set(r.id, "slidesUrl", e.target.value)} placeholder="https://" /></td>
                 <td><input className={`${cell} ${r.productUrl && !isUrl(r.productUrl) ? "!border-coral" : ""}`} value={r.productUrl} onChange={(e) => set(r.id, "productUrl", e.target.value)} placeholder="https://" /></td>
@@ -131,8 +132,8 @@ function ProjectsEditor({ rows, onChange }) {
           </tbody>
         </table>
       </div>
-      <button type="button" onClick={() => onChange([...rows, { id: rid(), student: "", product: "", slidesUrl: "", productUrl: "" }])} className="mt-2 flex items-center gap-1 text-sm font-semibold text-accent hover:underline"><Plus size={15} /> Thêm học sinh</button>
-      <p className="mt-2 text-xs text-ink-soft">Học sinh thấy bảng này ở trang lớp. Thứ tự dòng là thứ tự thuyết trình.</p>
+      <button type="button" onClick={() => onChange([...rows, { id: rid(), name: "", product: "", slidesUrl: "", productUrl: "", _new: true }])} className="mt-2 flex items-center gap-1 text-sm font-semibold text-accent hover:underline"><Plus size={15} /> Thêm học sinh</button>
+      <p className="mt-2 text-xs text-ink-soft">Học sinh tự ghi tên khi làm bài checkpoint 1. Bảng hiện ở trang lớp; thứ tự dòng là thứ tự thuyết trình.</p>
     </section>
   );
 }
@@ -141,19 +142,37 @@ function ClassEditor({ cls, onClose }) {
   const { exams, setClasses, presets } = useAdmin();
   const preset = presets?.[presetKey(cls)] || {};
   const examById = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, e])), [exams]);
-  const [form, setForm] = useState(() => ({ ...cls, projects: cls.projects || [] }));
+  const [form, setForm] = useState(cls);
+  const [students, setStudents] = useState(null);
+  const [studentsSaved, setStudentsSaved] = useState([]);
+  useEffect(() => { api.listStudents(cls.id).then((l) => { const rows = l.map((r) => ({ id: r.id, name: r.name || "", product: r.product || "", slidesUrl: r.slidesUrl || "", productUrl: r.productUrl || "" })); setStudents(rows); setStudentsSaved(rows); }); }, [cls.id]);
+  const studentsDirty = students && JSON.stringify(students) !== JSON.stringify(studentsSaved);
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
-  const dirty = ["hidden", "strength", "slidesUrl", "productUrl", "resourceUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? "")) || JSON.stringify(form.projects) !== JSON.stringify(cls.projects || []);
-  const bad = ["slidesUrl", "productUrl", "resourceUrl"].filter((k) => form[k] && !isUrl(form[k])).concat(form.projects.flatMap((r) => [r.slidesUrl, r.productUrl]).filter((u) => u && !isUrl(u)));
+  const dirty = ["hidden", "strength", "slidesUrl", "productUrl", "resourceUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? "")) || studentsDirty;
+  const bad = ["slidesUrl", "productUrl", "resourceUrl"].filter((k) => form[k] && !isUrl(form[k])).concat((students || []).flatMap((r) => [r.slidesUrl, r.productUrl]).filter((u) => u && !isUrl(u)));
   const p = estimateSession(form);
 
   const save = async () => {
     if (bad.length) return toast.err("Có đường link chưa đúng (cần bắt đầu bằng https://)");
     setSaving(true);
-    const patch = { hidden: !!form.hidden, strength: form.strength, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim(), projects: form.projects.map((r) => ({ id: r.id, student: r.student.trim(), product: r.product.trim(), slidesUrl: r.slidesUrl.trim(), productUrl: r.productUrl.trim() })).filter((r) => r.student || r.product) };
+    const patch = { hidden: !!form.hidden, strength: form.strength, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
     if (cls.manual) Object.assign(patch, { code: form.code.trim().toUpperCase(), group: form.group, level: form.level, startDate: form.startDate, totalSessions: Number(form.totalSessions) || 14, campus: form.campus });
-    try { await api.saveClass(cls.id, patch); setClasses((list) => list.map((c) => (c.id === cls.id ? { ...c, ...patch } : c))); toast.ok("Đã lưu"); }
+    try {
+      await api.saveClass(cls.id, patch); setClasses((list) => list.map((c) => (c.id === cls.id ? { ...c, ...patch } : c)));
+      if (studentsDirty) {
+        const rows = students.filter((r) => r.name.trim()).map((r, i) => {
+          const name = formatName(r.name);
+          return { id: r._new ? nameKey(name) || rid() : r.id, name, nameKey: r._new ? nameKey(name) : undefined, order: i + 1, product: r.product.trim(), slidesUrl: r.slidesUrl.trim(), productUrl: r.productUrl.trim() };
+        });
+        const keep = new Set(rows.map((r) => r.id));
+        const removed = studentsSaved.map((r) => r.id).filter((id) => !keep.has(id));
+        await api.saveStudents(cls.id, rows, removed);
+        const fresh = rows.map(({ id, name, product, slidesUrl, productUrl }) => ({ id, name, product, slidesUrl, productUrl }));
+        setStudents(fresh); setStudentsSaved(fresh);
+      }
+      toast.ok("Đã lưu");
+    }
     catch (e) { toast.err(e.message); }
     setSaving(false);
   };
@@ -215,7 +234,7 @@ function ClassEditor({ cls, onClose }) {
           </div>
         </section>
 
-        <ProjectsEditor rows={form.projects} onChange={(projects) => setForm((f) => ({ ...f, projects }))} />
+        {students ? <ProjectsEditor rows={students} onChange={setStudents} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
 
         <section className="chunk-sm space-y-4 p-4">
           <h4 className="font-display text-xl font-extrabold">Đường link của lớp</h4>

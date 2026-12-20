@@ -1,5 +1,3 @@
-**CHECKPOINT 1 · Computer Science Basic** · Thời lượng 60 phút · Phần 1: Trắc nghiệm (10 câu) · Phần 2: Thực hành
-
 ### Câu 1
 Đâu **KHÔNG** phải một kiểu dữ liệu trong Python?
 - [ ] `int`

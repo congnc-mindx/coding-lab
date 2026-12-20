@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { motion } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, FolderOpen, Lock, Presentation, Rocket } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, FolderOpen, Lock, Presentation, Rocket, Trophy } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
 import { useSite } from "../../hooks/useSite";
 import { pushRecent } from "../../hooks/usePrefs";
@@ -14,7 +14,7 @@ import Reveal, { rise, stagger } from "../../components/Reveal";
 import Spinner from "../../components/Spinner";
 import { scrollToId } from "../../components/SmoothScroll";
 import NotFound from "./NotFound";
-import { withPreset } from "../../lib/presets";
+import { SHOWDOWN_URL, hasPresentation, withPreset } from "../../lib/presets";
 
 function CheckpointCard({ cls, cp, progress }) {
   const a = cls.assignments?.[cp.id];
@@ -49,33 +49,44 @@ function Ext({ href, label, onClick }) {
   return <a href={href} target="_blank" rel="noreferrer" onClick={onClick} className="inline-flex items-center gap-1 font-medium text-accent hover:underline">{label}<ArrowUpRight size={13} /></a>;
 }
 
-function ProjectsTable({ cls }) {
-  const rows = cls.projects.filter((r) => r.student || r.product);
+function ProjectsTable({ cls, students, present }) {
+  const rows = students.filter((r) => r.name);
   return (
     <section className="mt-12">
-      <Reveal><p className="kicker">03 — Cuối khoá</p><h2 className="mt-2 font-display text-2xl font-extrabold">Sản phẩm & thứ tự thuyết trình</h2></Reveal>
-      <div className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="hidden border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft sm:table-header-group">
-            <tr><th className="w-16 px-4 py-2.5">Lượt</th><th className="px-4 py-2.5">Học sinh</th><th className="px-4 py-2.5">Tên sản phẩm</th><th className="px-4 py-2.5">Slides</th><th className="px-4 py-2.5">Sản phẩm</th></tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.id} className="grid grid-cols-[3rem_1fr] gap-x-2 border-t border-line px-4 py-3 first:border-0 sm:table-row sm:px-0 sm:py-0">
-                <td className="row-span-3 font-mono font-semibold text-accent sm:px-4 sm:py-3">{String(i + 1).padStart(2, "0")}</td>
-                <td className="font-semibold sm:px-4 sm:py-3">{r.student}</td>
-                <td className="text-ink-soft sm:px-4 sm:py-3 sm:text-ink">{r.product || "—"}</td>
-                <td className="hidden sm:table-cell sm:px-4 sm:py-3"><Ext href={r.slidesUrl} label="Mở slides" onClick={() => track("click_slides", cls.id)} /></td>
-                <td className="hidden sm:table-cell sm:px-4 sm:py-3"><Ext href={r.productUrl} label="Xem sản phẩm" onClick={() => track("click_product", cls.id)} /></td>
-                <td className="col-start-2 mt-1 flex gap-4 sm:hidden">
-                  <Ext href={r.slidesUrl} label="Slides" onClick={() => track("click_slides", cls.id)} />
-                  <Ext href={r.productUrl} label="Sản phẩm" onClick={() => track("click_product", cls.id)} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Reveal><p className="kicker">03 — Cuối khoá</p><h2 className="mt-2 font-display text-2xl font-extrabold">{present ? "Sản phẩm & thứ tự thuyết trình" : "Sản phẩm cuối khoá"}</h2></Reveal>
+      {!present && (
+        <a href={SHOWDOWN_URL} target="_blank" rel="noreferrer" className="group mt-4 flex items-center gap-4 rounded-xl border border-ink bg-ink px-5 py-4 text-white transition hover:bg-accent hover:border-accent">
+          <Trophy size={22} className="shrink-0" />
+          <div className="min-w-0 flex-1"><p className="font-display text-lg font-bold">Coding Showdown Arena</p><p className="text-sm text-white/70">Môn này không thuyết trình, thi đấu cuối khoá trên Coding Showdown.</p></div>
+          <ArrowUpRight size={20} className="shrink-0 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+        </a>
+      )}
+      {rows.length > 0 ? (
+        <div className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
+          <table className="w-full text-left text-sm">
+            <thead className="hidden border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft sm:table-header-group">
+              <tr>{present && <th className="w-16 px-4 py-2.5">Lượt</th>}<th className="px-4 py-2.5">Học sinh</th><th className="px-4 py-2.5">Tên sản phẩm</th><th className="px-4 py-2.5">Slides</th><th className="px-4 py-2.5">Sản phẩm</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.id} className="grid grid-cols-[3rem_1fr] gap-x-2 border-t border-line px-4 py-3 first:border-0 sm:table-row sm:px-0 sm:py-0">
+                  <td className={`row-span-3 font-mono font-semibold text-accent sm:px-4 sm:py-3 ${present ? "" : "sm:hidden"}`}>{String(i + 1).padStart(2, "0")}</td>
+                  <td className="font-semibold sm:px-4 sm:py-3">{r.name}</td>
+                  <td className="text-ink-soft sm:px-4 sm:py-3 sm:text-ink">{r.product || "—"}</td>
+                  <td className="hidden sm:table-cell sm:px-4 sm:py-3"><Ext href={r.slidesUrl} label="Mở slides" onClick={() => track("click_slides", cls.id)} /></td>
+                  <td className="hidden sm:table-cell sm:px-4 sm:py-3"><Ext href={r.productUrl} label="Xem sản phẩm" onClick={() => track("click_product", cls.id)} /></td>
+                  <td className="col-start-2 mt-1 flex gap-4 sm:hidden">
+                    <Ext href={r.slidesUrl} label="Slides" onClick={() => track("click_slides", cls.id)} />
+                    <Ext href={r.productUrl} label="Sản phẩm" onClick={() => track("click_product", cls.id)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="mt-4 rounded-xl border border-dashed border-line px-5 py-6 text-center text-sm text-ink-soft">Danh sách học sinh sẽ có sau bài checkpoint 1 (học sinh ghi tên khi làm bài).</p>
+      )}
     </section>
   );
 }
@@ -102,7 +113,8 @@ export default function ClassPage() {
   const { data: fetched, loading } = useAsync(() => (cached ? Promise.resolve(cached) : api.getPublicClass(id)), [id, !!cached]);
   const raw = cached || fetched;
   const cls = raw ? withPreset(raw, presets) : null;
-  useEffect(() => { if (cls) { pushRecent(cls); track("view_class", cls.id); document.title = `Lớp ${cls.code}`; } }, [cls]);
+  const { data: students } = useAsync(() => api.listStudents(id), [id]);
+  useEffect(() => { if (cls) { pushRecent(cls); track("view_class", cls.id); document.title = `Lớp ${cls.code}`; } }, [cls?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cls && loading) return <div className="py-24"><Spinner /></div>;
   if (!cls) return <NotFound text="Không tìm thấy lớp này, hoặc lớp chưa mở trên trang." />;
 
@@ -150,7 +162,7 @@ export default function ClassPage() {
         {extra.map((r) => <LinkRow key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={`Tài liệu chung môn ${cls.group}`} onClick={() => track("click_resource", cls.id)} />)}
       </div>
 
-      {cls.projects?.length > 0 && <ProjectsTable cls={cls} />}
+      <ProjectsTable cls={cls} students={students || []} present={hasPresentation(cls, presets)} />
 
       <Reveal className="no-print mt-10">
         <p className="max-w-2xl border-l-2 border-accent pl-4 text-sm leading-relaxed text-ink-soft">

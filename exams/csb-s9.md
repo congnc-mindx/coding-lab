@@ -1,5 +1,3 @@
-**CHECKPOINT 2 · Computer Science Basic** · Thời lượng 100 phút · Phần 1: Trắc nghiệm (10 câu) · Phần 2: Thực hành
-
 ### Câu 1
 Kí hiệu Big O biểu diễn điều gì?
 - [ ] Thời gian chạy chính xác của một thuật toán

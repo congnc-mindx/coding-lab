@@ -10,6 +10,7 @@ import QuizSheet from "../../components/QuizSheet";
 import { parseQuiz, stripAnswers } from "../../lib/quiz";
 import Spinner from "../../components/Spinner";
 import NotFound from "./NotFound";
+import StudentPicker from "../../components/StudentPicker";
 
 function useTimer(key, minutes, started) {
   const [left, setLeft] = useState(null);
@@ -45,6 +46,7 @@ export default function ExamPage() {
   const startKey = `lm-start:${id}:${cp}`;
   const [started, setStarted] = useState(() => !!sessionStorage.getItem(startKey));
   const [size, setSize] = useState(1);
+  const [student, setStudent] = useState(() => { try { return JSON.parse(localStorage.getItem(`lm-ans:${params.id}:${params.cp}`) || "{}").__name || ""; } catch { return ""; } });
   const [focus, setFocus] = useState(false);
   const left = useTimer(`lm-end:${id}:${cp}`, data?.paper?.durationMin, started);
 
@@ -71,6 +73,19 @@ export default function ExamPage() {
   const toggleFocus = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
   const low = left !== null && left <= 300;
   const quiz = parseQuiz(paper.content);
+  const nChoice = quiz ? quiz.questions.filter((q) => q.type === "choice").length : 0;
+  const nOther = quiz ? quiz.questions.length - nChoice : 0;
+  const info = quiz ? [
+    ["Thời gian", paper.durationMin ? `${paper.durationMin} phút` : "Không giới hạn"],
+    ["Trắc nghiệm", `${nChoice} câu`],
+    ["Thực hành / tự luận", `${nOther} câu`],
+    quiz.total ? ["Tổng điểm", `${quiz.total} điểm`] : ["Môn", paper.group || cls.group || "—"],
+  ] : [
+    ["Thời gian", paper.durationMin ? `${paper.durationMin} phút` : "Không giới hạn"],
+    ["Hình thức", "Thực hành"],
+    ["Môn", paper.group || cls.group || "—"],
+    ["Lớp", cls.code],
+  ];
 
   return (
     <div className="mx-auto max-w-4xl px-5 pt-6">
@@ -84,18 +99,33 @@ export default function ExamPage() {
 
       <AnimatePresence mode="wait">
         {!started ? (
-          <motion.div key="pre" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }} className="chunk mt-6 p-6 sm:p-8">
-            <h2 className="font-display text-xl font-bold">Trước khi bắt đầu</h2>
-            <ul className="mt-3 space-y-2">
-              {["Đọc hết đề một lượt rồi mới bắt tay làm.", "Tự làm bằng sức mình — sai thì sửa, không sao cả!", "Lưu bài thường xuyên để không mất code.", quiz ? `Đề có ${quiz.questions.length} câu, tổng ${quiz.total} điểm. Bài làm tự lưu, xong thì bấm Lưu bài làm.` : paper.durationMin ? `Thời gian làm bài: ${paper.durationMin} phút, đồng hồ chạy khi bấm Bắt đầu.` : "Làm xong thì nộp theo hướng dẫn trong đề."].map((t, i) => (
-                <motion.li key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08 }} className="flex gap-3">
-                  <span className="w-6 shrink-0 pt-0.5 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</span><span className="pt-0.5">{t}</span>
-                </motion.li>
+          <motion.div key="pre" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="chunk mt-6 overflow-hidden">
+            <dl className="grid grid-cols-2 border-b border-line sm:grid-cols-4">
+              {info.map(([k, v]) => (
+                <div key={k} className="border-line px-5 py-4 even:border-l sm:border-l sm:first:border-l-0 max-sm:[&:nth-child(n+3)]:border-t">
+                  <dt className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">{k}</dt>
+                  <dd className="mt-1 font-display text-lg font-bold">{v}</dd>
+                </div>
               ))}
-            </ul>
-            <motion.button whileTap={{ scale: 0.98 }} onClick={start} className="btn btn-sun mt-6 px-6 py-3 text-base">
-              <Rocket size={17} /> Bắt đầu làm bài
-            </motion.button>
+            </dl>
+            <div className="grid gap-8 p-6 md:grid-cols-2">
+              <div>
+                <h2 className="font-display text-lg font-bold">Lưu ý khi làm bài</h2>
+                <ul className="mt-3 space-y-2 text-[15px]">
+                  {["Đọc hết đề một lượt rồi mới bắt tay làm.", "Tự làm bài, sai thì sửa.", paper.durationMin ? "Đồng hồ bắt đầu chạy khi bấm Bắt đầu làm bài." : "Bài làm tự lưu trên máy đang dùng.", "Làm xong bấm Lưu bài làm để tải file nộp."].map((t, i) => (
+                    <li key={i} className="flex gap-3"><span className="w-6 shrink-0 pt-0.5 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</span><span>{t}</span></li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h2 className="mb-3 font-display text-lg font-bold">Thông tin học sinh</h2>
+                <StudentPicker classId={params.id || id} cp={cp} save={!examId && cp !== "trial"} value={student} onChange={setStudent} />
+                <motion.button whileTap={{ scale: 0.98 }} onClick={start} disabled={!student} className="btn btn-sun mt-5 w-full py-3 text-base">
+                  <Rocket size={17} /> Bắt đầu làm bài
+                </motion.button>
+                {!student && <p className="mt-2 text-center text-xs text-ink-soft">Ghi hoặc chọn tên để bắt đầu.</p>}
+              </div>
+            </div>
           </motion.div>
         ) : (
           <motion.div key="paper" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 160, damping: 20 }}>
@@ -115,7 +145,7 @@ export default function ExamPage() {
               <button onClick={() => window.print()} className="btn btn-ghost !px-3 !py-2" title="In đề"><Printer size={16} /></button>
             </div>
             <article className={quiz ? "mt-4" : "chunk mt-4 p-6 sm:p-9"} style={{ fontSize: `${size}rem` }}>
-              {quiz ? <QuizSheet quiz={quiz} storeKey={`lm-ans:${id}:${cp}`} title={paper.title} classCode={cls.code} /> : <Markdown>{paper.content}</Markdown>}
+              {quiz ? <QuizSheet quiz={quiz} storeKey={`lm-ans:${id}:${cp}`} title={paper.title} classCode={cls.code} fixedName={student} /> : <Markdown>{paper.content}</Markdown>}
               {paper.attachmentUrl && (
                 <a href={paper.attachmentUrl} target="_blank" rel="noreferrer" className="btn btn-mint no-print mt-6"><FileDown size={18} /> Tải file đính kèm</a>
               )}

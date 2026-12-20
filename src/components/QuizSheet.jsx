@@ -34,9 +34,9 @@ function CodeBox({ value, onChange, placeholder }) {
   );
 }
 
-export default function QuizSheet({ quiz, storeKey, title, classCode }) {
+export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName }) {
   const [ans, setAns] = useState(() => load(storeKey));
-  const [name, setName] = useState(() => load(storeKey).__name || "");
+  const [name, setName] = useState(() => fixedName || load(storeKey).__name || "");
   const celebrated = useRef(false);
   useEffect(() => { try { localStorage.setItem(storeKey, JSON.stringify({ ...ans, __name: name })); } catch { /* đầy */ } }, [ans, name, storeKey]);
 
@@ -73,11 +73,13 @@ export default function QuizSheet({ quiz, storeKey, title, classCode }) {
   return (
     <div className="space-y-4">
       <div className="chunk flex flex-wrap items-center gap-3 p-3 pl-4">
-        <label className="flex min-w-[220px] flex-1 items-center gap-2">
-          <span className="whitespace-nowrap text-sm font-semibold text-ink-soft">Họ tên</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Gõ họ tên" className="field !py-2 font-semibold" />
-        </label>
-        <div className="font-mono text-xs text-ink-soft">{quiz.questions.length} câu{quiz.total > 0 ? ` · ${quiz.total} điểm` : ""}</div>
+        {fixedName ? <span className="text-sm">Học sinh: <b>{name}</b></span> : (
+          <label className="flex min-w-[220px] flex-1 items-center gap-2">
+            <span className="whitespace-nowrap text-sm font-semibold text-ink-soft">Họ tên</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Gõ họ tên" className="field !py-2 font-semibold" />
+          </label>
+        )}
+        <div className="ml-auto font-mono text-xs text-ink-soft">{quiz.questions.length} câu{quiz.total > 0 ? ` · ${quiz.total} điểm` : ""}</div>
       </div>
 
       <div className="no-print sticky top-[8.4rem] z-20">
@@ -129,11 +131,13 @@ export default function QuizSheet({ quiz, storeKey, title, classCode }) {
         );
       })}
 
-      <div className="chunk no-print flex flex-wrap items-center gap-2 p-4">
-        <div className="mr-auto text-sm"><b>Bài làm tự lưu trên máy này.</b> Làm xong tải file để nộp theo hướng dẫn trên lớp.</div>
-        <button onClick={reset} className="btn btn-ghost !py-2"><RotateCcw size={16} /> Làm lại</button>
-        <button onClick={copy} className="btn btn-ghost !py-2"><ClipboardCopy size={16} /> Sao chép</button>
-        <button onClick={download} className="btn btn-sun !py-2"><Download size={16} /> Lưu bài làm</button>
+      <div className="chunk no-print flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+        <p className="min-w-[240px] flex-1 text-sm text-ink-soft"><b className="text-ink">Bài làm tự lưu trên máy này.</b> Làm xong bấm Lưu bài làm để tải file nộp.</p>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={reset} className="btn btn-ghost !py-2 text-sm"><RotateCcw size={15} /> Làm lại</button>
+          <button onClick={copy} className="btn btn-ghost !py-2 text-sm"><ClipboardCopy size={15} /> Sao chép</button>
+          <button onClick={download} className="btn btn-sun !py-2 text-sm"><Download size={15} /> Lưu bài làm</button>
+        </div>
       </div>
     </div>
   );

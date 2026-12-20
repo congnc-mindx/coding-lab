@@ -39,6 +39,18 @@ const demoApi = {
   getClassRaw: (id) => wait(demo.classes[id] ? fixClass(demo.classes[id]) : null),
   getPaperRaw: (classId, cp) => wait(demo.papers[`${classId}/${cp}`] || null),
   getExam: (id) => wait(demo.exams[id] || null),
+  listStudents: (classId) => wait(sortStudents(Object.values(demo.students?.[classId] || {}))),
+  registerStudent: (classId, name, key, order) => {
+    demo.students ||= {}; demo.students[classId] ||= {};
+    if (demo.students[classId][key]) return Promise.reject(Object.assign(new Error("exists"), { code: "student/exists" }));
+    demo.students[classId][key] = { id: key, name, nameKey: key, order, createdAt: now() }; saveDemo(); return wait(demo.students[classId][key]);
+  },
+  saveStudents: (classId, rows, removed) => {
+    demo.students ||= {}; demo.students[classId] ||= {};
+    removed.forEach((id) => delete demo.students[classId][id]);
+    rows.forEach((r) => { demo.students[classId][r.id] = { ...(demo.students[classId][r.id] || {}), ...r }; });
+    saveDemo(); return wait(true);
+  },
   logEvent: (type, classId = "", checkpoint = "") => { demo.events.push({ id: uid(), type, classId, checkpoint, at: now() }); demo.events = demo.events.slice(-3000); saveDemo(); return Promise.resolve(); },
 
   listAllClasses: () => wait(Object.values(demo.classes).map(fixClass)),
@@ -114,6 +126,17 @@ const fireApi = {
   async savePresets(byCode) { await setDoc(doc(db, "hubSite", "presets"), { byCode: clean(byCode) }); return true; },
   async getClassRaw(id) { try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() ? snap(s) : null; } catch { return null; } },
   async getPaperRaw(classId, cp) { try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() ? s.data() : null; } catch { return null; } },
+  async listStudents(classId) { try { const s = await getDocs(collection(db, "hubClasses", classId, "students")); return sortStudents(s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: toMs(d.data().createdAt) }))); } catch { return []; } },
+  async registerStudent(classId, name, key, order) {
+    try { await setDoc(doc(db, "hubClasses", classId, "students", key), { name, nameKey: key, order, createdAt: serverTimestamp() }); return { id: key, name, order }; }
+    catch (e) { if (e.code === "permission-denied") e.code = "student/exists"; throw e; }
+  },
+  async saveStudents(classId, rows, removed) {
+    const b = writeBatch(db);
+    removed.forEach((id) => b.delete(doc(db, "hubClasses", classId, "students", id)));
+    rows.forEach((r) => { const { id, createdAt, ...data } = r; b.set(doc(db, "hubClasses", classId, "students", id), clean(data), { merge: true }); });
+    await b.commit(); return true;
+  },
   async getExam(id) { try { const s = await getDoc(doc(db, "hubExams", id)); return s.exists() ? { id: s.id, ...s.data() } : null; } catch { return null; } },
   async logEvent(type, classId = "", checkpoint = "") {
     try { await addDoc(collection(db, "hubEvents"), { type, classId: String(classId).slice(0, 110), checkpoint: String(checkpoint).slice(0, 18), at: serverTimestamp() }); } catch { /* không chặn học sinh */ }
@@ -190,6 +213,7 @@ const fireApi = {
 };
 
 function clean(v) { return JSON.parse(JSON.stringify(v)); }
+function sortStudents(list) { return list.sort((a, b) => (a.order || 999) - (b.order || 999) || (a.createdAt || 0) - (b.createdAt || 0)); }
 
 const base = IS_DEMO ? demoApi : fireApi;
 

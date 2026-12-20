@@ -114,12 +114,14 @@ function Shell({ user, onLogout }) {
       if (legacy.length) await api.bulkUpdateClasses(legacy, { hidden: false });
       // Bộ đề có sẵn trong mã nguồn: thêm vào ngân hàng đề nếu còn thiếu.
       const { BUNDLED_EXAMS } = await import("../../lib/bundledExams");
-      const have = new Set(e.map((x) => x.id));
-      const missing = BUNDLED_EXAMS.filter((x) => !have.has(x.id));
+      const byId = new Map(e.map((x) => [x.id, x]));
+      // thiếu thì thêm; bản trong mã nguồn mới hơn (bundleVersion) thì cập nhật
+      const missing = BUNDLED_EXAMS.filter((x) => !byId.has(x.id) || (byId.get(x.id).bundleVersion || 1) < (x.bundleVersion || 1));
       const added = [];
-      for (const ex of missing) added.push(await api.saveExam(ex, []));
-      if (added.length) toast.ok(`Đã thêm ${added.length} đề có sẵn vào ngân hàng đề`);
-      setClasses(c.map((x) => (typeof x.hidden === "boolean" ? x : { ...x, hidden: false }))); setExams([...e, ...added]);
+      for (const ex of missing) added.push(await api.saveExam(ex, c));
+      if (added.length) toast.ok(`Đã cập nhật ${added.length} đề có sẵn trong ngân hàng đề`);
+      added.forEach((x) => byId.set(x.id, x));
+      setClasses(c.map((x) => (typeof x.hidden === "boolean" ? x : { ...x, hidden: false }))); setExams([...byId.values()]);
     } catch (er) { toast.err(er.code === "permission-denied" ? `Firestore lop-minh từ chối — UID trong Rules phải là ${auth?.currentUser?.uid || ""}` : er.message); }
     setLoading(false);
   }, []);

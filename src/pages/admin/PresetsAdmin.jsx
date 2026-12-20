@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Check, ExternalLink, Search } from "lucide-react";
 import { api } from "../../lib/store";
-import { LINK_KEYS, presetKey } from "../../lib/presets";
+import { LINK_KEYS, SHOWDOWN_URL, hasPresentation, presetKey } from "../../lib/presets";
+import { Toggle } from "./ui";
 import { isActive } from "../../lib/visibility";
 import { normalize, isUrl } from "../../lib/text";
 import { GroupEmoji } from "../../components/Badges";
@@ -32,7 +33,7 @@ export default function PresetsAdmin() {
   const save = async () => {
     const bad = Object.values(draft).flatMap((p) => LINK_KEYS.map((k) => p[k])).filter((u) => u && !isUrl(u));
     if (bad.length) return toast.err("Có link chưa đúng (cần bắt đầu bằng https://)");
-    const clean = Object.fromEntries(Object.entries(draft).map(([c, p]) => [c, Object.fromEntries(LINK_KEYS.filter((k) => p[k]?.trim()).map((k) => [k, p[k].trim()]))]).filter(([, p]) => Object.keys(p).length));
+    const clean = Object.fromEntries(Object.entries(draft).map(([c, p]) => [c, { ...Object.fromEntries(LINK_KEYS.filter((k) => p[k]?.trim()).map((k) => [k, p[k].trim()])), ...(typeof p.presentation === "boolean" ? { presentation: p.presentation } : {}) }]).filter(([, p]) => Object.keys(p).length));
     setBusy(true);
     try { await api.savePresets(clean); setPresets(clean); setDraft(clean); toast.ok("Đã lưu mẫu"); } catch (e) { toast.err(e.message); }
     setBusy(false);
@@ -59,7 +60,9 @@ export default function PresetsAdmin() {
                 <GroupEmoji group={r.group} size={34} />
                 <span className="font-mono text-lg font-semibold">{r.code}</span>
                 <span className="text-sm text-ink-soft">{r.group}</span>
-                <span className="ml-auto font-mono text-xs text-ink-soft">{r.active.length} lớp đang học{own.length ? ` · ${own.length} lớp có link riêng` : ""}</span>
+                <span className="font-mono text-xs text-ink-soft">{r.active.length} lớp đang học{own.length ? ` · ${own.length} lớp có link riêng` : ""}</span>
+                <span className="ml-auto"><Toggle small checked={hasPresentation({ code: r.code }, draft)} onChange={(v) => setDraft((d) => ({ ...d, [r.code]: { ...(d[r.code] || {}), presentation: v } }))}
+                  label={hasPresentation({ code: r.code }, draft) ? "Thuyết trình cuối khoá" : <span>Không thuyết trình · <a href={SHOWDOWN_URL} target="_blank" rel="noreferrer" className="text-accent hover:underline" onClick={(e) => e.stopPropagation()}>Coding Showdown</a></span>} /></span>
               </div>
               <div className="mt-3 grid gap-2 md:grid-cols-3">
                 {LINK_KEYS.map((k) => (

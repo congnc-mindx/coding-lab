@@ -7,3 +7,12 @@ export function withPreset(cls, presets) {
   LINK_KEYS.forEach((k) => { if (!out[k] && p[k]) out[k] = p[k]; });
   return out;
 }
+
+// Môn không thuyết trình cuối khoá (mặc định Python, Computer Science) → dẫn tới Coding Showdown.
+export const SHOWDOWN_URL = "https://coding-showdown-arena.vercel.app/";
+export function hasPresentation(cls, presets) {
+  const key = presetKey(cls);
+  const v = presets?.[key]?.presentation;
+  if (typeof v === "boolean") return v;
+  return !(key.startsWith("PT") || key.startsWith("CS"));
+}
