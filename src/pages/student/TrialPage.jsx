@@ -1,16 +1,26 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "motion/react";
-import { ArrowRight, Clock } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Clock } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
 import { api } from "../../lib/store";
-import { DIFFICULTIES, LEVELS, levelOf } from "../../lib/constants";
+import { LEVELS, levelOf } from "../../lib/constants";
 import { GroupEmoji } from "../../components/Badges";
 import { Segmented, Select } from "../../components/ui";
 import Spinner from "../../components/Spinner";
 import { stagger } from "../../components/Reveal";
 
 const fade = { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } };
+
+const TRIAL_DESC = {
+  Scratch: "Kéo thả khối lệnh, làm nhân vật chuyển động và tương tác.",
+  "Game Maker": "Làm quen đối tượng, sự kiện và luật chơi của một trò chơi nhỏ.",
+  Python: "Trắc nghiệm kiến thức nền và viết vài dòng code Python đầu tiên.",
+  JavaScript: "Biến, điều kiện và thao tác với trang web bằng JavaScript.",
+  "Computer Science": "Tư duy thuật toán và lập trình giải bài toán nhỏ.",
+  PRE: "Lắp ráp và lập trình robot cơ bản.",
+  ARM: "Lắp ráp, điều khiển cánh tay robot bằng lệnh.",
+};
 
 // Mỗi thẻ là một môn + một khoá; mức Dễ / Vừa / Khó chọn khi điền tên.
 function TrialCard({ set }) {
@@ -28,12 +38,7 @@ function TrialCard({ set }) {
             <p className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">Khoá {levelOf(set.level).label}</p>
           </div>
         </div>
-        <div className="mt-5 flex flex-wrap gap-1.5">
-          {DIFFICULTIES.map((d) => {
-            const has = list.some((p) => p.difficulty === d.id);
-            return <span key={d.id} className={`flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${has ? "border-line" : "border-dashed border-line text-ink-soft/50"}`}><span className="h-2 w-2 rounded-full" style={{ background: has ? d.color : "#d6d3cc" }} />{d.label}</span>;
-          })}
-        </div>
+        <p className="mt-4 text-sm leading-relaxed text-ink-soft">{TRIAL_DESC[set.group] || "Bài làm ngắn để thử sức trước khi vào khoá học."}</p>
         <div className="mt-auto flex items-center gap-3 pt-5 text-sm text-ink-soft">
           {mins.length > 0 && <span className="flex items-center gap-1"><Clock size={14} />{mins.length > 1 ? `${mins[0]}–${mins[mins.length - 1]}` : mins[0]} phút</span>}
           <span className="ml-auto flex items-center gap-1 font-semibold text-ink group-hover:text-accent">Làm bài <ArrowRight size={15} /></span>
@@ -62,7 +67,10 @@ export default function TrialPage() {
       <div className="mb-8 border-b border-line pb-5">
         <p className="kicker">Học thử</p>
         <h1 className="mt-2 font-display text-4xl font-extrabold">Đề học thử theo môn</h1>
-        <p className="mt-2 max-w-2xl text-ink-soft">Chọn môn và khoá, rồi chọn mức Dễ, Vừa hoặc Khó khi ghi tên. Không cần mã lớp.</p>
+        <div className="mt-2 flex flex-wrap items-end gap-3">
+          <p className="max-w-2xl flex-1 text-ink-soft">Chọn môn và khoá, rồi chọn mức Dễ, Vừa hoặc Khó khi ghi tên. Không cần mã lớp.</p>
+          <Link to="/hoc-thu/danh-gia" className="btn btn-ghost"><ClipboardCheck size={16} /> Phiếu đánh giá trải nghiệm</Link>
+        </div>
       </div>
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="w-52"><Select value={group} onChange={(v) => { setGroup(v); setLevel("all"); }} options={[{ value: "all", label: "Mọi môn" }, ...groups.map((g) => ({ value: g, label: g }))]} /></div>

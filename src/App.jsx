@@ -12,6 +12,7 @@ import NotFound from "./pages/student/NotFound";
 // Tách nhỏ: trang làm đề (Markdown) và trang quản trị chỉ tải khi cần.
 const ExamPage = lazy(() => import("./pages/student/ExamPage"));
 const LibraryPage = lazy(() => import("./pages/student/LibraryPage"));
+const EvaluationPage = lazy(() => import("./pages/student/EvaluationPage"));
 const TrialPage = lazy(() => import("./pages/student/TrialPage"));
 const AdminApp = lazy(() => import("./pages/admin/AdminApp"));
 const load = <div className="py-24"><Spinner /></div>;
@@ -34,6 +35,7 @@ export default function App() {
             <Route path="lop/:id/de/:cp" element={<Suspense fallback={load}><ExamPage /></Suspense>} />
             <Route path="tai-lieu" element={<Suspense fallback={load}><LibraryPage /></Suspense>} />
             <Route path="hoc-thu" element={<Suspense fallback={load}><TrialPage /></Suspense>} />
+            <Route path="hoc-thu/danh-gia" element={<Suspense fallback={load}><EvaluationPage /></Suspense>} />
             <Route path="hoc-thu/:trialId" element={<Suspense fallback={load}><ExamPage /></Suspense>} />
             <Route path="thu-de/:examId" element={<Suspense fallback={load}><ExamPage /></Suspense>} />
             <Route path="*" element={<NotFound />} />

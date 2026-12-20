@@ -15,7 +15,8 @@ import useExamGuard from "../../hooks/useExamGuard";
 import { Modal, Segmented } from "../../components/ui";
 import { nameKey } from "../../lib/names";
 import { showKey } from "../../lib/store";
-import { runTests, scoreSubmission } from "../../lib/grading";
+import { pointsOf, runTests, scoreSubmission } from "../../lib/grading";
+import { saveAttempt } from "../../lib/attempts";
 import { runPython } from "../../lib/pyRunner";
 
 // Lời nhắn sau khi chấm: dùng số liệu các bạn đã làm cùng đề để chúc mừng hoặc động viên.
@@ -45,7 +46,9 @@ async function gradeWith(key, answers) {
     auto[q.id] = { passed: r.passed, total: r.total, details: r.details.map((d) => ({ ok: d.ok, reasons: d.reasons, out: String(d.out || "").slice(0, 300), error: d.error || null })) };
   }
   const sc = scoreSubmission(full, { answers, grade: { auto } });
-  return { ...sc, auto };
+  // Tóm tắt theo phần để viết nhận xét / phiếu đánh giá.
+  const part = (f) => { const qs = full.questions.filter(f); return { got: qs.reduce((t, q) => t + (sc.per[q.id] || 0), 0), max: qs.reduce((t, q) => t + pointsOf(q), 0), n: qs.length, right: qs.filter((q) => (sc.per[q.id] || 0) >= pointsOf(q)).length }; };
+  return { ...sc, auto, summary: { choice: part((q) => q.type === "choice"), practice: part((q) => q.type !== "choice") } };
 }
 
 async function gradeTrial(key, answers, examId) {
@@ -221,7 +224,8 @@ export default function ExamPage() {
               {quiz ? <QuizSheet quiz={quiz} storeKey={`lm-ans:${id}:${cp}`} title={paper.title} classCode={cls.code} fixedName={student} leaves={guard.count}
                 canRun={["Python", "Computer Science"].includes(paper.group || cls.group)}
                 onFinish={() => setFinished(true)}
-                gradeNow={trialId && paper.key ? (answers) => gradeTrial(paper.key, answers, trialId) : null}
+                gradeNow={trialId && paper.key ? async (answers) => { const sc = await gradeTrial(paper.key, answers, trialId); if (sc) saveAttempt({ name: student, examId: trialId, title: paper.title, group: paper.group || "", level: paper.level || "", difficulty: paper.difficulty || "", score: sc }); return sc; } : null}
+                after={trialId ? <Link to="/hoc-thu/danh-gia" className="btn btn-ghost">Viết phiếu đánh giá</Link> : null}
                 gradeFirst={!trialId && !examId && paper.key ? (answers) => gradeWith(paper.key, answers) : null}
                 onSubmit={examId ? null : trialId ? (answers) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: secs() }) : async (answers, sc) => {
                   const key = nameKey(student);

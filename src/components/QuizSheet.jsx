@@ -125,7 +125,7 @@ function Question({ q, value, onChange, canRun }) {
  * Bài làm: tách Phần 1 (trắc nghiệm) và Phần 2 (thực hành) thành 2 trang, nộp trực tiếp lên hệ thống.
  * onSubmit(answers) → Promise; không truyền onSubmit (thử đề) thì không nộp.
  */
-export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit, gradeNow, gradeFirst, onFinish }) {
+export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit, gradeNow, gradeFirst, onFinish, after }) {
   const [ans, setAns] = useState(() => load(storeKey));
   const [done, setDone] = useState(() => load(`${storeKey}:done`));
   const [confirm, setConfirm] = useState(false);
@@ -226,6 +226,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 p-5">
           <button onClick={download} className="btn btn-ghost"><Download size={15} /> Tải bản sao bài làm</button>
+          {after}
           {gradeNow && <button onClick={retry} className="btn btn-primary">Làm lại đề</button>}
         </div>
       </div>
