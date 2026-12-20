@@ -91,15 +91,33 @@ function ProjectsEditor({ rows, onChange, robot }) {
   const set = (id, k, v) => onChange(rows.map((r) => (r.id === id ? { ...r, [k]: v } : r)));
   const move = (i, d) => { const j = i + d; if (j < 0 || j >= rows.length) return; const n = [...rows]; [n[i], n[j]] = [n[j], n[i]]; onChange(n); };
   const shuffle = () => { const n = [...rows]; for (let i = n.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [n[i], n[j]] = [n[j], n[i]]; } onChange(n); };
-  // Dán danh sách học sinh copy từ trang quản lý lớp: mỗi học sinh 1 dòng tên, kèm các dòng trạng thái (Default, OFFLINE...) được bỏ qua.
+  // Dán danh sách copy từ trang quản lý lớp: mỗi học sinh 3 dòng (tên, Default, ONLINE/OFFLINE/HYBRID), chỉ lấy dòng tên.
+  // Lưu tên gọi (Sơn); trùng tên gọi thì thêm tên đệm (Minh Sơn, Đức Sơn).
   const importText = () => {
-    const skip = /^(default|offline|online|away|busy|idle|active|inactive|\d+)$/i;
+    const lines = paste.split(/\r?\n/).map((l) => l.split("\t")[0].trim()).filter(Boolean);
+    const status = /^(default|offline|online|hybrid|away|busy|idle|active|inactive|\d+)$/i;
+    const full = lines.some((l, i) => /^default$/i.test(lines[i + 1] || ""))
+      ? lines.filter((l, i) => /^default$/i.test(lines[i + 1] || ""))
+      : lines.filter((l) => !status.test(l));
+    const people = [...new Set(full.map((l) => formatName(l.replace(/^\d+[.)]?\s+/, ""))).filter(Boolean))];
     const have = new Set(rows.map((r) => nameKey(formatName(r.name))));
+    const words = (n) => n.split(" ");
+    const short = (n, k) => words(n).slice(-k).join(" ");
+    // tăng số chữ đến khi không còn trùng (trong danh sách mới và danh sách đang có)
+    const pick = people.map((n) => ({ n, k: 1 }));
+    for (let round = 0; round < 4; round++) {
+      let changed = false;
+      const labels = pick.map((p) => short(p.n, p.k));
+      pick.forEach((p, i) => {
+        const label = labels[i];
+        const dupNew = labels.some((l, j) => j !== i && l === label);
+        const dupOld = have.has(nameKey(label)) && !have.has(nameKey(p.n));
+        if ((dupNew || dupOld) && p.k < words(p.n).length) { p.k++; changed = true; }
+      });
+      if (!changed) break;
+    }
     const names = [];
-    paste.split(/\r?\n/).map((l) => l.split("\t")[0].replace(/^\s*\d+[.)]?\s+/, "").trim()).filter((l) => l && !skip.test(l)).forEach((l) => {
-      const n = formatName(l); const k = nameKey(n);
-      if (k && !have.has(k)) { have.add(k); names.push(n); }
-    });
+    pick.forEach((p) => { const n = short(p.n, p.k); const k = nameKey(n); if (k && !have.has(k)) { have.add(k); names.push(n); } });
     if (!names.length) return toast.err("Không thấy tên mới nào để thêm");
     onChange([...rows, ...names.map((name) => ({ id: rid(), name, _new: true, product: "", slidesUrl: "", productUrl: "" }))]); setPaste(null); toast.ok(`Đã thêm ${names.length} học sinh`);
   };
@@ -113,7 +131,7 @@ function ProjectsEditor({ rows, onChange, robot }) {
       </div>
       {paste !== null && (
         <div className="mt-3 rounded-lg border border-line bg-paper p-3">
-          <p className="text-xs text-ink-soft">Dán danh sách học sinh copy từ trang lớp (mỗi bạn một dòng tên; các dòng Default, OFFLINE tự bỏ qua, tên trùng không thêm lại).</p>
+          <p className="text-xs text-ink-soft">Dán danh sách học sinh copy từ trang lớp (chỉ lấy dòng tên, bỏ qua Default, ONLINE, OFFLINE, HYBRID; lưu tên gọi, trùng tên thì thêm tên đệm).</p>
           <textarea autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} rows={8} className="field mt-2 font-mono text-xs" placeholder={"Nguyễn Phúc Nguyên\nDefault\nOFFLINE\nTrần Nhật Minh\nDefault\nOFFLINE"} />
           <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => setPaste(null)} className="btn btn-ghost !py-1.5 !text-sm">Huỷ</button><button type="button" onClick={importText} disabled={!paste.trim()} className="btn btn-primary !py-1.5 !text-sm">Thêm vào bảng</button></div>
         </div>
@@ -312,6 +330,9 @@ function ClassEditor({ cls, onClose }) {
           <div className="sm:col-span-2"><Field label="Lời nhắn cho học sinh (hiện ở đầu trang lớp)"><input className="field" maxLength={160} placeholder="VD: Buổi sau mang tai nghe nhé!" value={form.noteForStudents || ""} onChange={set("noteForStudents")} /></Field></div>
         </section>
 
+        {students ? <ProjectsEditor rows={students} onChange={setStudents} robot={robot} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
+        {robot && students && <TeamsEditor names={[...new Set(students.map((r) => formatName(r.name)).filter(Boolean))]} teams={form.teams || []} onChange={(t) => setForm((f) => ({ ...f, teams: t }))} />}
+
         <section>
           <h4 className="mb-2 font-display text-2xl font-extrabold">Giao đề checkpoint</h4>
           <div className="grid gap-3">
@@ -319,8 +340,7 @@ function ClassEditor({ cls, onClose }) {
           </div>
         </section>
 
-        {students ? <ProjectsEditor rows={students} onChange={setStudents} robot={robot} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
-        {robot && students && <TeamsEditor names={[...new Set(students.map((r) => formatName(r.name)).filter(Boolean))]} teams={form.teams || []} onChange={(t) => setForm((f) => ({ ...f, teams: t }))} />}
+
 
         <section className="chunk-sm space-y-4 p-4">
           <h4 className="font-display text-xl font-extrabold">Đường link của lớp</h4>
