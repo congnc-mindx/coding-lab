@@ -70,7 +70,7 @@ function LinkTile({ href, icon: Icon, title, desc, color, onClick }) {
       <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl border-2 border-ink ${color}`}><Icon size={22} /></span>
       <div className="min-w-0 flex-1">
         <div className="font-display text-xl font-bold leading-tight">{title}</div>
-        <div className="truncate text-sm text-ink-soft">{ok ? desc : "Thầy cô sẽ cập nhật sớm"}</div>
+        <div className="truncate text-sm text-ink-soft">{ok ? desc : "Thầy sẽ cập nhật sớm"}</div>
       </div>
       {ok && <ExternalLink size={18} className="shrink-0" />}
     </>
@@ -121,9 +121,9 @@ export default function ClassPage() {
 
       <Reveal className="mt-10"><h2 className="font-display text-3xl font-extrabold">Bài học & tài nguyên</h2></Reveal>
       <motion.div variants={stagger} initial="hidden" whileInView="show" viewport={{ once: true }} className="mt-4 grid gap-4 md:grid-cols-3">
-        <LinkTile href={cls.slidesUrl} icon={Presentation} title="Slide bài học" desc="Xem lại bài đã học trên lớp" color="bg-sky" onClick={() => track("click_slides", cls.id)} />
-        <LinkTile href={cls.productUrl} icon={Rocket} title="Sản phẩm cuối khoá" desc="Dự án tốt nghiệp của lớp" color="bg-pink" onClick={() => track("click_product", cls.id)} />
-        <LinkTile href={cls.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="Hình ảnh, âm thanh, file mẫu" color="bg-mint" onClick={() => track("click_resource", cls.id)} />
+        <LinkTile href={cls.slidesUrl} icon={Presentation} title="Slide bài học" desc="Xem lại bài đã học" color="bg-sky" onClick={() => track("click_slides", cls.id)} />
+        <LinkTile href={cls.productUrl} icon={Rocket} title="Sản phẩm cuối khoá" desc="Dự án cuối khoá của lớp" color="bg-pink" onClick={() => track("click_product", cls.id)} />
+        <LinkTile href={cls.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="File mẫu, hình, âm thanh" color="bg-mint" onClick={() => track("click_resource", cls.id)} />
       </motion.div>
       {extra.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
@@ -138,7 +138,7 @@ export default function ClassPage() {
       <Reveal className="no-print mt-10">
         <div className="chunk flex w-full items-center gap-4 bg-cream p-4">
           <Lightbulb className="shrink-0 text-violet" />
-          <span className="text-sm leading-relaxed"><b>Mẹo ôn bài:</b> trước mỗi checkpoint, mở lại slide 2 buổi gần nhất và tự làm lại một bài cũ không nhìn code. Bí chỗ nào thì ghé <Link to="/" onClick={() => setTimeout(() => scrollToId("selfstudy"), 450)} className="font-bold text-violet underline">Góc tự học thêm</Link> xem mấy mẹo ngắn nhé.</span>
+          <span className="text-sm leading-relaxed"><b>Thầy dặn:</b> trước mỗi checkpoint, mở lại slide 2 buổi gần nhất và tự làm lại một bài cũ mà không nhìn code. Bí chỗ nào thì xem mục <Link to="/" onClick={() => setTimeout(() => scrollToId("selfstudy"), 450)} className="font-bold text-violet underline">Tự học thêm</Link>.</span>
         </div>
       </Reveal>
     </div>

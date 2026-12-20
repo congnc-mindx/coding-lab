@@ -6,10 +6,10 @@ export const LEVELS = [
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) || { id: "", label: "Khác", short: "", color: "var(--color-violet)", hex: "#6C4CF1", soft: "#ECE7FF" };
 
 export const CHECKPOINTS = [
-  { id: "s5", label: "Buổi 5", session: 5, hint: "Checkpoint giữa chặng đầu" },
-  { id: "s9", label: "Buổi 9", session: 9, hint: "Checkpoint giữa khoá" },
-  { id: "s14", label: "Buổi 14", session: 14, hint: "Checkpoint cuối khoá" },
-  { id: "trial", label: "Buổi Trial", session: null, hint: "Buổi học thử" },
+  { id: "s5", label: "Buổi 5", session: 5, hint: "Kiểm tra lần 1" },
+  { id: "s9", label: "Buổi 9", session: 9, hint: "Kiểm tra lần 2" },
+  { id: "s14", label: "Buổi 14", session: 14, hint: "Kiểm tra cuối khoá" },
+  { id: "trial", label: "Buổi Trial", session: null, hint: "Đề buổi học thử" },
 ];
 export const checkpointOf = (id) => CHECKPOINTS.find((c) => c.id === id);
 

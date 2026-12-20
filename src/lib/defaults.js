@@ -1,17 +1,21 @@
 export const SECTION_META = {
-  classes: { label: "Tìm lớp & danh sách lớp" },
+  classes: { label: "Tìm lớp" },
   journey: { label: "Lộ trình checkpoint" },
   resources: { label: "Tài nguyên theo môn" },
-  selfstudy: { label: "Góc tự học thêm" },
+  selfstudy: { label: "Tự học thêm" },
   faq: { label: "Hỏi nhanh – đáp gọn" },
 };
 
+// Tăng số này khi đổi nội dung mặc định: bản đã lưu cũ hơn sẽ bị thay bằng nội dung mới.
+export const CONTENT_VERSION = 2;
+
 export const DEFAULT_SITE = {
-  brand: "Lớp Mình",
-  heroBadge: "Góc học tập của các lớp lập trình",
-  heroTitle: "Đề kiểm tra, slide và tài nguyên của lớp bạn — gom về một chỗ",
-  heroSubtitle: "Gõ mã lớp (ví dụ PTB17) để xem đề checkpoint, xem lại slide bài học, sản phẩm cuối khoá và tải tài nguyên môn học.",
-  announcement: { enabled: true, text: "Đề checkpoint chỉ mở vào đúng buổi kiểm tra. Làm bài trung thực nhé, sai thì sửa — vậy mới giỏi lên được!", tone: "sun" },
+  contentVersion: CONTENT_VERSION,
+  brand: "Công Academy",
+  heroBadge: "Góc học tập của các lớp thầy Công",
+  heroTitle: "Đề, slide và tài liệu của lớp em",
+  heroSubtitle: "Thầy để sẵn đề checkpoint, slide bài học và tài nguyên cho từng lớp. Gõ mã lớp để vào nhé.",
+  announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra. Các em tự làm, sai thì sửa — thầy chấm cả cách làm.", tone: "sun" },
   sections: [
     { id: "classes", visible: true },
     { id: "journey", visible: true },
@@ -20,30 +24,32 @@ export const DEFAULT_SITE = {
     { id: "faq", visible: true },
   ],
   selfStudy: {
-    title: "Góc tự học thêm",
-    subtitle: "Mấy trang các anh chị khoá trước hay mở để ôn bài, tìm ý tưởng làm dự án.",
+    title: "Tự học thêm",
+    subtitle: "Mấy trang tiếng Việt thầy hay gợi ý để các em ôn bài.",
     items: [
-      { id: "obcc", title: "Ông bạn Chí Code", tag: "Video 1 phút", desc: "Mẹo ngắn về Scratch, Python, Web, Excel — xem xong làm theo được liền.", url: "https://www.youtube.com/@ongbanchicode" },
-      { id: "scratch", title: "Scratch Explore", tag: "Cộng đồng", desc: "Xem dự án của bạn bè khắp thế giới rồi bấm “Xem bên trong” để học lỏm.", url: "https://scratch.mit.edu/explore/projects/all" },
-      { id: "codeorg", title: "Code.org", tag: "Trò chơi", desc: "Giải đố bằng khối lệnh, hợp với các bạn cấp 1 mới làm quen.", url: "https://code.org/" },
-      { id: "pytut", title: "Python Tutorial", tag: "Tài liệu", desc: "Tài liệu gốc của Python, đọc dần từng mục khi muốn hiểu sâu.", url: "https://docs.python.org/3/tutorial/" },
-      { id: "fcc", title: "freeCodeCamp", tag: "Luyện tập", desc: "Bài tập HTML, CSS, JavaScript miễn phí, có chấm tự động.", url: "https://www.freecodecamp.org/learn" },
+      { id: "obcc", title: "Ông bạn Chí Code", tag: "Mẹo ngắn", desc: "Video và bài viết ngắn về Scratch, Python, Web.", url: "https://congnc-mindx.github.io/ong-ban-chi-code/" },
+      { id: "scratch", title: "Scratch", tag: "Cộng đồng", desc: "Xem dự án của bạn bè, bấm “Xem bên trong” để học.", url: "https://scratch.mit.edu/explore/projects/all" },
+      { id: "codeorg", title: "Code.org", tag: "Giải đố", desc: "Giải đố bằng khối lệnh, có giao diện tiếng Việt.", url: "https://studio.code.org/courses" },
+      { id: "codelearn", title: "CodeLearn", tag: "Luyện code", desc: "Bài tập Python, C++ tiếng Việt, chấm tự động.", url: "https://codelearn.io/" },
+      { id: "vnoi", title: "VNOI Wiki", tag: "Thuật toán", desc: "Kiến thức thuật toán tiếng Việt, từ dễ đến khó.", url: "https://wiki.vnoi.info/" },
     ],
   },
   faq: [
-    { id: "f1", q: "Mình không thấy lớp của mình?", a: "Hãy gõ đúng mã lớp thầy cô đã gửi (ví dụ PTB17, SB24). Nếu vẫn chưa thấy, có thể lớp chưa được mở trên trang — hỏi thầy cô nhé." },
-    { id: "f2", q: "Vì sao đề đang bị khoá?", a: "Đề checkpoint chỉ mở vào đúng buổi kiểm tra. Trước buổi đó, bạn ôn lại slide và tài nguyên là chắc ăn nhất." },
-    { id: "f3", q: "Làm bài xong nộp ở đâu?", a: "Làm theo hướng dẫn nộp bài trong đề hoặc theo cách thầy cô dặn trên lớp." },
-    { id: "f4", q: "Chữ nhỏ quá, khó đọc?", a: "Bấm nút “Aa” trên thanh menu để phóng to chữ cho cả trang." },
+    { id: "f1", q: "Không thấy lớp của em?", a: "Gõ đúng mã lớp thầy gửi (ví dụ PTB17). Vẫn chưa thấy thì nhắn thầy trong nhóm lớp nhé." },
+    { id: "f2", q: "Sao đề đang bị khoá?", a: "Đề chỉ mở trong buổi kiểm tra. Trước đó các em ôn lại slide và làm lại bài cũ nhé." },
+    { id: "f3", q: "Làm xong nộp bài ở đâu?", a: "Bấm “Lưu bài làm” để tải file, rồi nộp theo cách thầy dặn trên lớp." },
+    { id: "f4", q: "Chữ trong đề nhỏ quá?", a: "Trong trang làm bài có nút A− / A+ để chỉnh cỡ chữ cho dễ đọc." },
   ],
-  footerNote: "Trang dành cho học sinh các lớp lập trình & robotics. Chúc các bạn học vui, code chạy ngay lần đầu!",
+  footerNote: "Trang thầy Công lập để các lớp tiện xem đề, slide và tài liệu học.",
 };
 
 export function mergeSite(saved) {
-  const s = { ...DEFAULT_SITE, ...(saved || {}) };
-  s.announcement = { ...DEFAULT_SITE.announcement, ...(saved?.announcement || {}) };
-  s.selfStudy = { ...DEFAULT_SITE.selfStudy, ...(saved?.selfStudy || {}) };
+  const fresh = saved && (saved.contentVersion || 1) >= CONTENT_VERSION ? saved : null;
+  const s = { ...DEFAULT_SITE, ...(fresh || {}) };
+  s.announcement = { ...DEFAULT_SITE.announcement, ...(fresh?.announcement || {}) };
+  s.selfStudy = { ...DEFAULT_SITE.selfStudy, ...(fresh?.selfStudy || {}) };
   const known = new Set((s.sections || []).map((x) => x.id));
   s.sections = [...(s.sections || []).filter((x) => SECTION_META[x.id]), ...DEFAULT_SITE.sections.filter((x) => !known.has(x.id))];
+  s.contentVersion = CONTENT_VERSION;
   return s;
 }

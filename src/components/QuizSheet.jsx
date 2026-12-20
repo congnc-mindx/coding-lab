@@ -132,7 +132,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode }) {
       })}
 
       <div className="chunk no-print flex flex-wrap items-center gap-2 bg-cream p-4">
-        <div className="mr-auto text-sm"><b>Bài làm tự lưu trên máy này.</b> Làm xong tải file để nộp theo hướng dẫn của thầy cô.</div>
+        <div className="mr-auto text-sm"><b>Bài làm tự lưu trên máy này.</b> Làm xong tải file để nộp theo cách thầy dặn.</div>
         <button onClick={reset} className="btn btn-ghost !py-2"><RotateCcw size={16} /> Làm lại</button>
         <button onClick={copy} className="btn btn-ghost !py-2"><ClipboardCopy size={16} /> Sao chép</button>
         <button onClick={download} className="btn btn-primary !py-2"><Download size={16} /> Lưu bài làm</button>

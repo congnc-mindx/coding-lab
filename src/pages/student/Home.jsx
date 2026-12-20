@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
 import { ArrowRight, ChevronDown, ExternalLink, Flag, Megaphone, PlayCircle, Search, Sparkles, Trophy, X } from "lucide-react";
 import { useSite } from "../../hooks/useSite";
 import { getRecent } from "../../hooks/usePrefs";
-import { LEVELS, SUBJECT_GROUPS, groupStyle, levelOf, RESOURCE_KINDS } from "../../lib/constants";
+import { CHECKPOINTS, LEVELS, groupStyle, levelOf, RESOURCE_KINDS } from "../../lib/constants";
 import { estimateSession } from "../../lib/progress";
 import { track } from "../../lib/store";
 import { normalize } from "../../lib/text";
@@ -14,59 +14,44 @@ import Spinner from "../../components/Spinner";
 import { GroupEmoji } from "../../components/Badges";
 
 /* ------------------------------- Hero ------------------------------- */
-function CodeWindow() {
-  const lines = [
-    ["print(", "\"Xin chào lớp mình!\"", ")"],
-    ["diem = ", "10", ""],
-    ["if diem >= 8:", "", ""],
-    ["    print(", "\"Giỏi quá! 🎉\"", ")"],
-  ];
+function OpenNow({ classes, preview }) {
+  const nav = useNavigate();
+  const open = classes.flatMap((c) => CHECKPOINTS.filter((cp) => c.assignments?.[cp.id]?.examId && c.assignments[cp.id].open).map((cp) => ({ c, cp })));
+  const active = classes.filter((c) => !estimateSession(c).finished).length;
   return (
-    <div className="chunk overflow-hidden bg-ink text-left text-white shadow-chunk-lg">
-      <div className="flex items-center gap-1.5 border-b-2 border-white/10 px-3 py-2">
-        <span className="h-3 w-3 rounded-full bg-coral" /><span className="h-3 w-3 rounded-full bg-sun" /><span className="h-3 w-3 rounded-full bg-mint" />
-        <span className="ml-2 font-mono text-xs text-white/50">bai_tap.py</span>
+    <motion.div initial={{ opacity: 0, y: 20, rotate: 1 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ type: "spring", delay: 0.25, stiffness: 160, damping: 20 }}
+      className="chunk w-full max-w-md justify-self-center p-5 shadow-chunk-lg">
+      <div className="flex items-center gap-2">
+        <span className="relative flex h-3 w-3">
+          {open.length > 0 && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint opacity-70" />}
+          <span className={`relative inline-flex h-3 w-3 rounded-full border-2 border-ink ${open.length ? "bg-mint" : "bg-cream"}`} />
+        </span>
+        <h2 className="font-display text-2xl font-extrabold">Đề đang mở</h2>
+        <span className="ml-auto rounded-full border-2 border-ink bg-sun px-2 text-sm font-bold">{open.length}</span>
       </div>
-      <div className="space-y-1 p-4 font-mono text-[13px] sm:text-sm">
-        {lines.map((l, i) => (
-          <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.6 + i * 0.35 }}>
-            <span className="mr-3 text-white/30">{i + 1}</span>
-            <span className="text-sky">{l[0]}</span><span className="text-sun">{l[1]}</span><span className="text-sky">{l[2]}</span>
-          </motion.div>
+      <div className="mt-4 space-y-2">
+        {open.slice(0, 5).map(({ c, cp }) => (
+          <button key={c.id + cp.id} onClick={() => !preview && nav(`/lop/${c.id}/de/${cp.id}`)}
+            className="flex w-full items-center gap-3 rounded-xl border-2 border-ink/10 px-3 py-2 text-left transition hover:border-ink hover:bg-cream">
+            <GroupEmoji group={c.group} size={34} />
+            <span className="font-display text-lg font-bold">{c.code}</span>
+            <span className="text-sm text-ink-soft">{cp.label}</span>
+            <ArrowRight size={16} className="ml-auto" />
+          </button>
         ))}
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.2 }} className="mt-3 rounded-lg bg-white/10 px-3 py-2 text-mint">
-          ▶ Xin chào lớp mình!<br />▶ Giỏi quá! 🎉
-        </motion.div>
+        {!open.length && (
+          <div className="rounded-xl border-2 border-dashed border-ink/15 px-4 py-6 text-center">
+            <div className="text-3xl">🔒</div>
+            <p className="mt-1 font-semibold">Chưa có đề nào đang mở</p>
+            <p className="text-sm text-ink-soft">Đề chỉ mở trong buổi kiểm tra.</p>
+          </div>
+        )}
       </div>
-    </div>
-  );
-}
-
-function Playground() {
-  const ref = useRef(null);
-  const shapes = [
-    { c: "bg-sun", s: "h-16 w-16 rounded-2xl", x: "8%", y: "6%", r: 12, t: "{ }" },
-    { c: "bg-mint", s: "h-14 w-14 rounded-full", x: "78%", y: "2%", r: 0, t: "if" },
-    { c: "bg-pink", s: "h-12 w-20 rounded-full", x: "84%", y: "70%", r: -10, t: "for" },
-    { c: "bg-sky", s: "h-14 w-14 rounded-xl", x: "2%", y: "78%", r: -14, t: "</>" },
-  ];
-  return (
-    <div ref={ref} className="relative mx-auto aspect-[5/4] w-full max-w-md">
-      <motion.div className="absolute inset-[12%]" initial={{ scale: 0.9, opacity: 0, rotate: -3 }} animate={{ scale: 1, opacity: 1, rotate: -2 }} transition={{ type: "spring", delay: 0.2 }}>
-        <CodeWindow />
-      </motion.div>
-      {shapes.map((s, i) => (
-        <motion.div key={i} drag dragConstraints={ref} dragElastic={0.35} whileDrag={{ scale: 1.15, rotate: 0, cursor: "grabbing" }} whileHover={{ scale: 1.08 }}
-          className={`absolute grid cursor-grab place-items-center border-2 border-ink font-display text-lg font-extrabold shadow-chunk-sm ${s.c} ${s.s}`}
-          style={{ left: s.x, top: s.y, rotate: s.r }}
-          animate={{ y: [0, -10, 0] }} transition={{ y: { repeat: Infinity, duration: 3 + i * 0.6, ease: "easeInOut" } }}>
-          {s.t}
-        </motion.div>
-      ))}
-      <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.8 }} className="absolute -bottom-2 left-1/2 -translate-x-1/2 rotate-[-2deg] whitespace-nowrap rounded-full border-2 border-ink bg-white px-3 py-1 text-xs font-bold shadow-chunk-sm">
-        👆 Kéo thử mấy khối này nè!
-      </motion.span>
-    </div>
+      <div className="mt-4 flex items-center justify-between border-t-2 border-ink/5 pt-3 text-sm text-ink-soft">
+        <span>{active} lớp đang học</span>
+        <span>{classes.length} lớp trên trang</span>
+      </div>
+    </motion.div>
   );
 }
 
@@ -136,11 +121,11 @@ function Hero({ site, classes, preview }) {
           <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-white px-3 py-1 text-sm font-bold shadow-chunk-sm">
             <Sparkles size={15} className="text-violet" /> {site.heroBadge}
           </motion.span>
-          <h1 className="mt-5 font-display text-[2.5rem] font-extrabold leading-[1.02] tracking-tight sm:text-6xl">
+          <h1 className="mt-5 max-w-xl font-display text-[2.4rem] font-extrabold leading-[1.05] tracking-tight sm:text-[3.4rem]">
             {words.map((w, i) => (
               <motion.span key={i} className="mr-[0.22em] inline-block" initial={{ opacity: 0, y: 30, rotate: 4 }} animate={{ opacity: 1, y: 0, rotate: 0 }}
                 transition={{ delay: 0.08 + i * 0.045, type: "spring", stiffness: 240, damping: 18 }}>
-                {i === 0 ? <span className="relative inline-block">{w}<motion.svg className="absolute -bottom-0.5 left-0 h-3 w-full" viewBox="0 0 100 12" preserveAspectRatio="none"><motion.path d="M2 8 Q 50 0 98 7" fill="none" stroke="#FFC83D" strokeWidth="5" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.8, duration: 0.7 }} /></motion.svg></span> : w}
+                {i === 0 ? <><span className="relative inline-block">{w.replace(/[,.:;!?]+$/, "")}<motion.svg className="absolute -bottom-0.5 left-0 h-3 w-full" viewBox="0 0 100 12" preserveAspectRatio="none"><motion.path d="M2 8 Q 50 0 98 7" fill="none" stroke="#FFC83D" strokeWidth="5" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.8, duration: 0.7 }} /></motion.svg></span>{w.match(/[,.:;!?]+$/)?.[0]}</> : w}
               </motion.span>
             ))}
           </h1>
@@ -149,7 +134,7 @@ function Hero({ site, classes, preview }) {
             <SearchBox classes={classes} preview={preview} />
           </motion.div>
         </div>
-        <Playground />
+        <OpenNow classes={classes} preview={preview} />
       </div>
     </section>
   );
@@ -168,27 +153,12 @@ function Announcement({ a }) {
   );
 }
 
-function SubjectMarquee() {
-  const row = SUBJECT_GROUPS.concat(SUBJECT_GROUPS);
-  return (
-    <div className="my-12 -rotate-1 overflow-hidden border-y-2 border-ink bg-violet py-3 text-white">
-      <div className="marquee gap-8">
-        {row.concat(row).map((g, i) => (
-          <span key={i} className="flex items-center gap-2 whitespace-nowrap font-display text-2xl font-extrabold">
-            <span>{groupStyle(g).emoji}</span>{g}<span className="ml-6 text-sun">✦</span>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /* ----------------------------- Sections ----------------------------- */
 function SectionTitle({ kicker, title, desc, color = "text-violet" }) {
   return (
     <Reveal className="mb-8 max-w-2xl">
       <span className={`font-display text-lg font-bold ${color}`}>{kicker}</span>
-      <h2 className="font-display text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">{title}</h2>
+      <h2 className="font-display text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl sm:whitespace-nowrap">{title}</h2>
       {desc && <p className="mt-2 text-ink-soft">{desc}</p>}
     </Reveal>
   );
@@ -207,7 +177,7 @@ function ClassesSection({ classes, loading, preview }) {
   const tabs = [{ id: "all", label: "Tất cả" }, ...LEVELS];
   return (
     <section id="classes" className="mx-auto max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle kicker="Các lớp đang có trên trang" title="Chọn khoá, tìm lớp của bạn" desc="Mỗi khoá có 3 cấp độ. Bấm vào lớp để xem đề, slide và tài nguyên." />
+      <SectionTitle kicker="Danh sách lớp" title="Tìm lớp của em" desc="Chọn khoá và môn, bấm vào lớp để xem đề và tài liệu." />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="chunk-sm flex p-1">
           {tabs.map((t) => (
@@ -251,14 +221,14 @@ function JourneySection() {
   const ref = useRef(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 80%", "end 60%"] });
   const steps = [
-    { n: "1–4", t: "Làm quen & xây nền", d: "Học khái niệm mới, làm bài nhỏ mỗi buổi. Xem lại slide nếu lỡ nghỉ.", icon: PlayCircle, c: "bg-sky" },
-    { n: "5", t: "Checkpoint 1", d: "Bài kiểm tra đầu tiên. Đề mở đúng buổi 5 trên trang lớp.", icon: Flag, c: "bg-sun" },
-    { n: "9", t: "Checkpoint 2", d: "Tổng hợp kiến thức giữa khoá, làm sản phẩm lớn hơn.", icon: Flag, c: "bg-mint" },
-    { n: "14", t: "Checkpoint cuối & tốt nghiệp", d: "Hoàn thiện sản phẩm cuối khoá, khoe với cả nhà!", icon: Trophy, c: "bg-coral text-white" },
+    { n: "1–4", t: "Làm quen", d: "Học kiến thức nền, làm bài nhỏ mỗi buổi.", icon: PlayCircle, c: "bg-sky" },
+    { n: "5", t: "Checkpoint 1", d: "Kiểm tra lần đầu, đề mở trong buổi học.", icon: Flag, c: "bg-sun" },
+    { n: "9", t: "Checkpoint 2", d: "Kiểm tra giữa khoá, bài dài hơn một chút.", icon: Flag, c: "bg-mint" },
+    { n: "14", t: "Checkpoint cuối", d: "Hoàn thiện và trình bày sản phẩm cuối khoá.", icon: Trophy, c: "bg-coral text-white" },
   ];
   return (
     <section id="journey" ref={ref} className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle kicker="Một khoá học trông như thế nào" title="Lộ trình checkpoint" color="text-pink" />
+      <SectionTitle kicker="Một khoá học" title="Lộ trình checkpoint" desc="4 mốc chính, đề mở trên trang lớp đúng buổi kiểm tra." color="text-pink" />
       <div className="relative">
         <div className="absolute left-[27px] top-2 h-[calc(100%-16px)] w-1 rounded bg-ink/10 md:left-0 md:top-[27px] md:h-1 md:w-full" />
         <motion.div style={{ scaleY: scrollYProgress }} className="absolute left-[27px] top-2 h-[calc(100%-16px)] w-1 origin-top rounded bg-violet md:hidden" />
@@ -268,14 +238,14 @@ function JourneySection() {
             <Reveal key={s.n} delay={i * 0.1} className="flex gap-4 md:flex-col">
               <span className={`z-10 grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-2 border-ink font-display text-lg font-extrabold shadow-chunk-sm ${s.c}`}>{s.n}</span>
               <div className="chunk flex-1 p-4">
-                <div className="flex items-center gap-2 font-display text-xl font-bold"><s.icon size={18} /> {s.t}</div>
+                <div className="flex items-center gap-2 whitespace-nowrap font-display text-xl font-bold"><s.icon size={18} className="shrink-0" /> {s.t}</div>
                 <p className="mt-1 text-sm leading-relaxed text-ink-soft">{s.d}</p>
               </div>
             </Reveal>
           ))}
         </div>
       </div>
-      <Reveal className="mt-5 text-sm text-ink-soft">Lớp học thử (Trial) có đề riêng, mở ngay trong buổi trải nghiệm.</Reveal>
+      <Reveal className="mt-5 text-sm text-ink-soft">Buổi học thử có đề riêng, mở ngay trong buổi.</Reveal>
     </section>
   );
 }
@@ -286,7 +256,7 @@ function ResourcesSection({ resources }) {
   if (!entries.length) return null;
   return (
     <section id="resources" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle kicker="Lấy về dùng ngay" title="Tài nguyên theo môn" color="text-mint" desc="Hình ảnh, âm thanh, file mẫu, phần mềm cần cài cho từng môn." />
+      <SectionTitle kicker="Tài liệu" title="Tài nguyên theo môn" color="text-mint" desc="File mẫu, hình ảnh, phần mềm cần cài cho từng môn." />
       <div className="grid gap-4 md:grid-cols-2">
         {entries.map(([g, list], i) => (
           <Reveal key={g} delay={i * 0.06} className="chunk p-4">
@@ -324,7 +294,7 @@ function SelfStudySection({ data }) {
   const colors = ["bg-sun", "bg-mint", "bg-sky", "bg-pink", "bg-violet-soft"];
   return (
     <section id="selfstudy" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle kicker="Muốn giỏi nhanh hơn?" title={data.title} desc={data.subtitle} color="text-sky" />
+      <SectionTitle kicker="Ngoài giờ học" title={data.title} desc={data.subtitle} color="text-sky" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {data.items.map((it, i) => (
           <Reveal key={it.id} delay={(i % 3) * 0.07}>
@@ -334,8 +304,8 @@ function SelfStudySection({ data }) {
                   <span className={`rounded-full border-2 border-ink px-2.5 py-0.5 text-xs font-bold ${colors[i % colors.length]}`}>{it.tag}</span>
                   <ExternalLink size={16} className="transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </div>
-                <h3 className="mt-4 font-display text-2xl font-bold leading-tight">{it.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-ink-soft">{it.desc}</p>
+                <h3 className="mt-4 truncate font-display text-2xl font-bold leading-tight">{it.title}</h3>
+                <p className="mt-1 line-clamp-2 min-h-[2.75rem] text-sm leading-relaxed text-ink-soft">{it.desc}</p>
               </a>
             </TiltCard>
           </Reveal>
@@ -350,7 +320,7 @@ function FaqSection({ faq }) {
   if (!faq?.length) return null;
   return (
     <section id="faq" className="mx-auto mt-24 max-w-3xl scroll-mt-24 px-5">
-      <SectionTitle kicker="Thắc mắc thường gặp" title="Hỏi nhanh – đáp gọn" color="text-coral" />
+      <SectionTitle kicker="Thắc mắc" title="Hỏi nhanh – đáp gọn" desc="Những câu các em hay hỏi thầy." color="text-coral" />
       <div className="space-y-3">
         {faq.map((f) => (
           <Reveal key={f.id} className="chunk overflow-hidden">
@@ -384,7 +354,7 @@ export function HomeView({ site, classes, resources, loading, preview }) {
     <>
       <Hero site={site} classes={classes} preview={preview} />
       <Announcement a={site.announcement} />
-      <SubjectMarquee />
+      <div className="h-14" />
       {site.sections.filter((s) => s.visible).map((s) => <div key={s.id}>{render[s.id]?.()}</div>)}
     </>
   );

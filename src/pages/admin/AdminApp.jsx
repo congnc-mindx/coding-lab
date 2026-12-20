@@ -177,7 +177,7 @@ function Shell({ user, onLogout }) {
 export default function AdminApp() {
   const [user, setUser] = useState(undefined);
   useEffect(() => {
-    document.title = "Quản trị – Lớp Mình";
+    document.title = "Quản trị – Công Academy";
     if (IS_DEMO) { setUser(sessionStorage.getItem("lm-demo-admin") ? { uid: "demo", email: "demo@local" } : null); return; }
     return onAuthStateChanged(auth, (u) => setUser(u || null));
   }, []);

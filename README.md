@@ -1,4 +1,4 @@
-# Lớp Mình
+# Công Academy
 
 Trang cho học sinh xem đề checkpoint (buổi 5 · 9 · 14 · Trial), slide, sản phẩm cuối khoá, tài nguyên môn học. Trang quản trị `#/admin`: đồng bộ lớp từ salary-tracker, giao đề theo lực học, sửa giao diện kiểu builder, báo cáo.
 
@@ -8,7 +8,7 @@ React 19 · Vite · Tailwind 4 · Motion · Lenis · canvas-confetti · Recharts
 
 ```
 npm install
-cp .env.example .env.local   # điền 2 cấu hình: project Lớp Mình + project salary-tracker
+# tạo file .env, điền 2 cấu hình: project lop-minh + project salary-tracker
 npm run dev
 ```
 
@@ -16,7 +16,7 @@ Không có `.env.local` → chế độ demo (dữ liệu lưu trong trình duy�
 
 ## Firebase (2 project)
 
-- **Project Lớp Mình (mới):** bật Authentication Email/Password, tạo tài khoản admin, bật Firestore, dán `firestore.hub.rules` (thay `OWNER_UID` bằng UID admin project này) → Publish.
+- **Project lop-minh:** bật Authentication Email/Password, tạo tài khoản admin, bật Firestore, dán `firestore.hub.rules` (thay `OWNER_UID` bằng UID admin project này) → Publish.
 - **Project salary-tracker:** không sửa gì. Chỉ bị đọc khi bấm **Đồng bộ** (số lớp + 1 lượt đọc/lần).
 - Admin dùng cùng email/mật khẩu ở 2 project thì đăng nhập 1 lần là đồng bộ được; khác thì web hỏi đăng nhập Salary Tracker khi đồng bộ.
 - Lớp mới đồng bộ về mặc định ẩn; bật “Hiện” để học sinh thấy.
