@@ -56,7 +56,7 @@ function Footer({ site }) {
         </div>
       </div>
       <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 border-t border-line px-5 py-4 font-mono text-xs text-ink-soft">
-        <span>© {new Date().getFullYear()} {site.brand}</span><span>Thắc mắc gì, nhắn thầy trong nhóm lớp.</span>
+        <span>© {new Date().getFullYear()} {site.brand}</span><span>Thắc mắc gì, nhắn vào nhóm lớp.</span>
       </div>
     </footer>
   );

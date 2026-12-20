@@ -43,13 +43,49 @@ function CheckpointCard({ cls, cp, progress }) {
   );
 }
 
+function Ext({ href, label, onClick }) {
+  if (!href) return <span className="text-ink-soft/50">—</span>;
+  return <a href={href} target="_blank" rel="noreferrer" onClick={onClick} className="inline-flex items-center gap-1 font-medium text-accent hover:underline">{label}<ArrowUpRight size={13} /></a>;
+}
+
+function ProjectsTable({ cls }) {
+  const rows = cls.projects.filter((r) => r.student || r.product);
+  return (
+    <section className="mt-12">
+      <Reveal><p className="kicker">03 — Cuối khoá</p><h2 className="mt-2 font-display text-2xl font-extrabold">Sản phẩm & thứ tự thuyết trình</h2></Reveal>
+      <div className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="hidden border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft sm:table-header-group">
+            <tr><th className="w-16 px-4 py-2.5">Lượt</th><th className="px-4 py-2.5">Học sinh</th><th className="px-4 py-2.5">Tên sản phẩm</th><th className="px-4 py-2.5">Slides</th><th className="px-4 py-2.5">Sản phẩm</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.id} className="grid grid-cols-[3rem_1fr] gap-x-2 border-t border-line px-4 py-3 first:border-0 sm:table-row sm:px-0 sm:py-0">
+                <td className="row-span-3 font-mono font-semibold text-accent sm:px-4 sm:py-3">{String(i + 1).padStart(2, "0")}</td>
+                <td className="font-semibold sm:px-4 sm:py-3">{r.student}</td>
+                <td className="text-ink-soft sm:px-4 sm:py-3 sm:text-ink">{r.product || "—"}</td>
+                <td className="hidden sm:table-cell sm:px-4 sm:py-3"><Ext href={r.slidesUrl} label="Mở slides" onClick={() => track("click_slides", cls.id)} /></td>
+                <td className="hidden sm:table-cell sm:px-4 sm:py-3"><Ext href={r.productUrl} label="Xem sản phẩm" onClick={() => track("click_product", cls.id)} /></td>
+                <td className="col-start-2 mt-1 flex gap-4 sm:hidden">
+                  <Ext href={r.slidesUrl} label="Slides" onClick={() => track("click_slides", cls.id)} />
+                  <Ext href={r.productUrl} label="Sản phẩm" onClick={() => track("click_product", cls.id)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function LinkRow({ href, icon: Icon, title, desc, onClick }) {
   const ok = !!href;
   const body = (
     <>
       <Icon size={18} className="shrink-0 text-ink-soft" />
       <span className="font-semibold">{title}</span>
-      <span className="hidden flex-1 truncate text-sm text-ink-soft sm:block">{ok ? desc : "Thầy sẽ cập nhật sớm"}</span>
+      <span className="hidden flex-1 truncate text-sm text-ink-soft sm:block">{ok ? desc : "Sẽ cập nhật sớm"}</span>
       {ok ? <ArrowUpRight size={17} className="ml-auto shrink-0 transition group-hover:text-accent" /> : <span className="ml-auto font-mono text-xs text-ink-soft">sắp có</span>}
     </>
   );
@@ -94,7 +130,7 @@ export default function ClassPage() {
 
       {cls.noteForStudents && (
         <div className="mt-6 flex gap-3 rounded-xl border-l-4 border-sun bg-sun/15 px-4 py-3">
-          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-soft">Thầy nhắn</span>
+          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-soft">Lưu ý</span>
           <p className="font-medium">{cls.noteForStudents}</p>
         </div>
       )}
@@ -112,9 +148,11 @@ export default function ClassPage() {
         {extra.map((r) => <LinkRow key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={`Tài liệu chung môn ${cls.group}`} onClick={() => track("click_resource", cls.id)} />)}
       </div>
 
+      {cls.projects?.length > 0 && <ProjectsTable cls={cls} />}
+
       <Reveal className="no-print mt-10">
         <p className="max-w-2xl border-l-2 border-accent pl-4 text-sm leading-relaxed text-ink-soft">
-          <b className="text-ink">Thầy dặn:</b> trước mỗi checkpoint, mở lại slide 2 buổi gần nhất và tự làm lại một bài cũ mà không nhìn code. Bí chỗ nào thì xem mục{" "}
+          <b className="text-ink">Dặn dò:</b> trước mỗi checkpoint, mở lại slide 2 buổi gần nhất và tự làm lại một bài cũ mà không nhìn code. Bí chỗ nào thì xem mục{" "}
           <Link to="/" onClick={() => setTimeout(() => scrollToId("selfstudy"), 60)} className="font-semibold text-accent underline underline-offset-2">Tự học thêm</Link>.
         </p>
       </Reveal>

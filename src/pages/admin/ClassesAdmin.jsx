@@ -75,20 +75,81 @@ function ExamSlot({ cls, cp, exams, examById, onAssign }) {
   );
 }
 
+const rid = () => Math.random().toString(36).slice(2, 9);
+
+// Bảng sản phẩm cuối khoá: thứ tự dòng = thứ tự thuyết trình. Dán được thẳng từ Excel.
+function ProjectsEditor({ rows, onChange }) {
+  const [paste, setPaste] = useState(null);
+  const set = (id, k, v) => onChange(rows.map((r) => (r.id === id ? { ...r, [k]: v } : r)));
+  const move = (i, d) => { const j = i + d; if (j < 0 || j >= rows.length) return; const n = [...rows]; [n[i], n[j]] = [n[j], n[i]]; onChange(n); };
+  const shuffle = () => { const n = [...rows]; for (let i = n.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [n[i], n[j]] = [n[j], n[i]]; } onChange(n); };
+  const importText = () => {
+    const lines = paste.split(/\r?\n/).map((l) => l.split("\t").map((x) => x.trim())).filter((c) => c.some(Boolean));
+    if (lines[0] && /tên|học sinh|stt|họ/i.test(lines[0].join(" "))) lines.shift();
+    const parsed = lines.map((c) => {
+      const cells = /^\d+$/.test(c[0] || "") ? c.slice(1) : c; // bỏ cột STT nếu có
+      return { id: rid(), student: cells[0] || "", product: cells[1] || "", slidesUrl: cells[2] || "", productUrl: cells[3] || "" };
+    });
+    onChange([...rows, ...parsed]); setPaste(null); toast.ok(`Đã thêm ${parsed.length} dòng`);
+  };
+  const cell = "w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm outline-none hover:border-line focus:border-ink focus:bg-white";
+  return (
+    <section className="chunk-sm p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="mr-auto font-display text-xl font-extrabold">Sản phẩm & thứ tự thuyết trình</h4>
+        <button type="button" onClick={() => setPaste(paste === null ? "" : null)} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Dán từ Excel</button>
+        <button type="button" onClick={shuffle} disabled={rows.length < 2} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Bốc thăm thứ tự</button>
+      </div>
+      {paste !== null && (
+        <div className="mt-3 rounded-lg border border-line bg-paper p-3">
+          <p className="text-xs text-ink-soft">Copy các cột trong Excel theo thứ tự: <b>Học sinh · Tên sản phẩm · Link slides · Link sản phẩm</b> (cột STT ở đầu, dòng tiêu đề có thể giữ nguyên) rồi dán vào đây.</p>
+          <textarea autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="field mt-2 font-mono text-xs" />
+          <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => setPaste(null)} className="btn btn-ghost !py-1.5 !text-sm">Huỷ</button><button type="button" onClick={importText} disabled={!paste.trim()} className="btn btn-primary !py-1.5 !text-sm">Thêm vào bảng</button></div>
+        </div>
+      )}
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[640px] text-left">
+          <thead className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">
+            <tr><th className="w-12 px-2 py-1.5">Lượt</th><th className="px-2 py-1.5">Học sinh</th><th className="px-2 py-1.5">Tên sản phẩm</th><th className="px-2 py-1.5">Link slides</th><th className="px-2 py-1.5">Link sản phẩm</th><th className="w-24" /></tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.id} className="border-t border-line">
+                <td className="px-2 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
+                <td><input className={cell} value={r.student} onChange={(e) => set(r.id, "student", e.target.value)} placeholder="Họ tên" /></td>
+                <td><input className={cell} value={r.product} onChange={(e) => set(r.id, "product", e.target.value)} placeholder="Tên sản phẩm" /></td>
+                <td><input className={`${cell} ${r.slidesUrl && !isUrl(r.slidesUrl) ? "!border-coral" : ""}`} value={r.slidesUrl} onChange={(e) => set(r.id, "slidesUrl", e.target.value)} placeholder="https://" /></td>
+                <td><input className={`${cell} ${r.productUrl && !isUrl(r.productUrl) ? "!border-coral" : ""}`} value={r.productUrl} onChange={(e) => set(r.id, "productUrl", e.target.value)} placeholder="https://" /></td>
+                <td className="whitespace-nowrap text-right">
+                  <button type="button" onClick={() => move(i, -1)} className="rounded p-1 text-ink-soft hover:bg-cream" title="Lên"><ChevronDown size={15} className="rotate-180" /></button>
+                  <button type="button" onClick={() => move(i, 1)} className="rounded p-1 text-ink-soft hover:bg-cream" title="Xuống"><ChevronDown size={15} /></button>
+                  <button type="button" onClick={() => onChange(rows.filter((x) => x.id !== r.id))} className="rounded p-1 text-ink-soft hover:bg-cream" title="Xoá"><Trash2 size={15} /></button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button type="button" onClick={() => onChange([...rows, { id: rid(), student: "", product: "", slidesUrl: "", productUrl: "" }])} className="mt-2 flex items-center gap-1 text-sm font-semibold text-accent hover:underline"><Plus size={15} /> Thêm học sinh</button>
+      <p className="mt-2 text-xs text-ink-soft">Học sinh thấy bảng này ở trang lớp. Thứ tự dòng là thứ tự thuyết trình.</p>
+    </section>
+  );
+}
+
 function ClassEditor({ cls, onClose }) {
   const { exams, setClasses } = useAdmin();
   const examById = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, e])), [exams]);
-  const [form, setForm] = useState(cls);
+  const [form, setForm] = useState(() => ({ ...cls, projects: cls.projects || [] }));
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
-  const dirty = ["hidden", "strength", "slidesUrl", "productUrl", "resourceUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? ""));
-  const bad = ["slidesUrl", "productUrl", "resourceUrl"].filter((k) => form[k] && !isUrl(form[k]));
+  const dirty = ["hidden", "strength", "slidesUrl", "productUrl", "resourceUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? "")) || JSON.stringify(form.projects) !== JSON.stringify(cls.projects || []);
+  const bad = ["slidesUrl", "productUrl", "resourceUrl"].filter((k) => form[k] && !isUrl(form[k])).concat(form.projects.flatMap((r) => [r.slidesUrl, r.productUrl]).filter((u) => u && !isUrl(u)));
   const p = estimateSession(form);
 
   const save = async () => {
     if (bad.length) return toast.err("Có đường link chưa đúng (cần bắt đầu bằng https://)");
     setSaving(true);
-    const patch = { hidden: !!form.hidden, strength: form.strength, slidesUrl: form.slidesUrl.trim(), productUrl: form.productUrl.trim(), resourceUrl: form.resourceUrl.trim(), noteForStudents: form.noteForStudents.trim() };
+    const patch = { hidden: !!form.hidden, strength: form.strength, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim(), projects: form.projects.map((r) => ({ id: r.id, student: r.student.trim(), product: r.product.trim(), slidesUrl: r.slidesUrl.trim(), productUrl: r.productUrl.trim() })).filter((r) => r.student || r.product) };
     if (cls.manual) Object.assign(patch, { code: form.code.trim().toUpperCase(), group: form.group, level: form.level, startDate: form.startDate, totalSessions: Number(form.totalSessions) || 14, campus: form.campus });
     try { await api.saveClass(cls.id, patch); setClasses((list) => list.map((c) => (c.id === cls.id ? { ...c, ...patch } : c))); toast.ok("Đã lưu"); }
     catch (e) { toast.err(e.message); }
@@ -117,7 +178,7 @@ function ClassEditor({ cls, onClose }) {
   );
 
   return (
-    <Drawer open onClose={onClose} title={<span className="flex items-center gap-3"><GroupEmoji group={form.group} size={36} />{form.code}<LevelPill level={form.level} /></span>}
+    <Drawer open width="max-w-3xl" onClose={onClose} title={<span className="flex items-center gap-3"><GroupEmoji group={form.group} size={36} />{form.code}<LevelPill level={form.level} /></span>}
       footer={<>
         <button onClick={remove} className="btn btn-ghost !text-coral"><Trash2 size={16} /> Xoá</button>
         <span className="ml-auto text-xs text-ink-soft">{dirty ? "Có thay đổi chưa lưu" : "Đề được lưu ngay khi chọn"}</span>
@@ -152,8 +213,10 @@ function ClassEditor({ cls, onClose }) {
           </div>
         </section>
 
+        <ProjectsEditor rows={form.projects} onChange={(projects) => setForm((f) => ({ ...f, projects }))} />
+
         <section className="chunk-sm space-y-4 p-4">
-          <h4 className="font-display text-2xl font-extrabold">Đường link của lớp</h4>
+          <h4 className="font-display text-xl font-extrabold">Đường link của lớp</h4>
           {linkField("slidesUrl", "Slide bài học", "Thư mục / bài trình chiếu Google Slides, Canva...")}
           {linkField("productUrl", "Sản phẩm cuối khoá", "Studio Scratch, thư mục Drive, trang showcase...")}
           {linkField("resourceUrl", "Tài nguyên môn học", "Hình ảnh, âm thanh, file mẫu học sinh cần tải")}

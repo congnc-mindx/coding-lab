@@ -53,7 +53,7 @@ export default function ExamPage() {
     <div className="mx-auto grid max-w-lg place-items-center px-5 py-20 text-center">
       <div className="grid h-16 w-16 place-items-center rounded-full bg-cream text-ink-soft"><Lock size={26} /></div>
       <h1 className="mt-6 font-display text-3xl font-extrabold">Đề {meta.label.toLowerCase()} đang khoá</h1>
-      <p className="mt-2 text-ink-soft">Đề sẽ mở trong buổi kiểm tra. Trong lúc chờ, các em ôn lại slide và làm lại bài cũ nhé.</p>
+      <p className="mt-2 text-ink-soft">Đề sẽ mở trong buổi kiểm tra. Trong lúc chờ, hãy ôn lại slide và làm lại bài cũ.</p>
       <Link to={`/lop/${id}`} className="btn btn-primary mt-6"><ArrowLeft size={18} /> Về trang lớp {cls.code}</Link>
     </div>
   );

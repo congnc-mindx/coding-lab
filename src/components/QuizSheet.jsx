@@ -43,7 +43,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode }) {
   const done = quiz.questions.filter((q) => String(ans[q.id] ?? "").trim() !== "").length;
   const all = done === quiz.questions.length;
   useEffect(() => {
-    if (all && !celebrated.current) { celebrated.current = true; toast.ok("Em đã làm hết các câu, nhớ bấm Lưu bài làm nhé"); }
+    if (all && !celebrated.current) { celebrated.current = true; toast.ok("Đã làm hết các câu, nhớ bấm Lưu bài làm"); }
   }, [all]);
   const set = (id, v) => setAns((a) => ({ ...a, [id]: v }));
 
@@ -75,7 +75,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode }) {
       <div className="chunk flex flex-wrap items-center gap-3 p-3 pl-4">
         <label className="flex min-w-[220px] flex-1 items-center gap-2">
           <span className="whitespace-nowrap text-sm font-semibold text-ink-soft">Họ tên</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Gõ họ tên của em" className="field !py-2 font-semibold" />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Gõ họ tên" className="field !py-2 font-semibold" />
         </label>
         <div className="font-mono text-xs text-ink-soft">{quiz.questions.length} câu{quiz.total > 0 ? ` · ${quiz.total} điểm` : ""}</div>
       </div>
@@ -130,7 +130,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode }) {
       })}
 
       <div className="chunk no-print flex flex-wrap items-center gap-2 p-4">
-        <div className="mr-auto text-sm"><b>Bài làm tự lưu trên máy này.</b> Làm xong tải file để nộp theo cách thầy dặn.</div>
+        <div className="mr-auto text-sm"><b>Bài làm tự lưu trên máy này.</b> Làm xong tải file để nộp theo hướng dẫn trên lớp.</div>
         <button onClick={reset} className="btn btn-ghost !py-2"><RotateCcw size={16} /> Làm lại</button>
         <button onClick={copy} className="btn btn-ghost !py-2"><ClipboardCopy size={16} /> Sao chép</button>
         <button onClick={download} className="btn btn-sun !py-2"><Download size={16} /> Lưu bài làm</button>

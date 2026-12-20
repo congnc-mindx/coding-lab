@@ -114,7 +114,7 @@ function Hero({ site, classes, preview }) {
           </motion.h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-5 max-w-lg text-lg leading-relaxed text-ink-soft">{site.heroSubtitle}</motion.p>
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }} className="mt-8">
-            <SearchBox classes={classes} preview={preview} />
+            <SearchBox classes={classes.filter((c) => !estimateSession(c).finished)} preview={preview} />
           </motion.div>
         </div>
         <OpenNow classes={classes} preview={preview} />
@@ -130,7 +130,7 @@ function Announcement({ a }) {
     <Reveal className="mx-auto mt-10 max-w-6xl px-5">
       <div className={`flex items-start gap-3 rounded-xl border-l-4 px-4 py-3 ${tone}`}>
         <Megaphone size={18} className="mt-0.5 shrink-0" />
-        <p className="font-medium leading-snug"><span className="mr-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink-soft">Thầy nhắc</span>{a.text}</p>
+        <p className="font-medium leading-snug"><span className="mr-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink-soft">Dặn dò</span>{a.text}</p>
       </div>
     </Reveal>
   );
@@ -152,17 +152,16 @@ function SectionTitle({ n, kicker, title, desc }) {
 function ClassesSection({ classes, loading, preview, n }) {
   const [level, setLevel] = useState("all");
   const [group, setGroup] = useState("all");
-  const [status, setStatus] = useState("active");
   const groups = [...new Set(classes.map((c) => c.group))].sort();
   const list = classes
     .filter((c) => level === "all" || c.level === level)
     .filter((c) => group === "all" || c.group === group)
-    .filter((c) => (status === "done") === estimateSession(c).finished)
+    .filter((c) => !estimateSession(c).finished)
     .sort((a, b) => a.code.localeCompare(b.code));
   const tab = (on) => `relative rounded-md px-3 py-1.5 text-sm font-semibold transition ${on ? "text-white" : "text-ink-soft hover:text-ink"}`;
   return (
     <section id="classes" className="mx-auto mt-16 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle n={n} kicker="Danh sách lớp" title="Tìm lớp của em" desc="Chọn khoá và môn, bấm vào lớp để xem đề và tài liệu." />
+      <SectionTitle n={n} kicker="Danh sách lớp" title="Các lớp đang học" desc="Chọn khoá và môn, bấm vào lớp để xem đề và tài liệu." />
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="flex rounded-lg border border-line bg-white p-1">
           {[{ id: "all", label: "Tất cả" }, ...LEVELS].map((t) => (
@@ -172,11 +171,6 @@ function ClassesSection({ classes, loading, preview, n }) {
             </button>
           ))}
         </div>
-        <div className="flex rounded-lg border border-line bg-white p-1">
-          {[["active", "Đang học"], ["done", "Đã xong"]].map(([id, l]) => (
-            <button key={id} onClick={() => setStatus(id)} className={tab(status === id) + (status === id ? " bg-ink" : "")}>{l}</button>
-          ))}
-        </div>
         <select value={group} onChange={(e) => setGroup(e.target.value)} className="field !w-auto !py-2 text-sm font-semibold">
           <option value="all">Mọi môn</option>
           {groups.map((g) => <option key={g}>{g}</option>)}
@@ -184,7 +178,7 @@ function ClassesSection({ classes, loading, preview, n }) {
         <span className="ml-auto font-mono text-xs text-ink-soft">{list.length} lớp</span>
       </div>
       {loading ? <Spinner /> : (
-        <motion.div key={`${level}-${group}-${status}`} variants={stagger} initial="hidden" animate="show" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <motion.div key={`${level}-${group}`} variants={stagger} initial="hidden" animate="show" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((c) => <ClassCard key={c.id} cls={c} preview={preview} />)}
           {!list.length && (
             <div className="col-span-full rounded-xl border border-dashed border-line px-6 py-12 text-center">
@@ -262,19 +256,19 @@ function SelfStudySection({ data, n }) {
   return (
     <section id="selfstudy" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
       <SectionTitle n={n} kicker="Ngoài giờ học" title={data.title} desc={data.subtitle} />
-      <div className="overflow-hidden rounded-xl border border-line bg-white">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {data.items.map((it, i) => (
-          <Reveal key={it.id} delay={i * 0.03}>
-            <a href={it.url} target="_blank" rel="noreferrer" className="group grid grid-cols-[2.5rem_1fr_auto] items-center gap-4 border-t border-line px-5 py-4 transition first:border-0 hover:bg-paper sm:grid-cols-[2.5rem_13rem_1fr_auto]">
-              <span className="font-mono text-sm text-ink-soft">{String(i + 1).padStart(2, "0")}</span>
-              <span className="truncate font-display text-lg font-bold group-hover:text-accent">{it.title}</span>
-              <span className="col-span-full col-start-2 truncate text-sm text-ink-soft sm:col-span-1 sm:col-start-auto">{it.desc}</span>
-              <span className="col-start-3 row-start-1 flex items-center gap-3 sm:col-start-auto sm:row-start-auto">
-                <span className="hidden rounded border border-line px-2 py-0.5 font-mono text-[11px] uppercase text-ink-soft md:inline">{it.tag}</span>
-                <ArrowUpRight size={18} className="text-ink-soft transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" />
-              </span>
-            </a>
-          </Reveal>
+          <a key={it.id} href={it.url} target="_blank" rel="noreferrer"
+            className="chunk group flex flex-col p-5 transition hover:-translate-y-0.5 hover:border-ink/40 hover:shadow-chunk-lg">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-xs text-ink-soft">{String(i + 1).padStart(2, "0")}</span>
+              <span className="rounded border border-line px-2 py-0.5 font-mono text-[11px] uppercase text-ink-soft">{it.tag}</span>
+            </div>
+            <h3 className="mt-6 flex items-center gap-1.5 truncate font-display text-xl font-bold group-hover:text-accent">
+              {it.title}<ArrowUpRight size={17} className="shrink-0 text-ink-soft transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" />
+            </h3>
+            <p className="mt-1 truncate text-sm text-ink-soft">{it.desc}</p>
+          </a>
         ))}
       </div>
     </section>
@@ -286,7 +280,7 @@ function FaqSection({ faq, n }) {
   if (!faq?.length) return null;
   return (
     <section id="faq" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle n={n} kicker="Thắc mắc" title="Hỏi nhanh – đáp gọn" desc="Những câu các em hay hỏi thầy." />
+      <SectionTitle n={n} kicker="Thắc mắc" title="Hỏi nhanh – đáp gọn" desc="Một vài câu hỏi thường gặp." />
       <div className="grid gap-x-10 md:grid-cols-2">
         {faq.map((f) => (
           <div key={f.id} className="border-b border-line">
