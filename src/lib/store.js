@@ -45,6 +45,8 @@ const demoApi = {
     if (demo.students[classId][key]) return Promise.reject(Object.assign(new Error("exists"), { code: "student/exists" }));
     demo.students[classId][key] = { id: key, name, nameKey: key, order, createdAt: now() }; saveDemo(); return wait(demo.students[classId][key]);
   },
+  reportLeave: (classId, cp, studentKey, count) => { demo.flags ||= {}; demo.flags[`${classId}/${studentKey}_${cp}`] = { studentKey, checkpoint: cp, count, at: now() }; saveDemo(); return Promise.resolve(); },
+  listLeaves: (classId) => wait(Object.entries(demo.flags || {}).filter(([k]) => k.startsWith(`${classId}/`)).map(([, v]) => v)),
   saveStudents: (classId, rows, removed) => {
     demo.students ||= {}; demo.students[classId] ||= {};
     removed.forEach((id) => delete demo.students[classId][id]);
@@ -131,6 +133,10 @@ const fireApi = {
     try { await setDoc(doc(db, "hubClasses", classId, "students", key), { name, nameKey: key, order, createdAt: serverTimestamp() }); return { id: key, name, order }; }
     catch (e) { if (e.code === "permission-denied") e.code = "student/exists"; throw e; }
   },
+  async reportLeave(classId, cp, studentKey, count) {
+    try { await setDoc(doc(db, "hubClasses", classId, "flags", `${studentKey}_${cp}`), { studentKey, checkpoint: cp, count, at: serverTimestamp() }); } catch { /* không chặn học sinh */ }
+  },
+  async listLeaves(classId) { try { const s = await getDocs(collection(db, "hubClasses", classId, "flags")); return s.docs.map((d) => d.data()); } catch { return []; } },
   async saveStudents(classId, rows, removed) {
     const b = writeBatch(db);
     removed.forEach((id) => b.delete(doc(db, "hubClasses", classId, "students", id)));

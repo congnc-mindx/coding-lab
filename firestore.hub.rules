@@ -5,7 +5,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
 function isHubOwner() {
-  return request.auth != null && request.auth.uid == "OWNER_UID";
+  return request.auth != null && (request.auth.uid == "OWNER_UID" || request.auth.token.email == "ADMIN_EMAIL");
 }
 
 match /hubSite/{docId} {
@@ -36,6 +36,18 @@ match /hubClasses/{classId} {
       && request.resource.data.nameKey == studentId && studentId.size() <= 60
       && request.resource.data.order is int && request.resource.data.createdAt == request.time;
     allow update, delete: if isHubOwner();
+  }
+
+  // Số lần rời trang khi làm đề (chống gian lận): học sinh chỉ ghi tăng, chỉ quản trị đọc.
+  match /flags/{flagId} {
+    allow read, delete: if isHubOwner();
+    allow create, update: if request.resource.data.keys().hasOnly(["studentKey", "checkpoint", "count", "at"])
+      && request.resource.data.count is int && request.resource.data.count >= 1 && request.resource.data.count <= 500
+      && request.resource.data.checkpoint in ["s5", "s9", "s14", "trial"]
+      && request.resource.data.studentKey is string && request.resource.data.studentKey.size() <= 60
+      && flagId == request.resource.data.studentKey + "_" + request.resource.data.checkpoint
+      && request.resource.data.at == request.time
+      && (resource == null || request.resource.data.count >= resource.data.count);
   }
 
   match /papers/{checkpoint} {

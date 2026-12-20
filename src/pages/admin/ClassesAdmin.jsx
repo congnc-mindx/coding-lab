@@ -80,7 +80,7 @@ function ExamSlot({ cls, cp, exams, examById, onAssign }) {
 const rid = () => Math.random().toString(36).slice(2, 9);
 
 // Bảng sản phẩm cuối khoá: thứ tự dòng = thứ tự thuyết trình. Dán được thẳng từ Excel.
-function ProjectsEditor({ rows, onChange }) {
+function ProjectsEditor({ rows, onChange, leaves = {} }) {
   const [paste, setPaste] = useState(null);
   const set = (id, k, v) => onChange(rows.map((r) => (r.id === id ? { ...r, [k]: v } : r)));
   const move = (i, d) => { const j = i + d; if (j < 0 || j >= rows.length) return; const n = [...rows]; [n[i], n[j]] = [n[j], n[i]]; onChange(n); };
@@ -110,15 +110,16 @@ function ProjectsEditor({ rows, onChange }) {
         </div>
       )}
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left">
+        <table className="w-full min-w-[720px] text-left">
           <thead className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">
-            <tr><th className="w-12 px-2 py-1.5">Lượt</th><th className="px-2 py-1.5">Học sinh</th><th className="px-2 py-1.5">Tên sản phẩm</th><th className="px-2 py-1.5">Link slides</th><th className="px-2 py-1.5">Link sản phẩm</th><th className="w-24" /></tr>
+            <tr><th className="w-12 px-2 py-1.5">Lượt</th><th className="px-2 py-1.5">Học sinh</th><th className="px-2 py-1.5" title="Số lần rời trang khi làm đề">Rời trang</th><th className="px-2 py-1.5">Tên sản phẩm</th><th className="px-2 py-1.5">Link slides</th><th className="px-2 py-1.5">Link sản phẩm</th><th className="w-24" /></tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={r.id} className="border-t border-line">
                 <td className="px-2 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
                 <td><input className={cell} value={r.name} onChange={(e) => set(r.id, "name", e.target.value)} placeholder="Họ tên" /></td>
+                <td className="whitespace-nowrap px-2 font-mono text-xs">{leaves[r.id] ? Object.entries(leaves[r.id]).map(([cp, n]) => <span key={cp} className={`mr-1.5 ${n >= 3 ? "font-semibold text-coral" : "text-ink-soft"}`}>{cp.replace("s", "B")}:{n}</span>) : <span className="text-ink-soft/50">—</span>}</td>
                 <td><input className={cell} value={r.product} onChange={(e) => set(r.id, "product", e.target.value)} placeholder="Tên sản phẩm" /></td>
                 <td><input className={`${cell} ${r.slidesUrl && !isUrl(r.slidesUrl) ? "!border-coral" : ""}`} value={r.slidesUrl} onChange={(e) => set(r.id, "slidesUrl", e.target.value)} placeholder="https://" /></td>
                 <td><input className={`${cell} ${r.productUrl && !isUrl(r.productUrl) ? "!border-coral" : ""}`} value={r.productUrl} onChange={(e) => set(r.id, "productUrl", e.target.value)} placeholder="https://" /></td>
@@ -146,6 +147,8 @@ function ClassEditor({ cls, onClose }) {
   const [students, setStudents] = useState(null);
   const [studentsSaved, setStudentsSaved] = useState([]);
   useEffect(() => { api.listStudents(cls.id).then((l) => { const rows = l.map((r) => ({ id: r.id, name: r.name || "", product: r.product || "", slidesUrl: r.slidesUrl || "", productUrl: r.productUrl || "" })); setStudents(rows); setStudentsSaved(rows); }); }, [cls.id]);
+  const [leaves, setLeaves] = useState({});
+  useEffect(() => { api.listLeaves(cls.id).then((l) => setLeaves(l.reduce((m, f) => ({ ...m, [f.studentKey]: { ...(m[f.studentKey] || {}), [f.checkpoint]: f.count } }), {}))); }, [cls.id]);
   const studentsDirty = students && JSON.stringify(students) !== JSON.stringify(studentsSaved);
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
@@ -234,7 +237,7 @@ function ClassEditor({ cls, onClose }) {
           </div>
         </section>
 
-        {students ? <ProjectsEditor rows={students} onChange={setStudents} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
+        {students ? <ProjectsEditor rows={students} onChange={setStudents} leaves={leaves} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
 
         <section className="chunk-sm space-y-4 p-4">
           <h4 className="font-display text-xl font-extrabold">Đường link của lớp</h4>

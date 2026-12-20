@@ -5,6 +5,8 @@ import Markdown from "./Markdown";
 import { toast } from "./Toaster";
 
 const LETTERS = "ABCDEFGH";
+// Không cho dán nội dung từ ngoài (ví dụ code chép từ ChatGPT) vào ô trả lời.
+const blockPaste = (e) => { e.preventDefault(); toast.err("Không dán được vào ô trả lời, hãy tự gõ"); };
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 
 function CodeBox({ value, onChange, placeholder }) {
@@ -27,14 +29,14 @@ function CodeBox({ value, onChange, placeholder }) {
         <div aria-hidden className="select-none py-3 pl-3 pr-2 text-right font-mono text-sm leading-6 text-white/25">
           {Array.from({ length: lines }, (_, i) => <div key={i}>{i + 1}</div>)}
         </div>
-        <textarea ref={ref} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} spellCheck={false} rows={lines}
+        <textarea ref={ref} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} onPaste={blockPaste} onDrop={(e) => e.preventDefault()} spellCheck={false} autoComplete="off" rows={lines}
           placeholder={placeholder} className="flex-1 resize-none bg-transparent py-3 pr-3 font-mono text-sm leading-6 text-white caret-sun outline-none placeholder:text-white/30" />
       </div>
     </div>
   );
 }
 
-export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName }) {
+export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0 }) {
   const [ans, setAns] = useState(() => load(storeKey));
   const [name, setName] = useState(() => fixedName || load(storeKey).__name || "");
   const celebrated = useRef(false);
@@ -48,7 +50,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName 
   const set = (id, v) => setAns((a) => ({ ...a, [id]: v }));
 
   const text = useMemo(() => {
-    const head = [`BÀI LÀM: ${title}`, `Lớp: ${classCode}`, `Họ tên: ${name || "(chưa ghi)"}`, `Thời gian nộp: ${new Date().toLocaleString("vi-VN")}`, ""];
+    const head = [`BÀI LÀM: ${title}`, `Lớp: ${classCode}`, `Họ tên: ${name || "(chưa ghi)"}`, `Thời gian nộp: ${new Date().toLocaleString("vi-VN")}`, `Số lần rời trang làm bài: ${leaves}`, ""];
     const body = quiz.questions.map((q) => {
       const v = ans[q.id];
       const pts = q.points ? ` (${q.points}đ)` : "";
@@ -56,7 +58,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName 
       return `Câu ${q.no}${pts}:\n${v?.trim() ? v : "(bỏ trống)"}`;
     });
     return [...head, ...body].join("\n\n");
-  }, [ans, name, quiz, title, classCode]);
+  }, [ans, name, quiz, title, classCode, leaves]);
 
   const download = () => {
     if (!name.trim()) return toast.err("Ghi họ tên trước khi lưu nhé");
@@ -126,7 +128,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName 
               </div>
             )}
             {q.type === "code" && <CodeBox value={ans[q.id] || ""} onChange={(v) => set(q.id, v)} placeholder="# Viết code của bạn ở đây" />}
-            {q.type === "text" && <textarea value={ans[q.id] || ""} onChange={(e) => set(q.id, e.target.value)} rows={3} className="field mt-3" placeholder="Câu trả lời của bạn" />}
+            {q.type === "text" && <textarea value={ans[q.id] || ""} onChange={(e) => set(q.id, e.target.value)} onPaste={blockPaste} onDrop={(e) => e.preventDefault()} rows={3} className="field mt-3" placeholder="Câu trả lời của bạn" />}
           </motion.section>
         );
       })}
