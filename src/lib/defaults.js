@@ -7,15 +7,15 @@ export const SECTION_META = {
 };
 
 // Tăng số này khi đổi nội dung mặc định: bản đã lưu cũ hơn sẽ bị thay bằng nội dung mới.
-export const CONTENT_VERSION = 2;
+export const CONTENT_VERSION = 3;
 
 export const DEFAULT_SITE = {
   contentVersion: CONTENT_VERSION,
   brand: "Công Academy",
-  heroBadge: "Góc học tập của các lớp thầy Công",
+  heroBadge: "Góc học tập · lớp thầy Công",
   heroTitle: "Đề, slide và tài liệu của lớp em",
   heroSubtitle: "Thầy để sẵn đề checkpoint, slide bài học và tài nguyên cho từng lớp. Gõ mã lớp để vào nhé.",
-  announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra. Các em tự làm, sai thì sửa — thầy chấm cả cách làm.", tone: "sun" },
+  announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra. Các em tự làm, sai thì sửa, thầy chấm cả cách làm.", tone: "sun" },
   sections: [
     { id: "classes", visible: true },
     { id: "journey", visible: true },

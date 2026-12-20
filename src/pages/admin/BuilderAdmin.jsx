@@ -6,6 +6,7 @@ import { api } from "../../lib/store";
 import { SECTION_META } from "../../lib/defaults";
 import { LEVELS, RESOURCE_KINDS, SUBJECT_GROUPS } from "../../lib/constants";
 import { isUrl } from "../../lib/text";
+import { isVisible } from "../../lib/visibility";
 import { HomeView } from "../student/Home";
 import Spinner from "../../components/Spinner";
 import { toast } from "../../components/Toaster";
@@ -48,7 +49,7 @@ function Preview({ site, mobile }) {
     const ro = new ResizeObserver(() => setScale(Math.min(1, (el.clientWidth - 2) / W)));
     ro.observe(el); return () => ro.disconnect();
   }, [W]);
-  const pub = classes.filter((c) => c.published);
+  const pub = classes.filter(isVisible);
   return (
     <div ref={box} className="chunk relative h-[calc(100vh-170px)] min-h-[520px] overflow-hidden bg-paper">
       <div className="scrollbar-thin absolute inset-0 overflow-y-auto overflow-x-hidden" data-lenis-prevent>
@@ -58,7 +59,7 @@ function Preview({ site, mobile }) {
           </div>
         </div>
       </div>
-      <span className="absolute right-3 top-3 rounded-full border-2 border-ink bg-white px-2 py-0.5 text-[11px] font-bold shadow-chunk-sm">Xem trước trực tiếp · {Math.round(scale * 100)}%</span>
+      <span className="absolute right-3 top-3 rounded-full border border-line bg-white px-2 py-0.5 text-[11px] font-bold shadow-chunk-sm">Xem trước trực tiếp · {Math.round(scale * 100)}%</span>
     </div>
   );
 }
@@ -119,7 +120,7 @@ export default function BuilderAdmin() {
   return (
     <div>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex-1"><h1 className="font-display text-4xl font-extrabold">Giao diện trang</h1><p className="text-sm text-ink-soft">Sửa chữ, bật tắt, kéo thả thứ tự — bên phải đổi theo ngay. Bấm Xuất bản để học sinh thấy.</p></div>
+        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Giao diện trang</h1><p className="text-sm text-ink-soft">Sửa chữ, bật tắt, kéo thả thứ tự — bên phải đổi theo ngay. Bấm Xuất bản để học sinh thấy.</p></div>
         <Seg value={mobile ? "m" : "d"} onChange={(v) => setMobile(v === "m")} options={[{ id: "d", label: <span className="flex items-center gap-1"><Laptop size={14} />Máy tính</span> }, { id: "m", label: <span className="flex items-center gap-1"><Smartphone size={14} />Điện thoại</span> }]} />
         <button onClick={() => setSite(saved)} disabled={!dirty} className="btn btn-ghost"><RotateCcw size={16} /> Hoàn tác</button>
         <button onClick={publish} disabled={!dirty || busy} className="btn btn-primary"><UploadCloud size={16} /> {busy ? "Đang lưu..." : dirty ? "Xuất bản" : "Đã xuất bản"}</button>
@@ -127,7 +128,7 @@ export default function BuilderAdmin() {
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[420px_1fr]">
         <div className="chunk p-3">
-          <div className="flex flex-wrap gap-1 border-b-2 border-ink/10 pb-3">
+          <div className="flex flex-wrap gap-1 border-b border-ink/10 pb-3">
             {TABS.map(([id, label, Icon]) => (
               <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold transition ${tab === id ? "bg-ink text-white" : "text-ink-soft hover:bg-cream"}`}><Icon size={15} />{label}</button>
             ))}

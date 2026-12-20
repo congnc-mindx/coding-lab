@@ -48,7 +48,7 @@ export function mapCourse(course, catalog) {
 
 export const ADMIN_DEFAULTS = {
   strength: "average",
-  published: false,
+  hidden: false,
   slidesUrl: "",
   productUrl: "",
   resourceUrl: "",

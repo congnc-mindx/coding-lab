@@ -1,15 +1,15 @@
 export const LEVELS = [
-  { id: "basic", label: "Basic", short: "B", color: "var(--color-mint)", hex: "#2BD9A6", soft: "#D6FBEF", desc: "Làm quen, xây nền tảng" },
-  { id: "advanced", label: "Advanced", short: "A", color: "var(--color-sky)", hex: "#3DB4FF", soft: "#D9F0FF", desc: "Nâng cao, làm dự án lớn hơn" },
-  { id: "intensive", label: "Intensive", short: "I", color: "var(--color-coral)", hex: "#FF6B6B", soft: "#FFE0E0", desc: "Chuyên sâu, thử thách thật" },
+  { id: "basic", label: "Basic", short: "B", color: "var(--color-mint)", hex: "#2F9E6E", soft: "#E6F4EC", desc: "Làm quen, xây nền tảng" },
+  { id: "advanced", label: "Advanced", short: "A", color: "var(--color-sky)", hex: "#3A7BD5", soft: "#E7EEF9", desc: "Nâng cao, làm dự án lớn hơn" },
+  { id: "intensive", label: "Intensive", short: "I", color: "var(--color-coral)", hex: "#E8590C", soft: "#FDEBDD", desc: "Chuyên sâu, thử thách thật" },
 ];
-export const levelOf = (id) => LEVELS.find((l) => l.id === id) || { id: "", label: "Khác", short: "", color: "var(--color-violet)", hex: "#6C4CF1", soft: "#ECE7FF" };
+export const levelOf = (id) => LEVELS.find((l) => l.id === id) || { id: "", label: "Khác", short: "", color: "var(--color-violet)", hex: "#5E626B", soft: "#EAE6DF" };
 
 export const CHECKPOINTS = [
-  { id: "s5", label: "Buổi 5", session: 5, hint: "Kiểm tra lần 1" },
-  { id: "s9", label: "Buổi 9", session: 9, hint: "Kiểm tra lần 2" },
-  { id: "s14", label: "Buổi 14", session: 14, hint: "Kiểm tra cuối khoá" },
-  { id: "trial", label: "Buổi Trial", session: null, hint: "Đề buổi học thử" },
+  { id: "s5", label: "Buổi 5", title: "Checkpoint 1", session: 5, hint: "Kiểm tra lần 1" },
+  { id: "s9", label: "Buổi 9", title: "Checkpoint 2", session: 9, hint: "Kiểm tra lần 2" },
+  { id: "s14", label: "Buổi 14", title: "Checkpoint cuối", session: 14, hint: "Kiểm tra cuối khoá" },
+  { id: "trial", label: "Buổi Trial", title: "Học thử", session: null, hint: "Đề buổi học thử" },
 ];
 export const checkpointOf = (id) => CHECKPOINTS.find((c) => c.id === id);
 
@@ -32,15 +32,15 @@ export const strengthOf = (id) => STRENGTHS.find((s) => s.id === id) || STRENGTH
 export const SUBJECT_GROUPS = ["Scratch", "Game", "Python", "JavaScript", "Computer Science", "PRE", "ARM"];
 
 export const GROUP_STYLE = {
-  Scratch: { emoji: "🐱", color: "#FFB020" },
-  Game: { emoji: "🎮", color: "#6C4CF1" },
-  Python: { emoji: "🐍", color: "#3DB4FF" },
-  JavaScript: { emoji: "⚡", color: "#FFC83D" },
-  "Computer Science": { emoji: "🧠", color: "#FF6B9A" },
-  PRE: { emoji: "🤖", color: "#2BD9A6" },
-  ARM: { emoji: "🦾", color: "#FF6B6B" },
+  Scratch: { mono: "Sc", color: "#D97706" },
+  Game: { mono: "Gm", color: "#7C3AED" },
+  Python: { mono: "Py", color: "#2563EB" },
+  JavaScript: { mono: "Js", color: "#A16207" },
+  "Computer Science": { mono: "Cs", color: "#0F766E" },
+  PRE: { mono: "Pr", color: "#059669" },
+  ARM: { mono: "Ar", color: "#DC2626" },
 };
-export const groupStyle = (g) => GROUP_STYLE[g] || { emoji: "💡", color: "#6C4CF1" };
+export const groupStyle = (g) => GROUP_STYLE[g] || { mono: String(g || "?").slice(0, 2), color: "#5E626B" };
 
 export const EVENT_LABELS = {
   view_class: "Xem lớp",

@@ -7,6 +7,7 @@ import { DEFAULT_SITE, mergeSite } from "./defaults";
 import { ADMIN_DEFAULTS, mapCourse } from "./salarySync";
 import { DEMO_COURSES, DEMO_EXAMS } from "./demo";
 import { stripAnswers } from "./quiz";
+import { isStarted, isVisible } from "./visibility";
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const now = () => Date.now();
@@ -27,8 +28,8 @@ const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 1
 const demoApi = {
   getSite: () => wait(mergeSite(demo.site)),
   saveSite: (site) => { demo.site = site; saveDemo(); return wait(true); },
-  listPublicClasses: () => wait(Object.values(demo.classes).filter((c) => c.published)),
-  getPublicClass: (id) => wait(demo.classes[id]?.published ? demo.classes[id] : null),
+  listPublicClasses: () => wait(Object.values(demo.classes).filter(isVisible)),
+  getPublicClass: (id) => wait(isVisible(demo.classes[id]) ? demo.classes[id] : null),
   getPaper: (classId, cp) => { const p = demo.papers[`${classId}/${cp}`]; return wait(p?.open ? p : null); },
   listResources: () => wait(Object.values(demo.resources)),
   logEvent: (type, classId = "", checkpoint = "") => { demo.events.push({ id: uid(), type, classId, checkpoint, at: now() }); demo.events = demo.events.slice(-3000); saveDemo(); return Promise.resolve(); },
@@ -93,9 +94,9 @@ const toMs = (v) => (v?.toMillis ? v.toMillis() : v);
 const fireApi = {
   async getSite() { const s = await getDoc(doc(db, "hubSite", "main")); return mergeSite(s.exists() ? s.data() : null); },
   async saveSite(site) { await setDoc(doc(db, "hubSite", "main"), clean(site)); return true; },
-  async listPublicClasses() { const s = await getDocs(query(collection(db, "hubClasses"), where("published", "==", true))); return s.docs.map(snap); },
+  async listPublicClasses() { const s = await getDocs(query(collection(db, "hubClasses"), where("hidden", "==", false))); return s.docs.map(snap).filter(isStarted); },
   async getPublicClass(id) {
-    try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() ? snap(s) : null; } catch { return null; }
+    try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() && isVisible(snap(s)) ? snap(s) : null; } catch { return null; }
   },
   async getPaper(classId, cp) {
     try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() && s.data().open ? s.data() : null; } catch { return null; }
@@ -152,11 +153,12 @@ const fireApi = {
     const sal = getSalary();
     if (!sal) throw new Error("Chưa cấu hình VITE_SALARY_* trong .env.local");
     if (sal.auth.currentUser?.uid !== SALARY_OWNER_UID) { const e = new Error("Cần đăng nhập Salary Tracker"); e.code = "salary/login"; throw e; }
-    const [coursesSnap, settingsSnap, existing] = await Promise.all([
+    const tag = (where) => (e) => { if (e?.code === "permission-denied") e.code = `${where}/denied`; throw e; };
+    const [coursesSnap, settingsSnap] = await Promise.all([
       getDocs(collection(sal.db, "users", SALARY_OWNER_UID, "courses")),
       getDoc(doc(sal.db, "users", SALARY_OWNER_UID, "settings", "income")),
-      this.listAllClasses(),
-    ]);
+    ]).catch(tag("salary"));
+    const existing = await this.listAllClasses().catch(tag("hub"));
     const catalog = settingsSnap.exists() ? settingsSnap.data().subjectCatalog : null;
     const courses = coursesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const writes = [];
@@ -164,7 +166,7 @@ const fireApi = {
     for (let i = 0; i < writes.length; i += 400) {
       const b = writeBatch(db);
       writes.slice(i, i + 400).forEach(([id, data]) => b.set(doc(db, "hubClasses", id), clean(data), { merge: true }));
-      await b.commit();
+      await b.commit().catch(tag("hub"));
     }
     return result;
   },

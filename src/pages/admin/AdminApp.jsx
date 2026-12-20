@@ -39,7 +39,7 @@ function Login({ onDemo }) {
         <p className="mt-1 text-sm text-ink-soft">Chỉ tài khoản được chỉ định mới vào được.</p>
         {IS_DEMO ? (
           <>
-            <div className="mt-5 rounded-xl border-2 border-ink bg-sun px-3 py-2 text-sm font-semibold">Chưa cấu hình Firebase (.env.local) → đang chạy chế độ demo, dữ liệu lưu trong trình duyệt.</div>
+            <div className="mt-5 rounded-xl border border-line bg-sun px-3 py-2 text-sm font-semibold">Chưa cấu hình Firebase (.env.local) → đang chạy chế độ demo, dữ liệu lưu trong trình duyệt.</div>
             <button type="button" onClick={onDemo} className="btn btn-primary mt-5 w-full">Vào thử chế độ demo</button>
           </>
         ) : (
@@ -86,7 +86,7 @@ function SalaryLogin({ onDone, onClose }) {
           <input className="field" type="password" autoComplete="current-password" placeholder="Mật khẩu" value={pw} onChange={(e) => setPw(e.target.value)} required />
         </div>
         {err && <p className="mt-3 text-sm font-semibold text-coral">{err}</p>}
-        <div className="mt-5 flex gap-2"><button type="button" onClick={onClose} className="btn btn-ghost flex-1">Huỷ</button><button disabled={busy} className="btn btn-primary flex-1">{busy ? "Đang vào..." : "Đăng nhập & đồng bộ"}</button></div>
+        <div className="mt-5 flex gap-2"><button type="button" onClick={onClose} className="btn btn-ghost flex-1">Huỷ</button><button disabled={busy} className="btn btn-primary flex-1">{busy ? "Đang vào..." : "Đăng nhập"}</button></div>
       </motion.form>
     </div>
   );
@@ -103,7 +103,10 @@ function Shell({ user, onLogout }) {
   const reload = useCallback(async () => {
     try {
       const [c, e] = await Promise.all([api.listAllClasses(), api.listExams()]);
-      setClasses(c); setExams(e);
+      // Lớp cũ chưa có trường "hidden": cho về chế độ tự hiện theo ngày khai giảng.
+      const legacy = c.filter((x) => typeof x.hidden !== "boolean").map((x) => x.id);
+      if (legacy.length) await api.bulkUpdateClasses(legacy, { hidden: false });
+      setClasses(c.map((x) => (typeof x.hidden === "boolean" ? x : { ...x, hidden: false }))); setExams(e);
     } catch (er) { toast.err(er.code === "permission-denied" ? "Không có quyền — kiểm tra Firestore Rules" : er.message); }
     setLoading(false);
   }, []);
@@ -128,15 +131,15 @@ function Shell({ user, onLogout }) {
   return (
     <AdminCtx.Provider value={ctx}>
       <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[250px_1fr]">
-        <aside className={`fixed inset-y-0 left-0 z-50 w-[250px] border-r-2 border-ink bg-white p-4 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${menu ? "translate-x-0" : "-translate-x-full"}`}>
-          <div className="flex items-center gap-2 px-1"><Logo size={34} /><span className="font-display text-2xl font-extrabold">Quản trị</span>
+        <aside className={`fixed inset-y-0 left-0 z-50 w-[250px] border-r border-line bg-white p-4 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${menu ? "translate-x-0" : "-translate-x-full"}`}>
+          <div className="flex items-center gap-2 px-1"><Logo size={28} /><span className="font-display text-lg font-extrabold">Quản trị</span>
             <button className="ml-auto lg:hidden" onClick={() => setMenu(false)}><X /></button></div>
           {IS_DEMO && <div className="mt-3 rounded-lg bg-sun px-2 py-1 text-center text-xs font-bold">CHẾ ĐỘ DEMO</div>}
           <nav className="mt-5 space-y-1">
             {NAV.map(([to, label, Icon]) => (
               <NavLink key={to} to={to} end onClick={() => setMenu(false)} className={({ isActive }) => `relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${isActive ? "text-ink" : "text-ink-soft hover:bg-cream"}`}>
                 {({ isActive }) => (<>
-                  {isActive && <motion.span layoutId="adm-nav" className="absolute inset-0 rounded-xl border-2 border-ink bg-violet-soft shadow-chunk-sm" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
+                  {isActive && <motion.span layoutId="adm-nav" className="absolute inset-0 rounded-lg bg-paper ring-1 ring-line" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
                   <Icon size={18} className="relative" /><span className="relative">{label}</span>
                 </>)}
               </NavLink>
@@ -144,7 +147,7 @@ function Shell({ user, onLogout }) {
           </nav>
           <div className="absolute inset-x-4 bottom-4 space-y-2">
             <button onClick={sync} disabled={syncing} className="btn btn-sun w-full !text-sm">
-              <RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> {syncing ? "Đang đồng bộ..." : "Đồng bộ từ Salary Tracker"}
+              <RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> {syncing ? "Đang đồng bộ..." : "Đồng bộ"}
             </button>
             <a href="#/" target="_blank" rel="noreferrer" className="btn btn-ghost w-full !text-sm"><ExternalLink size={16} /> Xem trang học sinh</a>
             <div className="flex items-center gap-2 px-1 pt-1 text-xs text-ink-soft">
@@ -156,7 +159,7 @@ function Shell({ user, onLogout }) {
         {askSalary && HAS_SALARY && <SalaryLogin onClose={() => setAskSalary(false)} onDone={() => { setAskSalary(false); sync(); }} />}
         {menu && <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" onClick={() => setMenu(false)} />}
         <main className="min-w-0">
-          <div className="sticky top-0 z-30 flex items-center gap-2 border-b-2 border-ink bg-white px-4 py-2 lg:hidden">
+          <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-white px-4 py-2 lg:hidden">
             <button onClick={() => setMenu(true)} className="rounded-lg p-1.5 hover:bg-cream"><Menu /></button>
             <span className="font-display text-xl font-extrabold">Quản trị</span>
           </div>

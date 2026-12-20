@@ -80,7 +80,7 @@ function ExamEditor({ exam, onClose }) {
       {view !== "preview" && (
         <div className="mt-2 flex flex-wrap gap-1">
           {SNIPPETS.map(([Icon, label, text]) => (
-            <button key={label} type="button" onClick={() => insert(text)} className="flex items-center gap-1 rounded-lg border-2 border-ink/10 bg-white px-2 py-1 text-xs font-semibold hover:border-ink"><Icon size={13} />{label}</button>
+            <button key={label} type="button" onClick={() => insert(text)} className="flex items-center gap-1 rounded-lg border border-ink/10 bg-white px-2 py-1 text-xs font-semibold hover:border-ink"><Icon size={13} />{label}</button>
           ))}
         </div>
       )}
@@ -145,7 +145,7 @@ export default function ExamsAdmin() {
   return (
     <div>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex-1"><h1 className="font-display text-4xl font-extrabold">Ngân hàng đề</h1><p className="text-sm text-ink-soft">Chỉ bạn xem được. Học sinh chỉ thấy đề khi đã giao và mở cho lớp.</p></div>
+        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Ngân hàng đề</h1><p className="text-sm text-ink-soft">Chỉ bạn xem được. Học sinh chỉ thấy đề khi đã giao và mở cho lớp.</p></div>
         <button onClick={() => setImporting(true)} className="btn btn-ghost"><FileUp size={16} /> Nhập JSON</button>
         <button onClick={() => setEdit({ ...BLANK })} className="btn btn-primary"><Plus size={16} /> Đề mới</button>
       </div>
@@ -172,13 +172,13 @@ export default function ExamsAdmin() {
                   <div className="min-w-0 flex-1">
                     <h3 className="font-display text-xl font-bold leading-tight">{e.title}</h3>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-                      <LevelPill level={e.level} /><span className="rounded-full border-2 border-ink/15 px-2 py-0.5 font-bold">{checkpointOf(e.checkpoint)?.label}</span>
-                      <span className="rounded-full border-2 border-ink px-2 py-0.5 font-bold" style={{ background: d.color }}>{d.label}</span>
+                      <LevelPill level={e.level} /><span className="rounded-full border border-ink/15 px-2 py-0.5 font-bold">{checkpointOf(e.checkpoint)?.label}</span>
+                      <span className="rounded-full border border-line px-2 py-0.5 font-bold" style={{ background: d.color }}>{d.label}</span>
                     </div>
                   </div>
                 </div>
                 <p className="mt-3 line-clamp-3 flex-1 text-sm text-ink-soft">{e.content.replace(/[#>*`|_-]/g, " ").replace(/\s+/g, " ").trim()}</p>
-                <div className="mt-3 flex items-center gap-1 border-t-2 border-ink/5 pt-3 text-xs text-ink-soft">
+                <div className="mt-3 flex items-center gap-1 border-t border-ink/5 pt-3 text-xs text-ink-soft">
                   <span>{usage[e.id] ? `Đang giao ${usage[e.id]} lớp` : "Chưa giao"}{e.durationMin ? ` · ${e.durationMin}′` : ""}</span>
                   <button onClick={() => setEdit({ ...e, id: undefined, title: `${e.title} (bản sao)` })} className="ml-auto rounded-lg p-1.5 hover:bg-cream" title="Nhân bản"><Copy size={15} /></button>
                   <button onClick={() => del(e)} className="rounded-lg p-1.5 hover:bg-cream" title="Xoá"><Trash2 size={15} /></button>

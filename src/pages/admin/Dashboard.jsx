@@ -8,6 +8,7 @@ import { api } from "../../lib/store";
 import { CHECKPOINTS, DIFFICULTIES, EVENT_LABELS, LEVELS, STRENGTHS, difficultyOf, levelOf } from "../../lib/constants";
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { useAdmin } from "./AdminApp";
+import { isVisible } from "../../lib/visibility";
 import { Seg, Stat } from "./ui";
 import Spinner from "../../components/Spinner";
 
@@ -31,7 +32,7 @@ export default function Dashboard({ onSync, syncing }) {
   const examById = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, e])), [exams]);
 
   const active = classes.filter((c) => !estimateSession(c).finished);
-  const published = classes.filter((c) => c.published);
+  const published = classes.filter(isVisible);
 
   const alerts = useMemo(() => {
     const out = [];
@@ -91,21 +92,21 @@ export default function Dashboard({ onSync, syncing }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex-1"><h1 className="font-display text-4xl font-extrabold">Báo cáo & thống kê</h1><p className="text-sm text-ink-soft">Số liệu ẩn danh từ trang học sinh, mỗi thiết bị tính 1 lần/phiên.</p></div>
+        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Báo cáo & thống kê</h1><p className="text-sm text-ink-soft">Số liệu ẩn danh từ trang học sinh, mỗi thiết bị tính 1 lần/phiên.</p></div>
         <Seg value={days} onChange={setDays} options={[{ id: 7, label: "7 ngày" }, { id: 14, label: "14 ngày" }, { id: 30, label: "30 ngày" }]} />
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat icon={School} label="Lớp đang học" value={active.length} sub={`${published.length}/${classes.length} lớp đang công khai`} />
+        <Stat icon={School} label="Lớp đang học" value={active.length} sub={`${published.length}/${classes.length} lớp đang hiện với học sinh`} />
         <Stat icon={FileText} color="bg-sun" label="Đề trong ngân hàng" value={exams.length} sub={`${DIFFICULTIES.map((d) => `${exams.filter((e) => e.difficulty === d.id).length} ${d.label.toLowerCase()}`).join(" · ")}`} delay={0.05} />
         <Stat icon={Eye} color="bg-sky" label="Lượt xem lớp" value={views} sub={`${days} ngày gần nhất`} delay={0.1} />
         <Stat icon={Unlock} color="bg-mint" label="Lượt mở đề" value={opens} sub={`${days} ngày gần nhất`} delay={0.15} />
       </div>
 
-      <Card title="Cần xử lý" right={<span className="rounded-full border-2 border-ink bg-coral px-2 text-xs font-bold text-white">{alerts.length}</span>}>
+      <Card title="Cần xử lý" right={<span className="rounded-full border border-line bg-coral px-2 text-xs font-bold text-white">{alerts.length}</span>}>
         {alerts.length ? (
           <div className="grid gap-2 md:grid-cols-2">
             {alerts.slice(0, 10).map((a, i) => (
-              <div key={i} className="flex items-center gap-3 rounded-xl border-2 border-ink/10 px-3 py-2">
+              <div key={i} className="flex items-center gap-3 rounded-xl border border-ink/10 px-3 py-2">
                 <AlertTriangle size={18} className={a.kind === "missing" ? "text-coral" : "text-sun"} />
                 <div className="min-w-0 flex-1 text-sm">
                   <b>{a.c.code}</b> · {a.cp.label} {a.when && <span className="text-ink-soft">({fmtDate(a.when)})</span>}
@@ -166,7 +167,7 @@ export default function Dashboard({ onSync, syncing }) {
             <ol className="space-y-2">
               {topClasses.map(({ cls, n }, i) => (
                 <li key={cls.id} className="flex items-center gap-3">
-                  <span className="grid h-7 w-7 place-items-center rounded-lg border-2 border-ink bg-sun font-display font-bold">{i + 1}</span>
+                  <span className="grid h-7 w-7 place-items-center rounded-lg border border-line bg-sun font-display font-bold">{i + 1}</span>
                   <span className="font-display text-lg font-bold">{cls.code}</span>
                   <span className="text-xs text-ink-soft">{levelOf(cls.level).label}</span>
                   <div className="ml-auto h-2 w-24 overflow-hidden rounded-full bg-cream"><motion.div initial={{ width: 0 }} animate={{ width: `${(n / topClasses[0].n) * 100}%` }} className="h-full bg-violet" /></div>

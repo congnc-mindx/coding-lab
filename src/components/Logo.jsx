@@ -1,11 +1,12 @@
-import { motion } from "motion/react";
-
-export default function Logo({ size = 36 }) {
+// Monogram "C_" — chữ C của Công và con trỏ dòng lệnh.
+export default function Logo({ size = 32 }) {
   return (
-    <motion.svg whileHover={{ rotate: -8, scale: 1.06 }} width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      <rect x="4" y="4" width="56" height="56" rx="16" fill="#6C4CF1" stroke="#1E1B3A" strokeWidth="4" />
-      <path d="M22 24l-8 8 8 8M42 24l8 8-8 8" fill="none" stroke="#FFC83D" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="32" cy="32" r="4" fill="#2BD9A6" />
-    </motion.svg>
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
+      <rect width="64" height="64" rx="14" fill="#16181D" />
+      <path d="M39 22.5a12 12 0 1 0 0 19" fill="none" stroke="#fff" strokeWidth="6.5" strokeLinecap="round" />
+      <rect x="40" y="40" width="12" height="5.5" rx="1.5" fill="#E8590C">
+        <animate attributeName="opacity" values="1;0;1" dur="1.2s" repeatCount="indefinite" />
+      </rect>
+    </svg>
   );
 }
