@@ -14,6 +14,23 @@ import StudentPicker from "../../components/StudentPicker";
 import useExamGuard from "../../hooks/useExamGuard";
 import { Modal } from "../../components/ui";
 import { nameKey } from "../../lib/names";
+import { showKey } from "../../lib/store";
+import { runTests, scoreSubmission } from "../../lib/grading";
+import { runPython } from "../../lib/pyRunner";
+
+// Học thử: chấm ngay trên máy học sinh (trắc nghiệm + chạy bộ test code).
+async function gradeTrial(key, answers) {
+  const full = parseQuiz(showKey(key));
+  if (!full) return null;
+  const auto = {};
+  for (const q of full.questions.filter((x) => x.tests?.length)) {
+    const r = await runTests(q, answers[q.id], runPython);
+    auto[q.id] = { passed: r.passed, total: r.total };
+  }
+  const sc = scoreSubmission(full, { answers, grade: { auto } });
+  Object.keys(sc.per).forEach((k) => { if (sc.per[k] === null) sc.per[k] = 0; });
+  return sc;
+}
 
 function useTimer(key, minutes, started) {
   const [left, setLeft] = useState(null);
@@ -123,7 +140,7 @@ export default function ExamPage() {
               <div>
                 <h2 className="font-display text-lg font-bold">Lưu ý khi làm bài</h2>
                 <ul className="mt-3 space-y-2 text-[15px]">
-                  {["Đọc hết đề một lượt rồi mới bắt tay làm.", "Bài làm mở toàn màn hình. Không mở tab hay ứng dụng khác: mỗi lần rời trang đều được ghi lại và gửi kèm bài làm.", "Không dán được nội dung từ ngoài vào ô trả lời.", paper.durationMin ? "Đồng hồ bắt đầu chạy khi bấm Bắt đầu làm bài." : "Bài làm tự lưu trên máy đang dùng.", "Làm xong bấm Nộp bài, bài được gửi thẳng lên hệ thống."].map((t, i) => (
+                  {["Đọc hết đề một lượt rồi mới bắt tay làm.", "Bài làm mở toàn màn hình. Không mở tab hay ứng dụng khác: mỗi lần rời trang đều được ghi lại và gửi kèm bài làm.", "Không dán được nội dung từ ngoài vào ô trả lời.", paper.durationMin ? "Đồng hồ bắt đầu chạy khi bấm Bắt đầu làm bài." : "Bài làm tự lưu trên máy đang dùng.", trialId ? "Làm xong bấm Nộp bài để xem điểm ngay." : "Làm xong bấm Nộp bài, bài được gửi thẳng lên hệ thống."].map((t, i) => (
                     <li key={i} className="flex gap-3"><span className="w-6 shrink-0 pt-0.5 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</span><span>{t}</span></li>
                   ))}
                 </ul>
@@ -158,6 +175,7 @@ export default function ExamPage() {
             <article onCopy={(e) => e.preventDefault()} onCut={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()} className={`select-none [&_input]:select-text [&_textarea]:select-text ${quiz ? "mt-4" : "chunk mt-4 p-6 sm:p-9"}`} style={{ fontSize: `${size}rem` }}>
               {quiz ? <QuizSheet quiz={quiz} storeKey={`lm-ans:${id}:${cp}`} title={paper.title} classCode={cls.code} fixedName={student} leaves={guard.count}
                 canRun={["Python", "Computer Science"].includes(paper.group || cls.group)}
+                gradeNow={trialId && paper.key ? (answers) => gradeTrial(paper.key, answers) : null}
                 onSubmit={examId ? null : trialId ? (answers) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) }) : (answers) => api.submitExam(params.id, { studentKey: nameKey(student), name: student, checkpoint: cp, examId: paper.examId || "", answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) })} /> : <Markdown>{paper.content}</Markdown>}
               {paper.attachmentUrl && (
                 <a href={paper.attachmentUrl} target="_blank" rel="noreferrer" className="btn btn-mint no-print mt-6"><FileDown size={18} /> Tải file đính kèm</a>

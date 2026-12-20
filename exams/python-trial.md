@@ -1,4 +1,4 @@
-Làm lần lượt từng câu. Câu trắc nghiệm bấm chọn 1 đáp án, câu viết code gõ vào ô màu tối. Làm xong bấm **Lưu bài làm** để tải file nộp cho thầy cô.
+Làm lần lượt từng câu. Câu trắc nghiệm bấm chọn 1 đáp án, câu viết code gõ vào ô màu tối. Làm xong bấm **Nộp bài** để xem điểm ngay.
 
 ### Câu 1 (1.0đ)
 Ngôn ngữ lập trình là gì?

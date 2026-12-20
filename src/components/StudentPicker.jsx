@@ -54,7 +54,8 @@ export default function StudentPicker({ classId, cp, save, value, onChange }) {
       const mine = localStorage.getItem(memKey);
       const found = list.find((s) => s.id === mine);
       if (found && !value) onChange(found.name);
-      if (!list.length && cp !== "s5") setMode("new");
+      // Đã có danh sách lớp (kể cả nhập sẵn trước buổi 5) thì chọn tên luôn, chưa có thì ghi tên mới.
+      setMode(list.length ? "pick" : "new");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, save]);
@@ -92,12 +93,12 @@ export default function StudentPicker({ classId, cp, save, value, onChange }) {
       {mode === "new" ? (
         <>
           <NameInput value={text} onChange={setText} onSubmit={register} busy={busy} action={save ? "Lưu tên" : "Xác nhận"} />
-          {save && roster?.length > 0 && <button type="button" onClick={() => setMode("pick")} className="text-xs font-semibold text-accent hover:underline">Đã ghi tên ở buổi trước? Chọn tên có sẵn</button>}
+          {save && roster?.length > 0 && <button type="button" onClick={() => setMode("pick")} className="text-xs font-semibold text-accent hover:underline">Đã có tên trong danh sách lớp? Chọn tên có sẵn</button>}
         </>
       ) : (
         <div>
           <p className="flex items-center gap-1.5 text-sm font-semibold">Chọn tên của em <Hint /></p>
-          <p className="text-xs text-ink-soft">Tên đã ghi ở bài checkpoint 1.</p>
+          <p className="text-xs text-ink-soft">Tên có sẵn trong danh sách lớp.</p>
           <SearchInput className="mt-2" size="sm" placeholder="Tìm tên" value={q} onChange={setQ} />
           <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-line bg-white">
             {roster === null && <p className="px-3 py-3 text-sm text-ink-soft">Đang tải danh sách...</p>}

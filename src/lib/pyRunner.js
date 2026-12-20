@@ -16,16 +16,16 @@ function boot() {
 
 export function warmUp() { if (!worker) boot(); return readyPromise; }
 
-export async function runPython(code, stdin = [], checks = [], timeoutMs = 6000) {
+export async function runPython(code, stdin = [], checks = [], timeoutMs = 6000, opts = {}) {
   if (!worker) boot();
   await readyPromise; // lần đầu tải Python mất vài giây
   const id = ++seq;
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       waiting.delete(id); worker.terminate(); worker = null;
-      resolve({ out: "", error: "Quá thời gian chạy (có thể do vòng lặp vô hạn hoặc thiếu dữ liệu nhập)", checks: checks.map(() => false) });
+      resolve({ out: "", error: opts.interactive ? "Quá thời gian chạy (có thể do vòng lặp vô hạn)" : "Quá thời gian chạy (có thể do vòng lặp vô hạn hoặc thiếu dữ liệu nhập)", checks: checks.map(() => false) });
     }, timeoutMs);
     waiting.set(id, (r) => { clearTimeout(timer); resolve(r); });
-    worker.postMessage({ id, code, stdin, checks });
+    worker.postMessage({ id, code, stdin, checks, interactive: !!opts.interactive, seed: opts.seed || 1 });
   });
 }

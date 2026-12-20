@@ -45,7 +45,10 @@ export function parseQuiz(md = "") {
     });
     const type = options.length ? "choice" : h[3] || (/viết (chương trình|câu lệnh|cú pháp)|lệnh/i.test(body) ? "code" : "text");
     return { id: `q${h[1]}`, no: Number(h[1]), points: h[2] ? Number(h[2].replace(",", ".")) : 0, prompt: prompt.join("\n").trim(), options, type, tests };
-  });
+  })
+    // Trắc nghiệm trước, thực hành sau; đánh số lại liên tục (id giữ nguyên để chấm bài cũ không lệch).
+    .map((q, i) => ({ q, i })).sort((a, b) => (a.q.type === "choice" ? 0 : 1) - (b.q.type === "choice" ? 0 : 1) || a.i - b.i)
+    .map(({ q }, i) => ({ ...q, no: i + 1 }));
   return { intro, questions, total: questions.reduce((s, q) => s + q.points, 0) };
 }
 

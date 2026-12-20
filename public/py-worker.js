@@ -4,7 +4,7 @@ let py = null;
 const ready = loadPyodide().then((p) => { py = p; postMessage({ ready: true }); });
 
 onmessage = async (e) => {
-  const { id, code, stdin = [], checks = [] } = e.data;
+  const { id, code, stdin = [], checks = [], interactive = false, seed = 1 } = e.data;
   await ready;
   let out = "";
   const dec = new TextDecoder();
@@ -14,12 +14,18 @@ onmessage = async (e) => {
   const lines = [...stdin];
   py.setStdin({ stdin: () => (lines.length ? lines.shift() : null), autoEOF: true });
   const ns = py.globals.get("dict")();
-  let error = null;
+  let error = null; let needInput = false;
+  if (interactive) {
+    // Chạy kiểu cửa sổ dòng lệnh: input() hết dữ liệu thì dừng lại chờ nhập, nhập xong chạy lại từ đầu
+    // với cùng seed ngẫu nhiên nên kết quả trước đó giữ nguyên.
+    await py.runPythonAsync(`import random as __lm_r\n__lm_r.seed(${Number(seed) || 1})\n__lm_q = ${JSON.stringify(stdin)}\nclass __LMNeed(BaseException): pass\ndef input(prompt=""):\n    print(prompt, end="", flush=True)\n    if __lm_q:\n        v = __lm_q.pop(0)\n        print(v, flush=True)\n        return v\n    raise __LMNeed()\n`, { globals: ns });
+  }
   try {
     await py.runPythonAsync(code, { globals: ns });
   } catch (err) {
     const msg = String(err && err.message || err).trim().split("\n");
-    error = msg.slice(-1)[0];
+    if (interactive && /__LMNeed/.test(String(err && err.message || err))) needInput = true;
+    else error = msg.slice(-1)[0];
   }
   try { py.runPython("import sys\nsys.stdout.flush()\nsys.stderr.flush()"); } catch (e) { /* bỏ qua */ }
   const res = [];
@@ -27,5 +33,5 @@ onmessage = async (e) => {
     try { res.push(!!py.runPython(c, { globals: ns })); } catch { res.push(false); }
   }
   ns.destroy();
-  postMessage({ id, out: out.slice(0, 20000), error, checks: res });
+  postMessage({ id, out: out.slice(0, 20000), error, checks: res, needInput });
 };

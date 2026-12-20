@@ -5,6 +5,9 @@ import Markdown from "./Markdown";
 import { toast } from "./Toaster";
 import { Modal } from "./ui";
 import { runPython, warmUp } from "../lib/pyRunner";
+import { pointsOf } from "../lib/grading";
+
+const fmtN = (n) => (Number.isInteger(n) ? String(n) : Number(n).toFixed(2).replace(/\.?0+$/, ""));
 
 const LETTERS = "ABCDEFGH";
 // Không cho dán nội dung từ ngoài (ví dụ code chép từ ChatGPT) vào ô trả lời.
@@ -36,26 +39,46 @@ function CodeBox({ value, onChange, placeholder }) {
 }
 
 // Chạy thử code Python ngay trên trang (không cần cài gì).
+// Cửa sổ chạy thử kiểu terminal: gặp input() thì hiện ô nhập ngay tại dòng đó, Enter để chạy tiếp.
 function Runner({ code }) {
-  const [stdin, setStdin] = useState("");
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState("");
+  const inputs = useRef([]); const seed = useRef(1); const box = useRef(null); const field = useRef(null);
   useEffect(() => { warmUp(); }, []);
-  const run = async () => {
-    if (!filled(code)) return toast.err("Viết code trước rồi chạy thử");
-    setBusy(true); setRes(null);
-    const r = await runPython(code, stdin.split("\n").filter((l, i, a) => i < a.length - 1 || l !== ""));
+  const exec = async () => {
+    setBusy(true);
+    const r = await runPython(code, inputs.current, [], 6000, { interactive: true, seed: seed.current });
     setRes(r); setBusy(false);
+    setTimeout(() => { field.current?.focus(); if (box.current) box.current.scrollTop = box.current.scrollHeight; }, 30);
   };
+  const run = () => {
+    if (!filled(code)) return toast.err("Viết code trước rồi chạy thử");
+    inputs.current = []; seed.current = Math.floor(Math.random() * 1e6) + 1; setTyped(""); setRes(null); exec();
+  };
+  const send = (e) => { e.preventDefault(); inputs.current = [...inputs.current, typed]; setTyped(""); exec(); };
+  const stop = () => { setRes((r) => r && { ...r, needInput: false, stopped: true }); };
+  const waiting = res?.needInput && !busy;
   return (
     <div className="flex flex-col gap-2">
-      <label className="text-xs font-semibold text-ink-soft">Dữ liệu nhập (mỗi dòng là một lần input)</label>
-      <textarea value={stdin} onChange={(e) => setStdin(e.target.value)} rows={3} className="field font-mono text-sm" placeholder={"Ví dụ:\nNguyễn An\n12"} />
-      <button type="button" onClick={run} disabled={busy} className="btn btn-primary">{busy ? <><Loader2 size={15} className="animate-spin" /> Đang chạy...</> : <><Play size={15} /> Chạy thử</>}</button>
-      <div className="min-h-[140px] flex-1 overflow-auto rounded-lg border border-line bg-paper p-3 font-mono text-[13px] leading-relaxed">
-        {!res && !busy && <span className="text-ink-soft">// kết quả chạy sẽ hiện ở đây (lần đầu cần vài giây để tải Python)</span>}
-        {res && <pre className="whitespace-pre-wrap break-words">{res.out || (!res.error && "(chương trình không in gì)")}</pre>}
-        {res?.error && <pre className="mt-1 whitespace-pre-wrap break-words font-semibold text-coral">{res.error}</pre>}
+      <div className="flex gap-2">
+        <button type="button" onClick={run} disabled={busy} className="btn btn-primary flex-1">{busy && !res ? <><Loader2 size={15} className="animate-spin" /> Đang chạy...</> : <><Play size={15} /> {res ? "Chạy lại" : "Chạy thử"}</>}</button>
+        {waiting && <button type="button" onClick={stop} className="btn btn-ghost">Dừng</button>}
+      </div>
+      <div ref={box} onClick={() => field.current?.focus()} className="min-h-[160px] max-h-80 flex-1 overflow-auto rounded-lg bg-[#16181d] p-3 font-mono text-[13px] leading-relaxed text-[#e6e6e6]">
+        {!res && !busy && <span className="text-white/40">// bấm Chạy thử. Gặp lệnh input() thì gõ ngay tại đây rồi Enter (lần đầu cần vài giây để tải Python)</span>}
+        {!res && busy && <span className="text-white/40">Đang tải Python...</span>}
+        {res && (
+          <pre className="whitespace-pre-wrap break-words">{res.out}{waiting && (
+            <form onSubmit={send} className="inline">
+              <input ref={field} value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus spellCheck={false} aria-label="Nhập dữ liệu"
+                className="inline-block min-w-[6ch] bg-transparent text-[#7ee2b8] caret-[#7ee2b8] outline-none" style={{ width: `${Math.max(6, typed.length + 1)}ch` }} />
+            </form>
+          )}{busy && <Loader2 size={12} className="inline animate-spin text-white/50" />}</pre>
+        )}
+        {res?.error && <pre className="mt-1 whitespace-pre-wrap break-words font-semibold text-[#ff8a80]">{res.error}</pre>}
+        {res && !res.needInput && !busy && !res.error && <p className="mt-2 text-white/40">{res.stopped ? "— đã dừng —" : res.out ? "— chương trình kết thúc —" : "(chương trình không in gì)"}</p>}
+        {waiting && <p className="mt-2 text-[11px] text-white/35">đang chờ nhập · gõ rồi bấm Enter</p>}
       </div>
     </div>
   );
@@ -102,11 +125,12 @@ function Question({ q, value, onChange, canRun }) {
  * Bài làm: tách Phần 1 (trắc nghiệm) và Phần 2 (thực hành) thành 2 trang, nộp trực tiếp lên hệ thống.
  * onSubmit(answers) → Promise; không truyền onSubmit (thử đề) thì không nộp.
  */
-export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit }) {
+export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit, gradeNow }) {
   const [ans, setAns] = useState(() => load(storeKey));
   const [done, setDone] = useState(() => load(`${storeKey}:done`));
   const [confirm, setConfirm] = useState(false);
   const [sending, setSending] = useState(false);
+  const [grading, setGrading] = useState(false);
   const name = fixedName || ans.__name || "";
   useEffect(() => { try { localStorage.setItem(storeKey, JSON.stringify({ ...ans, __name: name })); } catch { /* đầy */ } }, [ans, name, storeKey]);
 
@@ -131,12 +155,20 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
     a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
     a.download = `bai-lam-${classCode}-${name.replace(/\s+/g, "-") || "hoc-sinh"}.txt`; a.click();
   };
+  const retry = () => {
+    const tail = storeKey.replace(/^lm-ans:/, "");
+    [localStorage, sessionStorage].forEach((st) => Object.keys(st).filter((k) => k.startsWith("lm-") && k.includes(tail)).forEach((k) => st.removeItem(k)));
+    window.location.reload();
+  };
   const submit = async () => {
     if (!onSubmit) { toast.info("Đang thử đề: không nộp bài"); setConfirm(false); return; }
     setSending(true);
     try {
-      await onSubmit(answers());
-      const d = { at: Date.now() }; setDone(d); localStorage.setItem(`${storeKey}:done`, JSON.stringify(d));
+      const a = answers();
+      await onSubmit(a);
+      let score = null;
+      if (gradeNow) { setConfirm(false); setGrading(true); try { score = await gradeNow(a); } catch { /* chấm sau */ } setGrading(false); }
+      const d = { at: Date.now(), score }; setDone(d); localStorage.setItem(`${storeKey}:done`, JSON.stringify(d));
       toast.ok("Đã nộp bài");
     } catch (e) {
       if (e.code === "submit/exists") { const d = { at: Date.now(), dup: true }; setDone(d); localStorage.setItem(`${storeKey}:done`, JSON.stringify(d)); }
@@ -145,6 +177,46 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
     setSending(false); setConfirm(false);
   };
 
+  if (grading) return (
+    <div className="chunk grid place-items-center p-12 text-center">
+      <Loader2 size={28} className="animate-spin text-ink-soft" />
+      <p className="mt-4 font-display text-xl font-bold">Đang chấm bài...</p>
+      <p className="mt-1 text-sm text-ink-soft">Máy đang chạy thử code của từng câu, đợi vài giây.</p>
+    </div>
+  );
+  if (done?.at && done.score) {
+    const sc = done.score; const pct = sc.max ? sc.total / sc.max : 0;
+    return (
+      <div className="chunk overflow-hidden">
+        <div className="grid gap-6 p-8 sm:grid-cols-[auto_1fr] sm:items-center">
+          <div className="text-center sm:text-left">
+            <p className="font-mono text-xs uppercase tracking-wide text-ink-soft">Điểm của bạn</p>
+            <p className="mt-1 font-display text-6xl font-extrabold leading-none">{fmtN(sc.total)}<span className="text-2xl text-ink-soft">/{fmtN(sc.max)}</span></p>
+          </div>
+          <div>
+            <h2 className="font-display text-2xl font-extrabold">{pct >= 0.8 ? "Rất tốt!" : pct >= 0.5 ? "Làm tốt lắm!" : "Đã hoàn thành bài làm"}</h2>
+            <p className="mt-1 text-ink-soft">{name} · {new Date(done.at).toLocaleString("vi-VN")}</p>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-cream"><div className="h-full rounded-full bg-mint" style={{ width: `${Math.round(pct * 100)}%` }} /></div>
+          </div>
+        </div>
+        <div className="grid grid-cols-4 border-t border-line sm:grid-cols-8">
+          {quiz.questions.map((q) => {
+            const v = sc.per[q.id]; const full = v >= pointsOf(q); const zero = !v;
+            return (
+              <div key={q.id} className="border-b border-r border-line px-3 py-3 text-center">
+                <p className="font-mono text-[11px] text-ink-soft">Câu {q.no}</p>
+                <p className={`mt-0.5 font-mono text-sm font-semibold ${full ? "text-mint" : zero ? "text-coral" : ""}`}>{fmtN(v || 0)}/{pointsOf(q)}</p>
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-3 p-5">
+          <button onClick={download} className="btn btn-ghost"><Download size={15} /> Tải bản sao bài làm</button>
+          <button onClick={retry} className="btn btn-primary">Làm lại đề</button>
+        </div>
+      </div>
+    );
+  }
   if (done?.at) return (
     <div className="chunk p-8 text-center">
       <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-mint text-white"><Check size={26} /></div>

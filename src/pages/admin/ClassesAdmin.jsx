@@ -42,7 +42,10 @@ function ExamSlot({ cls, cp, exams, examById, onMode, onOpen }) {
   const auto = pickExam(exams, cls, cp.id);
   const [peek, setPeek] = useState(false);
   const [busy, setBusy] = useState(false);
-  const others = exams.filter((e) => e.group === cls.group && e.checkpoint !== "trial").sort((x, y) => (x.checkpoint === cp.id ? 0 : 1) - (y.checkpoint === cp.id ? 0 : 1) || x.title.localeCompare(y.title));
+  const order = { easy: 0, medium: 1, hard: 2 };
+  // Chỉ đề đúng buổi này, cùng môn; xếp Dễ → Vừa → Khó.
+  const others = exams.filter((e) => e.group === cls.group && e.checkpoint === cp.id).sort((x, y) => (order[x.difficulty] ?? 1) - (order[y.difficulty] ?? 1) || (x.level === cls.level ? 0 : 1) - (y.level === cls.level ? 0 : 1) || x.title.localeCompare(y.title));
+  const tag = (e) => { const d = difficultyOf(e.difficulty); return { label: d.label, color: d.color }; };
   const when = cp.session ? dateOfSession(cls, cp.session) : null;
   const open = isOpenNow(a);
   const run = async (fn) => { setBusy(true); await fn(); setBusy(false); };
@@ -58,9 +61,9 @@ function ExamSlot({ cls, cp, exams, examById, onMode, onOpen }) {
         <Select disabled={busy} value={mode === "auto" ? "__auto" : mode === "none" ? "__none" : a.examId || "__auto"}
           onChange={(v) => run(() => onMode(cp.id, v))}
           options={[
-            { value: "__auto", label: auto ? `Tự động: ${auto.title}` : "Tự động (chưa có đề phù hợp)", hint: auto ? difficultyOf(auto.difficulty).label : "", group: "Theo lực học" },
+            { value: "__auto", label: auto ? `Tự động: ${auto.title}` : "Tự động (chưa có đề phù hợp)", tag: auto ? tag(auto) : undefined, group: "Theo lực học" },
             { value: "__none", label: "Không giao đề buổi này", group: "Theo lực học" },
-            ...others.map((e) => ({ value: e.id, label: e.title, hint: `${difficultyOf(e.difficulty).label} · ${levelOf(e.level).label} · ${checkpointOf(e.checkpoint)?.label || ""}`, group: "Chọn đề khác" })),
+            ...others.map((e) => ({ value: e.id, label: e.title, tag: tag(e), hint: e.level === cls.level ? "" : levelOf(e.level).label, group: `Chọn đề khác của ${cp.label.toLowerCase()}` })),
           ]} />
       </div>
       {current && (
@@ -88,27 +91,30 @@ function ProjectsEditor({ rows, onChange, robot }) {
   const set = (id, k, v) => onChange(rows.map((r) => (r.id === id ? { ...r, [k]: v } : r)));
   const move = (i, d) => { const j = i + d; if (j < 0 || j >= rows.length) return; const n = [...rows]; [n[i], n[j]] = [n[j], n[i]]; onChange(n); };
   const shuffle = () => { const n = [...rows]; for (let i = n.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [n[i], n[j]] = [n[j], n[i]]; } onChange(n); };
+  // Dán danh sách học sinh copy từ trang quản lý lớp: mỗi học sinh 1 dòng tên, kèm các dòng trạng thái (Default, OFFLINE...) được bỏ qua.
   const importText = () => {
-    const lines = paste.split(/\r?\n/).map((l) => l.split("\t").map((x) => x.trim())).filter((c) => c.some(Boolean));
-    if (lines[0] && /tên|học sinh|stt|họ/i.test(lines[0].join(" "))) lines.shift();
-    const parsed = lines.map((c) => {
-      const cells = /^\d+$/.test(c[0] || "") ? c.slice(1) : c; // bỏ cột STT nếu có
-      return { id: rid(), name: cells[0] || "", _new: true, product: cells[1] || "", slidesUrl: cells[2] || "", productUrl: cells[3] || "" };
+    const skip = /^(default|offline|online|away|busy|idle|active|inactive|\d+)$/i;
+    const have = new Set(rows.map((r) => nameKey(formatName(r.name))));
+    const names = [];
+    paste.split(/\r?\n/).map((l) => l.split("\t")[0].replace(/^\s*\d+[.)]?\s+/, "").trim()).filter((l) => l && !skip.test(l)).forEach((l) => {
+      const n = formatName(l); const k = nameKey(n);
+      if (k && !have.has(k)) { have.add(k); names.push(n); }
     });
-    onChange([...rows, ...parsed]); setPaste(null); toast.ok(`Đã thêm ${parsed.length} dòng`);
+    if (!names.length) return toast.err("Không thấy tên mới nào để thêm");
+    onChange([...rows, ...names.map((name) => ({ id: rid(), name, _new: true, product: "", slidesUrl: "", productUrl: "" }))]); setPaste(null); toast.ok(`Đã thêm ${names.length} học sinh`);
   };
   const cell = "w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm outline-none hover:border-line focus:border-ink focus:bg-white";
   return (
     <section className="chunk-sm p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="mr-auto font-display text-xl font-extrabold">{robot ? "Học sinh của lớp" : "Học sinh & sản phẩm cuối khoá"}</h4>
-        <button type="button" onClick={() => setPaste(paste === null ? "" : null)} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Dán từ Excel</button>
+        <button type="button" onClick={() => setPaste(paste === null ? "" : null)} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Dán danh sách</button>
         {!robot && <button type="button" onClick={shuffle} disabled={rows.length < 2} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Bốc thăm thứ tự</button>}
       </div>
       {paste !== null && (
         <div className="mt-3 rounded-lg border border-line bg-paper p-3">
-          <p className="text-xs text-ink-soft">Copy các cột trong Excel theo thứ tự: <b>{robot ? "Học sinh" : "Học sinh · Tên sản phẩm · Link slides · Link sản phẩm"}</b> (cột STT ở đầu, dòng tiêu đề có thể giữ nguyên) rồi dán vào đây.</p>
-          <textarea autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="field mt-2 font-mono text-xs" />
+          <p className="text-xs text-ink-soft">Dán danh sách học sinh copy từ trang lớp (mỗi bạn một dòng tên; các dòng Default, OFFLINE tự bỏ qua, tên trùng không thêm lại).</p>
+          <textarea autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} rows={8} className="field mt-2 font-mono text-xs" placeholder={"Nguyễn Phúc Nguyên\nDefault\nOFFLINE\nTrần Nhật Minh\nDefault\nOFFLINE"} />
           <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => setPaste(null)} className="btn btn-ghost !py-1.5 !text-sm">Huỷ</button><button type="button" onClick={importText} disabled={!paste.trim()} className="btn btn-primary !py-1.5 !text-sm">Thêm vào bảng</button></div>
         </div>
       )}
@@ -121,7 +127,7 @@ function ProjectsEditor({ rows, onChange, robot }) {
             {rows.map((r, i) => (
               <tr key={r.id} className="border-t border-line">
                 <td className="px-2 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
-                <td><input className={cell} value={r.name} onChange={(e) => set(r.id, "name", e.target.value)} placeholder="Họ tên" /></td>
+                <td className="min-w-[200px]"><input className={cell} value={r.name} onChange={(e) => set(r.id, "name", e.target.value)} placeholder="Họ tên" /></td>
                 {!robot && <>
                 <td><input className={cell} value={r.product} onChange={(e) => set(r.id, "product", e.target.value)} placeholder="Tên sản phẩm" /></td>
                 <td><input className={`${cell} ${r.slidesUrl && !isUrl(r.slidesUrl) ? "!border-coral" : ""}`} value={r.slidesUrl} onChange={(e) => set(r.id, "slidesUrl", e.target.value)} placeholder="https://" /></td>
@@ -418,7 +424,7 @@ export default function ClassesAdmin({ onSync, syncing }) {
                     {CLASS_CHECKPOINTS.map((cp) => {
                       const a = c.assignments?.[cp.id]; const e = a?.examId ? examById[a.examId] : null;
                       return (
-                        <button key={cp.id} onClick={() => setParams({ edit: c.id })} title={e ? e.title : "Chưa giao đề"}
+                        <button key={cp.id} onClick={() => setParams({ edit: c.id })} title={e ? `${e.title} · ${difficultyOf(e.difficulty).label}` : "Chưa giao đề"}
                           className={`flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-bold transition hover:-translate-y-0.5 ${e ? (isOpenNow(a) ? "border-ink bg-mint" : "border-ink bg-white") : "border-dashed border-ink/25 text-ink-soft"}`}>
                           {e && <span className="h-2 w-2 rounded-full" style={{ background: difficultyOf(e.difficulty).color }} />}
                           {cp.label.replace("Buổi ", "B")}{e ? (isOpenNow(a) ? <Unlock size={10} /> : <Lock size={10} />) : <Plus size={10} />}

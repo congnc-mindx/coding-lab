@@ -11,6 +11,11 @@ import { normalize } from "../../lib/text";
  * - Danh sách nổi bằng portal nên không bị cắt trong khung cuộn / ngăn kéo.
  * tone: "light" (mặc định) | "dark" (trên nền tối).
  */
+// Nhãn màu đứng trước tên lựa chọn, ví dụ mức độ khó của đề: tag = { label, color }.
+function Tag({ t }) {
+  return <span className="inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-none text-ink" style={{ background: t.color }}>{t.label}</span>;
+}
+
 export default function Select({ value, onChange, options, placeholder = "Chọn…", size = "md", tone = "light", searchable, disabled, className = "", mono, label, renderValue }) {
   const opts = useMemo(() => options.map((o) => (typeof o === "object" ? o : { value: o, label: o })), [options]);
   const [open, setOpen] = useState(false);
@@ -58,6 +63,7 @@ export default function Select({ value, onChange, options, placeholder = "Chọn
     <>
       <button ref={btn} type="button" disabled={disabled} onClick={() => setOpen((o) => !o)} onKeyDown={onKey} aria-haspopup="listbox" aria-expanded={open} aria-controls={id} aria-label={label}
         className={`inline-flex w-full min-w-0 items-center gap-2 rounded-lg border text-left transition disabled:cursor-not-allowed disabled:opacity-45 ${sz} ${skin} ${open ? (tone === "dark" ? "border-white" : "border-ink ring-4 ring-ink/5") : ""} ${className}`}>
+        {current?.tag && <Tag t={current.tag} />}
         <span className={`min-w-0 flex-1 truncate ${mono ? "font-mono font-semibold" : "font-medium"} ${current ? "" : "opacity-55"}`}>{current ? (renderValue ? renderValue(current) : current.label) : placeholder}</span>
         <ChevronDown size={16} className={`shrink-0 opacity-60 transition ${open ? "rotate-180" : ""}`} />
       </button>
@@ -76,6 +82,7 @@ export default function Select({ value, onChange, options, placeholder = "Chọn
                 {o.group && o.group !== shown[i - 1]?.group && <div className="px-2.5 pb-1 pt-2 font-mono text-[10px] uppercase tracking-wide text-ink-soft">{o.group}</div>}
                 <button type="button" role="option" aria-selected={o.value === value} disabled={o.disabled} onMouseEnter={() => setActive(i)} onClick={() => pick(o)}
                   className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition disabled:opacity-40 ${i === active ? "bg-paper" : ""} ${o.value === value ? "font-semibold" : ""}`}>
+                  {o.tag && <Tag t={o.tag} />}
                   <span className={`min-w-0 flex-1 truncate ${mono ? "font-mono" : ""}`}>{o.label}</span>
                   {o.hint && <span className="shrink-0 font-mono text-[11px] text-ink-soft">{o.hint}</span>}
                   {o.value === value && <Check size={14} className="shrink-0 text-accent" />}

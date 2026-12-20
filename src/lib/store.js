@@ -257,9 +257,12 @@ function clean(v) { return JSON.parse(JSON.stringify(v)); }
 function paperOpen(p) { if (!p) return false; const t = Date.now(); return !!(p.open || (p.openAt && t >= p.openAt && t < p.closeAt)); }
 const unTs = (p) => ({ ...p, openAt: toMs(p.openAt) || null, closeAt: toMs(p.closeAt) || null });
 const withTs = (p) => ({ ...p, openAt: p.openAt ? Timestamp.fromMillis(p.openAt) : null, closeAt: p.closeAt ? Timestamp.fromMillis(p.closeAt) : null });
+// Đáp án đề học thử: chỉ che đơn giản, đủ để không lộ khi xem nhanh (đề học thử dùng để chấm điểm ngay).
+export const hideKey = (s) => btoa(unescape(encodeURIComponent(s))).split("").reverse().join("");
+export const showKey = (s) => { try { return decodeURIComponent(escape(atob(String(s).split("").reverse().join("")))); } catch { return ""; } };
 // Bản đề học thử công khai (đã bỏ đáp án và bộ test).
 function trialPaperOf(e) {
-  return { examId: e.id, title: e.title || "", content: stripAnswers(e.content || ""), group: e.group || "", level: e.level || "", difficulty: e.difficulty || "medium", durationMin: Number(e.durationMin) || 0, attachmentUrl: e.attachmentUrl || "", updatedAt: e.updatedAt || now() };
+  return { key: hideKey(e.content || ""), examId: e.id, title: e.title || "", content: stripAnswers(e.content || ""), group: e.group || "", level: e.level || "", difficulty: e.difficulty || "medium", durationMin: Number(e.durationMin) || 0, attachmentUrl: e.attachmentUrl || "", updatedAt: e.updatedAt || now() };
 }
 function sortStudents(list) { return list.sort((a, b) => (a.order || 999) - (b.order || 999) || (a.createdAt || 0) - (b.createdAt || 0)); }
 
