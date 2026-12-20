@@ -2,5 +2,6 @@
 import trialPython from "../../exams/python-trial.json";
 import csb from "../../exams/csb-checkpoints.json";
 import trialCs from "../../exams/cs-trial.json";
+import ptb from "../../exams/ptb-checkpoints.json";
 
-export const BUNDLED_EXAMS = [...trialPython, ...trialCs, ...csb];
+export const BUNDLED_EXAMS = [...trialPython, ...trialCs, ...csb, ...ptb];

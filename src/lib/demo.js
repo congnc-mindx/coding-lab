@@ -1,6 +1,7 @@
 import trialPython from "../../exams/python-trial.json";
 import csb from "../../exams/csb-checkpoints.json";
 import trialCs from "../../exams/cs-trial.json";
+import ptb from "../../exams/ptb-checkpoints.json";
 
 const iso = (offsetWeeks) => {
   const d = new Date();
@@ -21,6 +22,7 @@ export const DEMO_COURSES = [
 export const DEMO_EXAMS = [
   ...trialPython,
   ...trialCs,
+  ...ptb,
   ...csb,
   {
     id: "e1", title: "Máy tính tiền trà sữa", group: "Python", level: "basic", checkpoint: "s5", difficulty: "easy", durationMin: 45, attachmentUrl: "",
