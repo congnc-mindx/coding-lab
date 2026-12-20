@@ -8,7 +8,7 @@ import { DEFAULT_SITE, mergeSite } from "./defaults";
 import { ADMIN_DEFAULTS, mapCourse } from "./salarySync";
 import { DEMO_COURSES, DEMO_EXAMS } from "./demo";
 import { stripAnswers } from "./quiz";
-import { isVisible } from "./visibility";
+import { isActive, isVisible } from "./visibility";
 import { isPreview } from "./preview";
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -45,6 +45,14 @@ const demoApi = {
     if (demo.students[classId][key]) return Promise.reject(Object.assign(new Error("exists"), { code: "student/exists" }));
     demo.students[classId][key] = { id: key, name, nameKey: key, order, createdAt: now() }; saveDemo(); return wait(demo.students[classId][key]);
   },
+  submitExam: (classId, sub) => {
+    demo.subs ||= {}; const k = `${classId}/${sub.studentKey}_${sub.checkpoint}`;
+    if (demo.subs[k]) return Promise.reject(Object.assign(new Error("exists"), { code: "submit/exists" }));
+    demo.subs[k] = { ...sub, id: `${sub.studentKey}_${sub.checkpoint}`, submittedAt: now() }; saveDemo(); return wait(true);
+  },
+  listSubmissions: (classId) => wait(Object.entries(demo.subs || {}).filter(([k]) => k.startsWith(`${classId}/`)).map(([, v]) => v)),
+  saveGrade: (classId, subId, grade) => { const k = `${classId}/${subId}`; if (demo.subs?.[k]) demo.subs[k].grade = grade; saveDemo(); return wait(true); },
+  deleteSubmission: (classId, subId) => { delete demo.subs?.[`${classId}/${subId}`]; saveDemo(); return wait(true); },
   reportLeave: (classId, cp, studentKey, count) => { demo.flags ||= {}; demo.flags[`${classId}/${studentKey}_${cp}`] = { studentKey, checkpoint: cp, count, at: now() }; saveDemo(); return Promise.resolve(); },
   listLeaves: (classId) => wait(Object.entries(demo.flags || {}).filter(([k]) => k.startsWith(`${classId}/`)).map(([, v]) => v)),
   saveStudents: (classId, rows, removed) => {
@@ -133,6 +141,13 @@ const fireApi = {
     try { await setDoc(doc(db, "hubClasses", classId, "students", key), { name, nameKey: key, order, createdAt: serverTimestamp() }); return { id: key, name, order }; }
     catch (e) { if (e.code === "permission-denied") e.code = "student/exists"; throw e; }
   },
+  async submitExam(classId, sub) {
+    try { await setDoc(doc(db, "hubClasses", classId, "submissions", `${sub.studentKey}_${sub.checkpoint}`), { ...clean(sub), submittedAt: serverTimestamp() }); return true; }
+    catch (e) { if (e.code === "permission-denied") e.code = "submit/exists"; throw e; }
+  },
+  async listSubmissions(classId) { const s = await getDocs(collection(db, "hubClasses", classId, "submissions")); return s.docs.map((d) => ({ id: d.id, ...d.data(), submittedAt: toMs(d.data().submittedAt) })); },
+  async saveGrade(classId, subId, grade) { await setDoc(doc(db, "hubClasses", classId, "submissions", subId), { grade: clean(grade) }, { merge: true }); return true; },
+  async deleteSubmission(classId, subId) { await deleteDoc(doc(db, "hubClasses", classId, "submissions", subId)); return true; },
   async reportLeave(classId, cp, studentKey, count) {
     try { await setDoc(doc(db, "hubClasses", classId, "flags", `${studentKey}_${cp}`), { studentKey, checkpoint: cp, count, at: serverTimestamp() }); } catch { /* không chặn học sinh */ }
   },
@@ -234,7 +249,7 @@ const previewOn = async () => isPreview() && (await adminReady());
 
 export const api = {
   ...base,
-  async listPublicClasses() { return (await previewOn()) ? base.listAllClasses() : base.listPublicClasses(); },
+  async listPublicClasses() { return (await previewOn()) ? (await base.listAllClasses()).filter(isActive) : base.listPublicClasses(); },
   async getPublicClass(id) { return (await previewOn()) ? base.getClassRaw(id) : base.getPublicClass(id); },
   async getPaper(classId, cp) { return (await previewOn()) ? base.getPaperRaw(classId, cp) : base.getPaper(classId, cp); },
   async getExam(id) { return (await adminReady()) ? base.getExam(id) : null; },

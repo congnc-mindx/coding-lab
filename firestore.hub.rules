@@ -50,6 +50,18 @@ match /hubClasses/{classId} {
       && (resource == null || request.resource.data.count >= resource.data.count);
   }
 
+  // Bài nộp: học sinh nộp 1 lần (không sửa được), chỉ quản trị xem / chấm / xoá để cho làm lại.
+  match /submissions/{subId} {
+    allow read, update, delete: if isHubOwner();
+    allow create: if request.resource.data.keys().hasOnly(["studentKey", "name", "checkpoint", "examId", "answers", "leaves", "durationSec", "submittedAt"])
+      && subId == request.resource.data.studentKey + "_" + request.resource.data.checkpoint
+      && request.resource.data.studentKey is string && request.resource.data.studentKey.size() <= 60
+      && request.resource.data.name is string && request.resource.data.name.size() <= 40
+      && request.resource.data.checkpoint in ["s5", "s9", "s14", "trial"]
+      && request.resource.data.answers is map && request.resource.data.answers.size() <= 80
+      && request.resource.data.leaves is int && request.resource.data.submittedAt == request.time;
+  }
+
   match /papers/{checkpoint} {
     // Đề đã giao: học sinh chỉ đọc được khi đề đang mở.
     allow read: if isHubOwner() || resource.data.open == true;

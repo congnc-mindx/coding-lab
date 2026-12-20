@@ -12,6 +12,7 @@ import Spinner from "../../components/Spinner";
 import NotFound from "./NotFound";
 import StudentPicker from "../../components/StudentPicker";
 import useExamGuard from "../../hooks/useExamGuard";
+import { Modal } from "../../components/ui";
 import { nameKey } from "../../lib/names";
 
 function useTimer(key, minutes, started) {
@@ -53,9 +54,8 @@ export default function ExamPage() {
   const left = useTimer(`lm-end:${id}:${cp}`, data?.paper?.durationMin, started);
 
   useEffect(() => { if (data?.paper && !examId) track("open_paper", id, cp); }, [data?.paper, id, cp, examId]);
-  const guard = useExamGuard(`lm-leave:${id}:${cp}`, started && !!data?.paper, (n) => {
-    if (!examId && student && params.id) api.reportLeave(params.id, cp, nameKey(student), n);
-  });
+  // Số lần rời trang chỉ gửi kèm bài nộp (xem ở Quản trị → Bài nộp & điểm).
+  const guard = useExamGuard(`lm-leave:${id}:${cp}`, started && !!data?.paper);
   useEffect(() => {
     const on = () => setFocus(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", on);
@@ -74,7 +74,7 @@ export default function ExamPage() {
     </div>
   );
 
-  const start = () => { document.documentElement.requestFullscreen?.().catch(() => {}); sessionStorage.setItem(startKey, "1"); setStarted(true); };
+  const start = () => { document.documentElement.requestFullscreen?.().catch(() => {}); sessionStorage.setItem(startKey, "1"); sessionStorage.setItem(startKey + ":t", String(Date.now())); setStarted(true); };
   const toggleFocus = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
   const low = left !== null && left <= 300;
   const quiz = parseQuiz(paper.content);
@@ -93,7 +93,7 @@ export default function ExamPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-4xl px-5 pt-6">
+    <div className="mx-auto max-w-5xl px-5 pt-6">
       <Link to={back} className="no-print inline-flex items-center gap-1.5 font-mono text-sm text-ink-soft hover:text-ink"><ArrowLeft size={15} /> {examId ? "ngân hàng đề" : `lớp ${cls.code.toLowerCase()}`}</Link>
       <div className="mt-2 flex flex-wrap items-end gap-3">
         <div className="flex-1">
@@ -117,7 +117,7 @@ export default function ExamPage() {
               <div>
                 <h2 className="font-display text-lg font-bold">Lưu ý khi làm bài</h2>
                 <ul className="mt-3 space-y-2 text-[15px]">
-                  {["Đọc hết đề một lượt rồi mới bắt tay làm.", "Bài làm mở toàn màn hình. Không mở tab hay ứng dụng khác: mỗi lần rời trang đều được ghi lại và gửi kèm bài làm.", "Không dán được nội dung từ ngoài vào ô trả lời.", paper.durationMin ? "Đồng hồ bắt đầu chạy khi bấm Bắt đầu làm bài." : "Bài làm tự lưu trên máy đang dùng.", "Làm xong bấm Lưu bài làm để tải file nộp."].map((t, i) => (
+                  {["Đọc hết đề một lượt rồi mới bắt tay làm.", "Bài làm mở toàn màn hình. Không mở tab hay ứng dụng khác: mỗi lần rời trang đều được ghi lại và gửi kèm bài làm.", "Không dán được nội dung từ ngoài vào ô trả lời.", paper.durationMin ? "Đồng hồ bắt đầu chạy khi bấm Bắt đầu làm bài." : "Bài làm tự lưu trên máy đang dùng.", "Làm xong bấm Nộp bài, bài được gửi thẳng lên hệ thống."].map((t, i) => (
                     <li key={i} className="flex gap-3"><span className="w-6 shrink-0 pt-0.5 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</span><span>{t}</span></li>
                   ))}
                 </ul>
@@ -135,7 +135,6 @@ export default function ExamPage() {
         ) : (
           <motion.div key="paper" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 160, damping: 20 }}>
             <div className="no-print sticky top-[4.5rem] z-30 mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper/90 p-1.5 backdrop-blur">
-              {guard.count > 0 && <span className="rounded-lg bg-coral/10 px-3 py-1.5 font-mono text-sm font-semibold text-coral">Rời trang: {guard.count}</span>}
               {left !== null && (
                 <motion.div animate={low ? { scale: [1, 1.06, 1] } : {}} transition={{ repeat: Infinity, duration: 1 }}
                   className={`flex items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-base font-semibold ${left === 0 ? "bg-coral text-white" : low ? "bg-sun" : "bg-white border border-line"}`}>
@@ -151,7 +150,9 @@ export default function ExamPage() {
               <button onClick={() => window.print()} className="btn btn-ghost !px-3 !py-2" title="In đề"><Printer size={16} /></button>
             </div>
             <article onCopy={(e) => e.preventDefault()} onCut={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()} className={`select-none [&_input]:select-text [&_textarea]:select-text ${quiz ? "mt-4" : "chunk mt-4 p-6 sm:p-9"}`} style={{ fontSize: `${size}rem` }}>
-              {quiz ? <QuizSheet quiz={quiz} storeKey={`lm-ans:${id}:${cp}`} title={paper.title} classCode={cls.code} fixedName={student} leaves={guard.count} /> : <Markdown>{paper.content}</Markdown>}
+              {quiz ? <QuizSheet quiz={quiz} storeKey={`lm-ans:${id}:${cp}`} title={paper.title} classCode={cls.code} fixedName={student} leaves={guard.count}
+                canRun={["Python", "Computer Science"].includes(paper.group || cls.group)}
+                onSubmit={examId ? null : (answers) => api.submitExam(params.id, { studentKey: nameKey(student), name: student, checkpoint: cp, examId: paper.examId || "", answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) })} /> : <Markdown>{paper.content}</Markdown>}
               {paper.attachmentUrl && (
                 <a href={paper.attachmentUrl} target="_blank" rel="noreferrer" className="btn btn-mint no-print mt-6"><FileDown size={18} /> Tải file đính kèm</a>
               )}
@@ -160,16 +161,10 @@ export default function ExamPage() {
           </motion.div>
         )}
       </AnimatePresence>
-      {started && guard.away && (
-        <div className="fixed inset-0 z-[90] grid place-items-center bg-ink/80 px-5 backdrop-blur-sm">
-          <div className="max-w-md rounded-xl bg-white p-6 text-center">
-            <p className="font-mono text-sm font-semibold text-coral">ĐÃ RỜI TRANG LÀM BÀI · LẦN {guard.count}</p>
-            <h2 className="mt-2 font-display text-2xl font-extrabold">Quay lại bài làm</h2>
-            <p className="mt-2 text-sm text-ink-soft">Mỗi lần chuyển tab, mở ứng dụng khác hoặc thoát toàn màn hình đều được ghi lại và gửi kèm bài làm.</p>
-            <button onClick={guard.back} className="btn btn-primary mt-5 w-full">Tiếp tục làm bài (toàn màn hình)</button>
-          </div>
-        </div>
-      )}
+      <Modal open={started && guard.away} dismissable={false} kicker={`Đã rời trang làm bài · lần ${guard.count}`} title="Quay lại bài làm"
+        actions={<button onClick={guard.back} className="btn btn-primary w-full">Tiếp tục làm bài (toàn màn hình)</button>}>
+        <p>Mỗi lần chuyển tab, mở ứng dụng khác hoặc thoát toàn màn hình đều được ghi lại và gửi kèm bài làm.</p>
+      </Modal>
     </div>
   );
 }

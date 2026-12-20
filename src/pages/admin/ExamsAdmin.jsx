@@ -10,7 +10,8 @@ import Markdown from "../../components/Markdown";
 import { toast } from "../../components/Toaster";
 import { rise, stagger } from "../../components/Reveal";
 import { useAdmin } from "./AdminApp";
-import { Drawer, Field, Seg, confirmBox } from "./ui";
+import { SearchInput } from "../../components/ui";
+import { Drawer, Field, Seg, Select, confirmBox } from "./ui";
 
 const BLANK = { title: "", group: "Python", level: "basic", checkpoint: "s5", difficulty: "medium", durationMin: 45, attachmentUrl: "", content: "## Đề bài\n\n\n## Yêu cầu\n1. \n2. \n\n## Nộp bài\n" };
 
@@ -64,7 +65,7 @@ function ExamEditor({ exam, onClose }) {
       </>}>
       <div className="grid gap-4 md:grid-cols-[2fr_1fr_1fr]">
         <Field label="Tên đề"><input className="field font-semibold" value={f.title} onChange={set("title")} placeholder="VD: Máy tính tiền trà sữa" autoFocus /></Field>
-        <Field label="Môn"><select className="field" value={f.group} onChange={set("group")}>{SUBJECT_GROUPS.map((g) => <option key={g}>{g}</option>)}</select></Field>
+        <Field label="Môn"><Select value={f.group} onChange={set("group")} options={SUBJECT_GROUPS.map((g) => ({ value: g, label: g }))} /></Field>
         <Field label="Thời gian (phút)" hint="0 = không đếm giờ"><input type="number" min="0" className="field" value={f.durationMin} onChange={set("durationMin")} /></Field>
       </div>
       <div className="mt-4 flex flex-wrap gap-5">
@@ -175,7 +176,7 @@ export default function ExamsAdmin() {
 
   const del = async (e) => {
     if (usage[e.id]) return toast.err(`Đề đang giao cho ${usage[e.id]} lớp — gỡ đề ở lớp trước`);
-    if (!confirmBox(`Xoá đề “${e.title}”?`)) return;
+    if (!(await confirmBox(`Xoá đề “${e.title}”?`))) return;
     await api.deleteExam(e.id); setExams((l) => l.filter((x) => x.id !== e.id)); toast.ok("Đã xoá đề");
   };
   const all = (label) => [{ id: "all", label }];
@@ -190,8 +191,8 @@ export default function ExamsAdmin() {
       </div>
       <div className="chunk mt-5 space-y-3 p-3">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[220px] flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" /><input className="field !pl-9" placeholder="Tìm theo tên hoặc nội dung đề..." value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <select className="field !w-auto" value={group} onChange={(e) => setGroup(e.target.value)}><option value="all">Mọi môn</option>{SUBJECT_GROUPS.map((g) => <option key={g}>{g}</option>)}</select>
+          <SearchInput className="min-w-[220px] flex-1" placeholder="Tìm theo tên hoặc nội dung đề..." value={q} onChange={setQ} />
+          <div className="w-52"><Select value={group} onChange={setGroup} options={[{ value: "all", label: "Mọi môn" }, ...SUBJECT_GROUPS.map((g) => ({ value: g, label: g }))]} /></div>
         </div>
         <div className="flex flex-wrap gap-3">
           <Seg value={level} onChange={setLevel} options={[...all("Mọi khoá"), ...LEVELS]} />

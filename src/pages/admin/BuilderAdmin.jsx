@@ -11,7 +11,7 @@ import { HomeView } from "../student/Home";
 import Spinner from "../../components/Spinner";
 import { toast } from "../../components/Toaster";
 import { useAdmin } from "./AdminApp";
-import { Field, Seg, Toggle } from "./ui";
+import { Field, Seg, Select, Toggle } from "./ui";
 
 const TABS = [
   ["hero", "Đầu trang", Type],
@@ -80,8 +80,8 @@ function Resources() {
       <div className="chunk-sm grid gap-3 p-3 sm:grid-cols-2">
         <Field label="Tên"><input className="field" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Bộ hình nhân vật Scratch" /></Field>
         <Field label="Link"><input className="field" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://drive.google.com/..." /></Field>
-        <Field label="Môn"><select className="field" value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })}>{SUBJECT_GROUPS.map((g) => <option key={g}>{g}</option>)}</select></Field>
-        <Field label="Khoá"><select className="field" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}><option value="">Mọi khoá</option>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></Field>
+        <Field label="Môn"><Select value={form.group} onChange={(v) => setForm({ ...form, group: v })} options={SUBJECT_GROUPS.map((g) => ({ value: g, label: g }))} /></Field>
+        <Field label="Khoá"><Select value={form.level} onChange={(v) => setForm({ ...form, level: v })} options={[{ value: "", label: "Mọi khoá" }, ...LEVELS.map((l) => ({ value: l.id, label: l.label }))]} /></Field>
         <div className="sm:col-span-2 flex items-center gap-3"><Seg size="sm" value={form.kind} onChange={(k) => setForm({ ...form, kind: k })} options={RESOURCE_KINDS} /><button onClick={add} className="btn btn-primary ml-auto !py-2"><Plus size={16} /> Thêm</button></div>
       </div>
       <div className="space-y-2">

@@ -8,6 +8,7 @@ import { normalize, isUrl } from "../../lib/text";
 import { GroupEmoji } from "../../components/Badges";
 import { toast } from "../../components/Toaster";
 import { useAdmin } from "./AdminApp";
+import { SearchInput } from "../../components/ui";
 
 const CODES = [
   ["Scratch", ["SB", "SA", "SI"]], ["Game Maker", ["GB", "GA", "GI"]], ["Python", ["PTB", "PTA", "PTI"]],
@@ -49,7 +50,7 @@ export default function PresetsAdmin() {
         <button onClick={() => setDraft(presets)} disabled={!dirty} className="btn btn-ghost">Hoàn tác</button>
         <button onClick={save} disabled={!dirty || busy} className="btn btn-primary"><Check size={16} /> {busy ? "Đang lưu..." : "Lưu mẫu"}</button>
       </div>
-      <div className="relative mt-5 max-w-sm"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" /><input className="field !pl-9" placeholder="Tìm mã (GB, PTB...)" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <SearchInput className="mt-5 max-w-sm" placeholder="Tìm mã (GB, PTB...)" value={q} onChange={setQ} />
       <div className="mt-4 space-y-3">
         {list.map((r) => {
           const p = draft[r.code] || {};

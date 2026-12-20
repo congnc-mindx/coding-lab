@@ -135,3 +135,21 @@ Tạo menu tương tác với người dùng như sau:
 5. Exit
 Enter your choice (1-6):
 ```
+
+```test
+has: class Student
+---
+has: class GradeManager
+---
+has: def add_grade
+---
+has: def calculate_average
+---
+has: def add_student
+---
+has: def record_grade
+---
+has: def save_data
+---
+has: open(
+```

@@ -3,6 +3,7 @@ import { Check, Info, Search, UserPlus } from "lucide-react";
 import { api } from "../lib/store";
 import { NAME_HINT, checkName, formatName, nameKey } from "../lib/names";
 import { normalize } from "../lib/text";
+import { SearchInput } from "./ui";
 
 function Hint() {
   return (
@@ -97,7 +98,7 @@ export default function StudentPicker({ classId, cp, save, value, onChange }) {
         <div>
           <p className="flex items-center gap-1.5 text-sm font-semibold">Chọn tên của em <Hint /></p>
           <p className="text-xs text-ink-soft">Tên đã ghi ở bài checkpoint 1.</p>
-          <div className="relative mt-2"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên" className="field !pl-9 !py-2" /></div>
+          <SearchInput className="mt-2" size="sm" placeholder="Tìm tên" value={q} onChange={setQ} />
           <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-line bg-white">
             {roster === null && <p className="px-3 py-3 text-sm text-ink-soft">Đang tải danh sách...</p>}
             {list.map((s) => (

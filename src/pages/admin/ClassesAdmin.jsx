@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Eye, EyeOff, ExternalLink, Lock, Pencil, Plus, RefreshCw, Search, Sparkles, Trash2, Unlock, Wand2 } from "lucide-react";
 import { api } from "../../lib/store";
 import { ADMIN_DEFAULTS } from "../../lib/salarySync";
-import { CHECKPOINTS, DIFFICULTIES, LEVELS, STRENGTHS, SUBJECT_GROUPS, difficultyOf, levelOf, strengthOf } from "../../lib/constants";
+import { checkpointOf, CHECKPOINTS, DIFFICULTIES, LEVELS, STRENGTHS, SUBJECT_GROUPS, difficultyOf, levelOf, strengthOf } from "../../lib/constants";
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { isUrl, normalize } from "../../lib/text";
 import { isActive } from "../../lib/visibility";
@@ -15,7 +15,9 @@ import { scheduleText } from "../../components/ClassCard";
 import Markdown from "../../components/Markdown";
 import { toast } from "../../components/Toaster";
 import { useAdmin } from "./AdminApp";
-import { Drawer, Field, Seg, Toggle, confirmBox } from "./ui";
+import { Drawer, Field, Seg, Select, Toggle, confirmBox } from "./ui";
+import { promptDialog } from "../../components/ui/Modal";
+import { Checkbox, SearchInput } from "../../components/ui";
 
 /* Gợi ý độ khó theo lực học, sắp đề phù hợp lên đầu. */
 export function candidatesFor(exams, cls, cp, all = false) {
@@ -51,14 +53,14 @@ function ExamSlot({ cls, cp, exams, examById, onAssign }) {
           {current && <Toggle small checked={!!a.open} onChange={(v) => run(current, v)} label={a.open ? <span className="flex items-center gap-1 text-ink"><Unlock size={14} />Đang mở</span> : <span className="flex items-center gap-1 text-ink-soft"><Lock size={14} />Đang khoá</span>} />}
         </div>
       </div>
-      <div className="relative mt-2">
-        <select disabled={busy} className="field appearance-none pr-9" value={a?.examId || ""}
-          onChange={(e) => { const ex = examById[e.target.value]; run(ex || null, ex ? !!a?.open : false); }}>
-          <option value="">— Chưa giao đề —</option>
-          {current && !list.some((x) => x.id === current.id) && <option value={current.id}>{current.title} (đang giao)</option>}
-          {list.map((e) => <option key={e.id} value={e.id}>{e.difficulty === want ? "★ " : ""}{e.title} · {difficultyOf(e.difficulty).label}{all ? ` · ${levelOf(e.level).label} · ${e.checkpoint}` : ""}</option>)}
-        </select>
-        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+      <div className="mt-2">
+        <Select disabled={busy} value={a?.examId || ""} placeholder="— Chưa giao đề —"
+          onChange={(v) => { const ex = examById[v]; run(ex || null, ex ? !!a?.open : false); }}
+          options={[
+            { value: "", label: "— Chưa giao đề —" },
+            ...(current && !list.some((x) => x.id === current.id) ? [{ value: current.id, label: current.title, hint: "đang giao" }] : []),
+            ...list.map((e) => ({ value: e.id, label: `${e.difficulty === want ? "★ " : ""}${e.title}`, hint: `${difficultyOf(e.difficulty).label}${all ? ` · ${levelOf(e.level).label} · ${checkpointOf(e.checkpoint)?.label || e.checkpoint}` : ""}` })),
+          ]} />
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
         <span className="text-ink-soft">{list.length} đề phù hợp · ★ = gợi ý mức <b>{difficultyOf(want).label}</b></span>
@@ -80,7 +82,7 @@ function ExamSlot({ cls, cp, exams, examById, onAssign }) {
 const rid = () => Math.random().toString(36).slice(2, 9);
 
 // Bảng sản phẩm cuối khoá: thứ tự dòng = thứ tự thuyết trình. Dán được thẳng từ Excel.
-function ProjectsEditor({ rows, onChange, leaves = {} }) {
+function ProjectsEditor({ rows, onChange }) {
   const [paste, setPaste] = useState(null);
   const set = (id, k, v) => onChange(rows.map((r) => (r.id === id ? { ...r, [k]: v } : r)));
   const move = (i, d) => { const j = i + d; if (j < 0 || j >= rows.length) return; const n = [...rows]; [n[i], n[j]] = [n[j], n[i]]; onChange(n); };
@@ -110,16 +112,15 @@ function ProjectsEditor({ rows, onChange, leaves = {} }) {
         </div>
       )}
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left">
+        <table className="w-full min-w-[640px] text-left">
           <thead className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">
-            <tr><th className="w-12 px-2 py-1.5">Lượt</th><th className="px-2 py-1.5">Học sinh</th><th className="px-2 py-1.5" title="Số lần rời trang khi làm đề">Rời trang</th><th className="px-2 py-1.5">Tên sản phẩm</th><th className="px-2 py-1.5">Link slides</th><th className="px-2 py-1.5">Link sản phẩm</th><th className="w-24" /></tr>
+            <tr><th className="w-12 px-2 py-1.5">Lượt</th><th className="px-2 py-1.5">Học sinh</th><th className="px-2 py-1.5">Tên sản phẩm</th><th className="px-2 py-1.5">Link slides</th><th className="px-2 py-1.5">Link sản phẩm</th><th className="w-24" /></tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={r.id} className="border-t border-line">
                 <td className="px-2 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
                 <td><input className={cell} value={r.name} onChange={(e) => set(r.id, "name", e.target.value)} placeholder="Họ tên" /></td>
-                <td className="whitespace-nowrap px-2 font-mono text-xs">{leaves[r.id] ? Object.entries(leaves[r.id]).map(([cp, n]) => <span key={cp} className={`mr-1.5 ${n >= 3 ? "font-semibold text-coral" : "text-ink-soft"}`}>{cp.replace("s", "B")}:{n}</span>) : <span className="text-ink-soft/50">—</span>}</td>
                 <td><input className={cell} value={r.product} onChange={(e) => set(r.id, "product", e.target.value)} placeholder="Tên sản phẩm" /></td>
                 <td><input className={`${cell} ${r.slidesUrl && !isUrl(r.slidesUrl) ? "!border-coral" : ""}`} value={r.slidesUrl} onChange={(e) => set(r.id, "slidesUrl", e.target.value)} placeholder="https://" /></td>
                 <td><input className={`${cell} ${r.productUrl && !isUrl(r.productUrl) ? "!border-coral" : ""}`} value={r.productUrl} onChange={(e) => set(r.id, "productUrl", e.target.value)} placeholder="https://" /></td>
@@ -147,8 +148,6 @@ function ClassEditor({ cls, onClose }) {
   const [students, setStudents] = useState(null);
   const [studentsSaved, setStudentsSaved] = useState([]);
   useEffect(() => { api.listStudents(cls.id).then((l) => { const rows = l.map((r) => ({ id: r.id, name: r.name || "", product: r.product || "", slidesUrl: r.slidesUrl || "", productUrl: r.productUrl || "" })); setStudents(rows); setStudentsSaved(rows); }); }, [cls.id]);
-  const [leaves, setLeaves] = useState({});
-  useEffect(() => { api.listLeaves(cls.id).then((l) => setLeaves(l.reduce((m, f) => ({ ...m, [f.studentKey]: { ...(m[f.studentKey] || {}), [f.checkpoint]: f.count } }), {}))); }, [cls.id]);
   const studentsDirty = students && JSON.stringify(students) !== JSON.stringify(studentsSaved);
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
@@ -189,7 +188,7 @@ function ClassEditor({ cls, onClose }) {
     } catch (e) { toast.err(e.message); }
   };
   const remove = async () => {
-    if (!confirmBox(`Xoá lớp ${cls.code} khỏi trang? Đề đã giao cũng bị gỡ. (Đồng bộ lại sẽ thêm lại lớp ở trạng thái ẩn.)`)) return;
+    if (!(await confirmBox(`Xoá lớp ${cls.code} khỏi trang? Đề đã giao cũng bị gỡ. (Đồng bộ lại sẽ thêm lại lớp ở trạng thái ẩn.)`))) return;
     await api.deleteClass(cls.id); setClasses((l) => l.filter((c) => c.id !== cls.id)); onClose(); toast.ok("Đã xoá lớp");
   };
   const linkField = (k, label, hint) => (
@@ -217,8 +216,8 @@ function ClassEditor({ cls, onClose }) {
           {cls.manual && <>
             <Field label="Mã lớp"><input className="field uppercase" value={form.code} onChange={set("code")} /></Field>
             <Field label="Cơ sở"><input className="field" value={form.campus || ""} onChange={set("campus")} /></Field>
-            <Field label="Môn"><select className="field" value={form.group} onChange={set("group")}>{SUBJECT_GROUPS.map((g) => <option key={g}>{g}</option>)}</select></Field>
-            <Field label="Khoá"><select className="field" value={form.level} onChange={set("level")}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></Field>
+            <Field label="Môn"><Select value={form.group} onChange={set("group")} options={SUBJECT_GROUPS.map((g) => ({ value: g, label: g }))} /></Field>
+            <Field label="Khoá"><Select value={form.level} onChange={set("level")} options={LEVELS.map((l) => ({ value: l.id, label: l.label }))} /></Field>
             <Field label="Ngày khai giảng"><input type="date" className="field" value={form.startDate || ""} onChange={set("startDate")} /></Field>
             <Field label="Số buổi"><input type="number" min="1" className="field" value={form.totalSessions || 14} onChange={set("totalSessions")} /></Field>
           </>}
@@ -237,7 +236,7 @@ function ClassEditor({ cls, onClose }) {
           </div>
         </section>
 
-        {students ? <ProjectsEditor rows={students} onChange={setStudents} leaves={leaves} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
+        {students ? <ProjectsEditor rows={students} onChange={setStudents} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
 
         <section className="chunk-sm space-y-4 p-4">
           <h4 className="font-display text-xl font-extrabold">Đường link của lớp</h4>
@@ -273,16 +272,12 @@ function BulkBar({ ids, clear }) {
       <span className="font-display text-lg font-bold">{ids.length} lớp</span>
       <button onClick={() => patchAll({ hidden: false }, "Đã bật hiện")} className="btn btn-mint !py-1.5 !text-sm"><Eye size={15} /> Hiện</button>
       <button onClick={() => patchAll({ hidden: true }, "Đã ẩn")} className="btn btn-ghost !py-1.5 !text-sm"><EyeOff size={15} /> Ẩn</button>
-      <select className="rounded-lg border border-white/20 bg-ink px-2 py-1.5 text-sm" defaultValue="" onChange={(e) => e.target.value && patchAll({ strength: e.target.value }, "Đã đặt lực học")}>
-        <option value="">Đặt lực học…</option>{STRENGTHS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-      </select>
+      <div className="w-40"><Select tone="dark" size="sm" value="" placeholder="Đặt lực học…" onChange={(v) => patchAll({ strength: v }, "Đã đặt lực học")} options={STRENGTHS.map((s) => ({ value: s.id, label: s.label }))} /></div>
       <span className="mx-1 hidden h-6 w-px bg-white/20 sm:block" />
-      <select value={cp} onChange={(e) => setCp(e.target.value)} className="rounded-lg border border-white/20 bg-ink px-2 py-1.5 text-sm">{CHECKPOINTS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
-      <select value={examId} onChange={(e) => setExamId(e.target.value)} disabled={groups.length !== 1} className="max-w-[220px] rounded-lg border border-white/20 bg-ink px-2 py-1.5 text-sm">
-        <option value="">{groups.length === 1 ? "— Gỡ đề —" : "Chọn lớp cùng môn để giao"}</option>
-        {pool.map((e) => <option key={e.id} value={e.id}>{e.title} · {difficultyOf(e.difficulty).label}</option>)}
-      </select>
-      <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} /> mở luôn</label>
+      <div className="w-32"><Select tone="dark" size="sm" value={cp} onChange={setCp} options={CHECKPOINTS.map((c) => ({ value: c.id, label: c.label }))} /></div>
+      <div className="w-60"><Select tone="dark" size="sm" value={examId} onChange={setExamId} disabled={groups.length !== 1} placeholder={groups.length === 1 ? "— Gỡ đề —" : "Chọn lớp cùng môn để giao"}
+        options={[{ value: "", label: "— Gỡ đề —" }, ...pool.map((e) => ({ value: e.id, label: e.title, hint: difficultyOf(e.difficulty).label }))]} /></div>
+      <Checkbox tone="dark" checked={open} onChange={setOpen} label="mở luôn" />
       <button onClick={assignAll} disabled={groups.length !== 1} className="btn btn-sun !py-1.5 !text-sm"><Wand2 size={15} /> Áp dụng</button>
       <button onClick={clear} className="ml-auto text-sm text-white/70 hover:text-white">Bỏ chọn</button>
     </motion.div>
@@ -310,7 +305,7 @@ export default function ClassesAdmin({ onSync, syncing }) {
   const quickStrength = async (c, strength) => { await api.saveClass(c.id, { strength }); setClasses((l) => l.map((x) => (x.id === c.id ? { ...x, strength } : x))); };
   const quickShow = async (c, show) => { const hidden = !show; await api.saveClass(c.id, { hidden }); setClasses((l) => l.map((x) => (x.id === c.id ? { ...x, hidden } : x))); };
   const addManual = async () => {
-    const code = window.prompt("Mã lớp (VD: TRIAL-PT 21/12):");
+    const code = await promptDialog({ title: "Thêm lớp thủ công", text: "Nhập mã lớp, ví dụ TRIAL-PT 21/12.", placeholder: "Mã lớp" });
     if (!code) return;
     const id = `manual-${Date.now().toString(36)}`;
     const data = { ...ADMIN_DEFAULTS, id, manual: true, code: code.trim().toUpperCase(), group: "Python", level: "basic", campus: "", startDate: new Date().toISOString().slice(0, 10), totalSessions: 14, createdAt: Date.now() };
@@ -327,14 +322,14 @@ export default function ClassesAdmin({ onSync, syncing }) {
       </div>
 
       <div className="chunk mt-5 flex flex-wrap items-center gap-3 p-3">
-        <div className="relative min-w-[200px] flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" /><input className="field !pl-9" placeholder="Tìm mã lớp, môn, cơ sở..." value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <SearchInput className="min-w-[200px] flex-1" placeholder="Tìm mã lớp, môn, cơ sở..." value={q} onChange={setQ} />
         <Seg value={level} onChange={setLevel} options={[{ id: "all", label: "Mọi khoá" }, ...LEVELS]} />
         <Seg value={vis} onChange={setVis} options={[{ id: "all", label: "Mọi trạng thái" }, { id: "on", label: "Đang hiện" }, { id: "off", label: "Đang ẩn" }]} />
       </div>
 
       <div className="chunk mt-4 overflow-hidden">
         <div className="hidden grid-cols-[32px_1.3fr_1fr_190px_1.6fr_92px_44px] items-center gap-3 border-b border-ink bg-cream px-4 py-2 text-xs font-bold uppercase tracking-wide text-ink-soft lg:grid">
-          <input type="checkbox" aria-label="Chọn tất cả" checked={list.length > 0 && list.every((c) => sel.includes(c.id))} onChange={(e) => setSel(e.target.checked ? list.map((c) => c.id) : [])} />
+          <Checkbox ariaLabel="Chọn tất cả" checked={list.length > 0 && list.every((c) => sel.includes(c.id))} indeterminate={sel.length > 0 && !(list.length > 0 && list.every((c) => sel.includes(c.id)))} onChange={(v) => setSel(v ? list.map((c) => c.id) : [])} />
           <span>Lớp</span><span>Lịch · tiến độ</span><span>Lực học</span><span>Checkpoint</span><span>Hiện</span><span />
         </div>
         <motion.div layout>
@@ -344,7 +339,7 @@ export default function ClassesAdmin({ onSync, syncing }) {
               return (
                 <motion.div key={c.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }}
                   className={`grid grid-cols-[32px_1fr_44px] items-center gap-3 border-b border-ink/10 px-4 py-3 transition last:border-0 lg:grid-cols-[32px_1.3fr_1fr_190px_1.6fr_92px_44px] ${sel.includes(c.id) ? "bg-violet-soft/60" : "hover:bg-paper"}`}>
-                  <input type="checkbox" checked={sel.includes(c.id)} onChange={() => toggle(c.id)} aria-label={`Chọn ${c.code}`} />
+                  <Checkbox checked={sel.includes(c.id)} onChange={() => toggle(c.id)} ariaLabel={`Chọn ${c.code}`} />
                   <button onClick={() => setParams({ edit: c.id })} className="flex min-w-0 items-center gap-3 text-left">
                     <GroupEmoji group={c.group} size={36} />
                     <div className="min-w-0"><div className="font-display text-lg font-bold leading-tight">{c.code}</div><div className="flex items-center gap-1.5 text-xs text-ink-soft">{c.group} <LevelPill level={c.level} className="!py-0 !text-[10px]" /></div></div>

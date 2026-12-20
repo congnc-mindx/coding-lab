@@ -70,7 +70,7 @@ function PreviewBar() {
   return (
     <div className="no-print sticky top-0 z-50 flex items-center justify-center gap-3 bg-ink px-4 py-2 font-mono text-xs text-white">
       <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
-      XEM THỬ: đang thấy cả lớp ẩn, lớp chưa khai giảng và đề chưa mở. Học sinh không thấy các mục này.
+      XEM THỬ: thấy thêm lớp đang ẩn và đề chưa mở. Học sinh không thấy các mục này.
       <button onClick={() => { stopPreview(); localStorage.removeItem(CACHE); window.location.reload(); }} className="rounded border border-white/30 px-2 py-0.5 hover:bg-white/10">Thoát</button>
     </div>
   );

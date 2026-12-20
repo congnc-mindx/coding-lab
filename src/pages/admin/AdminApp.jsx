@@ -2,7 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { NavLink, Route, Routes, Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { BarChart3, Eye, FileText, Layers, LayoutTemplate, LogOut, RefreshCw, School, Menu, X } from "lucide-react";
+import { BarChart3, ClipboardCheck, Eye, FileText, Layers, LayoutTemplate, LogOut, RefreshCw, School, Menu, X } from "lucide-react";
+import SubmissionsAdmin from "./SubmissionsAdmin";
+import { Modal } from "../../components/ui";
 import { startPreview } from "../../lib/preview";
 import PresetsAdmin from "./PresetsAdmin";
 import { HAS_SALARY, IS_DEMO, isAdminUser } from "../../lib/firebase";
@@ -64,6 +66,7 @@ function Login({ onDemo }) {
 const NAV = [
   ["/admin", "Báo cáo", BarChart3],
   ["/admin/lop", "Lớp học & giao đề", School],
+  ["/admin/bai-nop", "Bài nộp & điểm", ClipboardCheck],
   ["/admin/de", "Ngân hàng đề", FileText],
   ["/admin/mau", "Mẫu theo mã lớp", Layers],
   ["/admin/giao-dien", "Giao diện trang", LayoutTemplate],
@@ -81,18 +84,17 @@ function SalaryLogin({ onDone, onClose }) {
     setBusy(false);
   };
   return (
-    <div className="fixed inset-0 z-[90] grid place-items-center bg-ink/40 px-5">
-      <motion.form onSubmit={submit} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="chunk w-full max-w-sm p-6 shadow-chunk-lg">
-        <h3 className="font-display text-2xl font-extrabold">Đăng nhập Salary Tracker</h3>
-        <p className="mt-1 text-sm text-ink-soft">Chỉ dùng để đọc danh sách lớp khi đồng bộ.</p>
+    <Modal open onClose={onClose} title="Đăng nhập Salary Tracker">
+      <form id="salary-login" onSubmit={submit}>
+        <p>Chỉ dùng để đọc danh sách lớp khi đồng bộ. Trình duyệt sẽ nhớ cho các lần sau.</p>
         <div className="mt-4 space-y-3">
           <input className="field" type="email" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <input className="field" type="password" autoComplete="current-password" placeholder="Mật khẩu" value={pw} onChange={(e) => setPw(e.target.value)} required />
         </div>
-        {err && <p className="mt-3 text-sm font-semibold text-coral">{err}</p>}
+        {err && <p className="mt-3 font-semibold text-coral">{err}</p>}
         <div className="mt-5 flex gap-2"><button type="button" onClick={onClose} className="btn btn-ghost flex-1">Huỷ</button><button disabled={busy} className="btn btn-primary flex-1">{busy ? "Đang vào..." : "Đăng nhập"}</button></div>
-      </motion.form>
-    </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -206,6 +208,7 @@ function Shell({ user, onLogout }) {
                 <Route path="de" element={<ExamsAdmin />} />
                 <Route path="giao-dien" element={<BuilderAdmin />} />
                 <Route path="mau" element={<PresetsAdmin />} />
+                <Route path="bai-nop" element={<SubmissionsAdmin />} />
               </Routes>
             </div>
           )}

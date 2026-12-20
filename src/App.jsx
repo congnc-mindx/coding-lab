@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { HashRouter, Route, Routes, useLocation } from "react-router-dom";
 import { MotionConfig } from "motion/react";
 import Toaster from "./components/Toaster";
+import { DialogHost } from "./components/ui";
 import Spinner from "./components/Spinner";
 import StudentLayout from "./pages/student/StudentLayout";
 import Home from "./pages/student/Home";
@@ -36,6 +37,7 @@ export default function App() {
         </Routes>
       </HashRouter>
       <Toaster />
+      <DialogHost />
     </MotionConfig>
   );
 }

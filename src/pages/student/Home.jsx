@@ -12,6 +12,7 @@ import ClassCard from "../../components/ClassCard";
 import Reveal, { stagger } from "../../components/Reveal";
 import Spinner from "../../components/Spinner";
 import { GroupEmoji } from "../../components/Badges";
+import { Segmented, Select } from "../../components/ui";
 
 /* ------------------------------- Đầu trang ------------------------------- */
 function SearchBox({ classes, preview }) {
@@ -158,23 +159,12 @@ function ClassesSection({ classes, loading, preview, n }) {
     .filter((c) => group === "all" || c.group === group)
     .filter((c) => !estimateSession(c).finished)
     .sort((a, b) => a.code.localeCompare(b.code));
-  const tab = (on) => `relative rounded-md px-3 py-1.5 text-sm font-semibold transition ${on ? "text-white" : "text-ink-soft hover:text-ink"}`;
   return (
     <section id="classes" className="mx-auto mt-16 max-w-6xl scroll-mt-24 px-5">
       <SectionTitle n={n} kicker="Danh sách lớp" title="Các lớp đang học" desc="Chọn khoá và môn, bấm vào lớp để xem đề và tài liệu." />
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="flex rounded-lg border border-line bg-white p-1">
-          {[{ id: "all", label: "Tất cả" }, ...LEVELS].map((t) => (
-            <button key={t.id} onClick={() => setLevel(t.id)} className={tab(level === t.id)}>
-              {level === t.id && <motion.span layoutId={preview ? "lvl-p" : "lvl"} className="absolute inset-0 rounded-md bg-ink" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
-              <span className="relative">{t.label}</span>
-            </button>
-          ))}
-        </div>
-        <select value={group} onChange={(e) => setGroup(e.target.value)} className="field !w-auto !py-2 text-sm font-semibold">
-          <option value="all">Mọi môn</option>
-          {groups.map((g) => <option key={g}>{g}</option>)}
-        </select>
+        <Segmented value={level} onChange={setLevel} options={[{ id: "all", label: "Tất cả" }, ...LEVELS]} />
+        <div className="w-48"><Select value={group} onChange={setGroup} options={[{ value: "all", label: "Mọi môn" }, ...groups.map((g) => ({ value: g, label: g }))]} /></div>
         <span className="ml-auto font-mono text-xs text-ink-soft">{list.length} lớp</span>
       </div>
       {loading ? <Spinner /> : (
