@@ -5,7 +5,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveCo
 import { AlertTriangle, BookOpen, Eye, FileText, RefreshCw, School, Unlock } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
 import { api } from "../../lib/store";
-import { CHECKPOINTS, DIFFICULTIES, EVENT_LABELS, LEVELS, STRENGTHS, difficultyOf, levelOf } from "../../lib/constants";
+import { CHECKPOINTS, DIFFICULTIES, EVENT_LABELS, INTENTS, LEVELS, STRENGTHS, difficultyOf, levelOf } from "../../lib/constants";
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { useAdmin } from "./AdminApp";
 import { isActive, isVisible } from "../../lib/visibility";
@@ -82,6 +82,9 @@ export default function Dashboard({ onSync, syncing }) {
     return { name: cp.label, "Đã giao": assigned, "Đang mở": open };
   });
 
+  const intents = INTENTS.map((t) => ({ ...t, n: evInRange.filter((e) => e.type === "intent" && e.checkpoint === t.id).length }));
+  const intentTotal = intents.reduce((s, t) => s + t.n, 0);
+
   const topClasses = Object.entries(evInRange.reduce((m, e) => { if (e.classId) m[e.classId] = (m[e.classId] || 0) + 1; return m; }, {}))
     .map(([id, n]) => ({ cls: classes.find((c) => c.id === id), n })).filter((x) => x.cls).sort((a, b) => b.n - a.n).slice(0, 6);
 
@@ -138,6 +141,26 @@ export default function Dashboard({ onSync, syncing }) {
             </ResponsiveContainer>
           </div>
         )}
+      </Card>
+
+      <Card title={`Mục đích vào trang · ${days} ngày`}>
+        {loading ? <Spinner /> : intentTotal ? (
+          <div>
+            <div className="flex h-4 overflow-hidden rounded-full border border-ink">
+              {intents.filter((t) => t.n).map((t) => <motion.div key={t.id} title={`${t.label}: ${t.n}`} initial={{ width: 0 }} animate={{ width: `${(t.n / intentTotal) * 100}%` }} style={{ background: t.color }} className="h-full" />)}
+            </div>
+            <ul className="mt-4 grid gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {intents.map((t) => (
+                <li key={t.id} className="flex items-center gap-2.5 text-sm">
+                  <span className="h-3 w-3 shrink-0 rounded-sm border border-ink" style={{ background: t.color }} />
+                  <span className="min-w-0 flex-1 truncate">{t.label}</span>
+                  <b>{t.n}</b><span className="w-11 text-right text-ink-soft">{Math.round((t.n / intentTotal) * 100)}%</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-ink-soft">{intentTotal} người trả lời · mỗi máy tính 1 lần, khi mở trang chủ lần đầu.</p>
+          </div>
+        ) : <p className="text-sm text-ink-soft">Chưa có ai trả lời câu hỏi mục đích trong khoảng này.</p>}
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-3">

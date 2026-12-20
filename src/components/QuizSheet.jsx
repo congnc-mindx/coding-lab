@@ -82,7 +82,7 @@ function Question({ q, value, onChange, canRun }) {
  * Bài làm: tách Phần 1 (trắc nghiệm) và Phần 2 (thực hành) thành 2 trang, nộp trực tiếp lên hệ thống.
  * onSubmit(answers) → Promise; không truyền onSubmit (thử đề) thì không nộp.
  */
-export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit, gradeNow, gradeFirst, onFinish, after, full, levels, reviewAt, complaintCtx }) {
+export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit, gradeNow, gradeFirst, onFinish, after, full, levels, reviewAt, complaintCtx, submitRef, demo }) {
   const [ans, setAns] = useState(() => load(storeKey));
   const [done, setDone] = useState(() => load(`${storeKey}:done`));
   const [confirm, setConfirm] = useState(false);
@@ -127,8 +127,9 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
     [localStorage, sessionStorage].forEach((st) => Object.keys(st).filter((k) => k.startsWith("lm-") && k.includes(tail)).forEach((k) => st.removeItem(k)));
     window.location.reload();
   };
+  if (submitRef) submitRef.current = () => submit();
   const submit = async () => {
-    if (!onSubmit) { toast.info("Đang thử đề: không nộp bài"); setConfirm(false); return; }
+    if (!onSubmit) { toast.info("Không nộp được bài ở chế độ này"); setConfirm(false); return; }
     setSending(true);
     try {
       const a = answers();

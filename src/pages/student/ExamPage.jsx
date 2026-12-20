@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { AlarmClock, ArrowLeft, Expand, FileDown, Lock, Minus, Plus, Printer, Rocket, Shrink } from "lucide-react";
+import { AlarmClock, ArrowLeft, Expand, FileDown, Lock, Minus, Plus, Printer, Rocket, Send, Shrink } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
 import { api, track } from "../../lib/store";
 import { checkpointOf, DIFFICULTIES } from "../../lib/constants";
@@ -14,7 +14,7 @@ import StudentPicker from "../../components/StudentPicker";
 import useExamGuard from "../../hooks/useExamGuard";
 import { Modal, Segmented } from "../../components/ui";
 import { nameKey } from "../../lib/names";
-import { showKey } from "../../lib/store";
+import { hideKey, showKey } from "../../lib/store";
 import { pointsOf, runTests, scoreSubmission } from "../../lib/grading";
 import { saveAttempt } from "../../lib/attempts";
 import { runPython } from "../../lib/pyRunner";
@@ -94,7 +94,7 @@ export default function ExamPage() {
     if (examId) {
       // Thử đề từ ngân hàng đề (chỉ tài khoản quản trị).
       const exam = await api.getExam(examId);
-      return { cls: { id: "thu-de", code: "Thử đề" }, paper: exam && { ...exam, content: stripAnswers(exam.content) }, cp: exam?.checkpoint || "s5" };
+      return { cls: { id: "thu-de", code: "Thử đề" }, paper: exam && { ...exam, content: stripAnswers(exam.content), key: hideKey(exam.content || ""), levels: exam.levels || null }, cp: exam?.checkpoint || "s5" };
     }
     const [cls, live] = await Promise.all([api.getPublicClass(params.id), api.getPaper(params.id, params.cp)]);
     // Đã nộp bài: đề hết giờ mở vẫn xem lại được kết quả và đáp án từ bản lưu trên máy.
@@ -116,6 +116,8 @@ export default function ExamPage() {
   const [student, setStudent] = useState(() => { try { return JSON.parse(localStorage.getItem(`lm-ans:${trialId ? `trial-${trialId}` : params.id}:${trialId ? "trial" : params.cp}`) || "{}").__name || ""; } catch { return ""; } });
   const [focus, setFocus] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [askSubmit, setAskSubmit] = useState(false);
+  const submitRef = useRef(null);
   const left = useTimer(`lm-end:${id}:${cp}`, data?.paper?.durationMin, started && !finished);
 
   useEffect(() => { if (data?.paper && !examId) track(trialId ? "open_trial" : "open_paper", trialId || id, cp); }, [data?.paper, id, cp, examId, trialId]);
@@ -233,8 +235,9 @@ export default function ExamPage() {
                 after={trialId ? <Link to="/hoc-thu/danh-gia" className="btn btn-ghost">Viết phiếu đánh giá</Link> : null}
                 full={full} levels={paper.levels} reviewAt={!trialId && !paper.open && paper.closeAt ? paper.closeAt : null}
                 complaintCtx={examId ? null : trialId ? { kind: "trial", examId: trialId, title: paper.title } : { kind: "class", classId: params.id, classCode: cls.code, subId: `${nameKey(student)}_${baseCp}`, checkpoint: baseCp, examId: paper.examId || "", title: paper.title }}
-                gradeFirst={!examId && paper.key ? (trialId ? async (answers) => { const sc = await gradeTrial(paper.key, answers, trialId); if (sc) saveAttempt({ name: student, examId: trialId, title: paper.title, group: paper.group || "", level: paper.level || "", difficulty: paper.difficulty || "", score: sc }); return sc; } : (answers) => gradeWith(paper.key, answers)) : null}
-                onSubmit={examId ? null : trialId ? (answers, sc) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: secs(), ...(sc ? { grade: { auto: sc.auto, total: sc.total, max: sc.max, pending: sc.pending, by: "auto" } } : {}) }) : async (answers, sc) => {
+                submitRef={submitRef}
+                gradeFirst={examId && paper.key ? (answers) => gradeWith(paper.key, answers) : !examId && paper.key ? (trialId ? async (answers) => { const sc = await gradeTrial(paper.key, answers, trialId); if (sc) saveAttempt({ name: student, examId: trialId, title: paper.title, group: paper.group || "", level: paper.level || "", difficulty: paper.difficulty || "", score: sc }); return sc; } : (answers) => gradeWith(paper.key, answers)) : null}
+                onSubmit={examId ? async () => { await new Promise((r) => setTimeout(r, 300)); return null; } : trialId ? (answers, sc) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: secs(), ...(sc ? { grade: { auto: sc.auto, total: sc.total, max: sc.max, pending: sc.pending, by: "auto" } } : {}) }) : async (answers, sc) => {
                   const key = nameKey(student);
                   const grade = sc ? { auto: sc.auto, total: sc.total, max: sc.max, pending: sc.pending, by: "auto" } : null;
                   await api.submitExam(params.id, { studentKey: key, name: student, checkpoint: baseCp, examId: paper.examId || "", answers, leaves: guard.count, durationSec: secs(), ...(grade ? { grade } : {}) });
@@ -249,9 +252,13 @@ export default function ExamPage() {
           </motion.div>
         )}
       </AnimatePresence>
-      <Modal open={started && !finished && guard.away} dismissable={false} kicker={`Đã rời trang làm bài · lần ${guard.count}`} title="Quay lại bài làm"
-        actions={<button onClick={guard.back} className="btn btn-primary w-full">Tiếp tục làm bài (toàn màn hình)</button>}>
+      <Modal open={started && !finished && guard.away && !askSubmit} dismissable={false} kicker={`Đã rời trang làm bài · lần ${guard.count}`} title="Quay lại bài làm"
+        actions={<><button onClick={() => setAskSubmit(true)} className="btn btn-ghost flex-1"><Send size={15} /> Nộp bài</button><button onClick={guard.back} className="btn btn-primary flex-1">Tiếp tục làm bài</button></>}>
         <p>Mỗi lần chuyển tab, mở ứng dụng khác hoặc thoát toàn màn hình đều được ghi lại và gửi kèm bài làm.</p>
+      </Modal>
+      <Modal open={started && !finished && askSubmit} dismissable={false} kicker="Xác nhận" title="Chắc chắn nộp bài?"
+        actions={<><button onClick={() => setAskSubmit(false)} className="btn btn-ghost flex-1">Quay lại</button><button onClick={() => { setAskSubmit(false); guard.close(); submitRef.current?.(); }} className="btn btn-sun flex-1"><Send size={15} /> Nộp bài</button></>}>
+        <p>Nộp xong sẽ không sửa được bài làm nữa. Nếu còn muốn làm tiếp, chọn <b>Quay lại</b>.</p>
       </Modal>
     </div>
   );

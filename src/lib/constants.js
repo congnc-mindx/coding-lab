@@ -49,6 +49,15 @@ export const GROUP_STYLE = {
 export const normalizeGroup = (g) => (g === "Game" ? "Game Maker" : g);
 export const groupStyle = (g) => GROUP_STYLE[g] || { mono: String(g || "?").slice(0, 2), color: "#5E626B" };
 
+// Lựa chọn trong hộp hỏi "Bạn vào CodingLab để làm gì?" (lưu thành sự kiện intent).
+export const INTENTS = [
+  { id: "class", label: "Vào lớp của mình", color: "#2F7DE1" },
+  { id: "trial", label: "Làm bài học thử", color: "#1FA67A" },
+  { id: "lib", label: "Tìm tài liệu", color: "#E0A21B" },
+  { id: "look", label: "Xem quanh trang", color: "#7A4FE0" },
+  { id: "skip", label: "Đóng, không chọn", color: "#9A97A8" },
+];
+
 export const EVENT_LABELS = {
   view_class: "Xem lớp",
   open_paper: "Mở đề",

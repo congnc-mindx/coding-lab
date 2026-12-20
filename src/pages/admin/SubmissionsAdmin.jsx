@@ -65,7 +65,7 @@ function Detail({ sub, quiz, levels, title, onClose, onSave }) {
               </div>
               {q.type === "choice" ? (
                 <p className={`mt-2 text-sm ${gradeChoice(q, v) ? "text-mint" : "text-coral"}`}>
-                  Chọn: <b>{v === "" || v === undefined ? "bỏ trống" : `${LETTERS[v]}. ${String(q.options[v]?.text || "").replace(/`/g, "")}`}</b>
+                  Chọn: <b>{v === "" || v === undefined ? "bỏ trống" : `${LETTERS[v]}. ${String(q.options[v]?.text || "").replace(/!\[[^\]]*\]\([^)]*\)/g, "(hình)").replace(/`/g, "")}`}</b>
                   {!gradeChoice(q, v) && <span className="text-ink-soft"> · Đúng: {LETTERS[q.options.findIndex((o) => o.correct)]}</span>}
                 </p>
               ) : (

@@ -5,6 +5,7 @@ import { motion, useScroll } from "motion/react";
 import { SiteContext } from "../../hooks/useSite";
 import { api } from "../../lib/store";
 import { DEFAULT_SITE } from "../../lib/defaults";
+import { INTENTS } from "../../lib/constants";
 import { isPreview, stopPreview } from "../../lib/preview";
 import { scrollToId } from "../../components/SmoothScroll";
 import Logo from "../../components/Logo";
@@ -17,19 +18,21 @@ function IntentModal() {
   const nav = useNavigate();
   const [open, setOpen] = useState(() => { try { return pathname === "/" && !localStorage.getItem("lm-intent") && !isPreview(); } catch { return false; } });
   const [step, setStep] = useState("ask");
-  const close = (v) => { try { localStorage.setItem("lm-intent", v); } catch { /* ẩn danh */ } setOpen(false); };
+  // Mỗi máy chỉ ghi 1 lần lựa chọn để thống kê trong trang quản trị.
+  const log = (v) => { try { if (localStorage.getItem("lm-intent-log")) return; localStorage.setItem("lm-intent-log", v); } catch { return; } api.logEvent("intent", "", v).catch(() => {}); };
+  const close = (v) => { log(v); try { localStorage.setItem("lm-intent", v); } catch { /* ẩn danh */ } setOpen(false); };
   const opts = [
-    { id: "class", t: "Vào lớp của mình", d: "Làm bài kiểm tra, xem sách bài học của lớp", act: () => setStep("code") },
+    { id: "class", t: "Vào lớp của mình", d: "Làm bài kiểm tra, xem sách bài học của lớp", act: () => { log("class"); setStep("code"); } },
     { id: "trial", t: "Làm bài học thử", d: "Chọn môn, chọn mức đề rồi làm bài, có điểm ngay", act: () => { close("trial"); nav("/hoc-thu"); } },
     { id: "lib", t: "Tìm tài liệu", d: "Sách bài học, sản phẩm tham khảo theo môn", act: () => { close("lib"); nav("/tai-lieu"); } },
     { id: "look", t: "Xem quanh trang", d: "Tự do khám phá", act: () => close("look") },
   ];
   return (
-    <Modal open={open} width="max-w-md" onClose={() => close("look")} kicker="Chào bạn" title={step === "code" ? "Nhập mã lớp" : "Bạn vào CodingLab để làm gì?"}>
+    <Modal open={open} width="max-w-md" onClose={() => close(step === "code" ? "class" : "skip")} kicker="Chào bạn" title={step === "code" ? "Nhập mã lớp" : "Bạn vào CodingLab để làm gì?"}>
       {step === "ask" ? (
         <div className="grid gap-2">
           {opts.map((o) => (
-            <button key={o.id} type="button" onClick={o.act} className="flex items-center gap-3 rounded-lg border border-line bg-white px-4 py-3 text-left transition hover:border-ink">
+            <button key={o.id} type="button" onClick={o.act} style={{ borderLeftColor: INTENTS.find((x) => x.id === o.id)?.color }} className="flex items-center gap-3 rounded-lg border border-l-4 border-line bg-white px-4 py-3 text-left transition hover:border-ink">
               <span className="min-w-0 flex-1"><span className="block font-semibold">{o.t}</span><span className="block truncate text-sm text-ink-soft">{o.d}</span></span>
               <span className="text-ink-soft">→</span>
             </button>

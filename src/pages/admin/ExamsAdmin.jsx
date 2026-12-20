@@ -5,6 +5,7 @@ import { api } from "../../lib/store";
 import { CHECKPOINTS, DIFFICULTIES, LEVELS, SUBJECT_GROUPS, checkpointOf, difficultyOf, levelOf } from "../../lib/constants";
 import { isUrl, normalize } from "../../lib/text";
 import { parseQuiz } from "../../lib/quiz";
+import { pointsOf } from "../../lib/grading";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
 import Markdown from "../../components/Markdown";
 import { toast } from "../../components/Toaster";
@@ -102,6 +103,47 @@ function parseExams(text) {
 }
 
 // Nhập đề từ file .json (kéo thả / chọn file) hoặc dán nội dung JSON. Đề trùng id sẽ được cập nhật.
+// Tóm tắt đề trên thẻ: số câu, điểm từng phần, câu nào máy tự chấm được.
+const PARTS = [
+  { id: "choice", label: "Trắc nghiệm", color: "#2F7DE1" },
+  { id: "code", label: "Viết code", color: "#E0522B" },
+  { id: "text", label: "Tự luận / sản phẩm", color: "#7A4FE0" },
+];
+function ExamSummary({ content }) {
+  const info = useMemo(() => {
+    const qs = parseQuiz(content || "")?.questions || [];
+    const parts = PARTS.map((p) => { const list = qs.filter((q) => q.type === p.id); return { ...p, n: list.length, pts: list.reduce((s, q) => s + pointsOf(q), 0) }; }).filter((p) => p.n);
+    const total = parts.reduce((s, p) => s + p.pts, 0);
+    const auto = qs.filter((q) => q.type === "choice" ? q.options?.some((o) => o.correct) : q.tests?.length).length;
+    const skills = [...new Set(qs.map((q) => q.skill).filter(Boolean))];
+    return { qs, parts, total, auto, skills };
+  }, [content]);
+  const fmt = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
+  if (!info.qs.length) return <p className="mt-3 flex-1 rounded-lg border border-dashed border-line px-3 py-2.5 text-sm text-ink-soft">Đề dạng văn bản, không có câu hỏi chấm tự động.</p>;
+  return (
+    <div className="mt-3 flex-1 space-y-2.5">
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-cream">
+        {info.parts.map((p) => <div key={p.id} style={{ width: `${(p.pts / (info.total || 1)) * 100}%`, background: p.color }} title={`${p.label}: ${fmt(p.pts)}đ`} />)}
+      </div>
+      <ul className="space-y-1 text-sm">
+        {info.parts.map((p) => (
+          <li key={p.id} className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: p.color }} />
+            <span className="flex-1">{p.label}</span>
+            <span className="text-ink-soft">{p.n} câu</span>
+            <b className="w-12 text-right">{fmt(p.pts)}đ</b>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-1.5 text-xs">
+        <span className="rounded-full bg-cream px-2 py-0.5 font-semibold">{info.qs.length} câu · {fmt(info.total)} điểm</span>
+        <span className="rounded-full bg-cream px-2 py-0.5 font-semibold">Máy chấm {info.auto}/{info.qs.length} câu</span>
+        {info.skills.length > 0 && <span className="rounded-full bg-cream px-2 py-0.5 font-semibold">{info.skills.length} nhóm kỹ năng</span>}
+      </div>
+    </div>
+  );
+}
+
 function ImportBox({ onClose }) {
   const { classes, exams, setExams, reconcileAll } = useAdmin();
   const [text, setText] = useState("");
@@ -218,7 +260,7 @@ export default function ExamsAdmin() {
                     </div>
                   </div>
                 </div>
-                <p className="mt-3 line-clamp-3 flex-1 text-sm text-ink-soft">{e.content.replace(/[#>*`|_-]/g, " ").replace(/\s+/g, " ").trim()}</p>
+                <ExamSummary content={e.content} />
                 <div className="mt-3 flex items-center gap-1 border-t border-ink/5 pt-3 text-xs text-ink-soft">
                   <span>{usage[e.id] ? `Đang giao ${usage[e.id]} lớp` : "Chưa giao"}{e.durationMin ? ` · ${e.durationMin}′` : ""}</span>
                   <button onClick={() => setEdit({ ...e, id: undefined, title: `${e.title} (bản sao)` })} className="ml-auto rounded-lg p-1.5 hover:bg-cream" title="Nhân bản"><Copy size={15} /></button>

@@ -33,5 +33,6 @@ export default function useExamGuard(key, active, onLeave) {
   }, [active, key]);
 
   const back = () => { setAway(false); document.documentElement.requestFullscreen?.().catch(() => {}); };
-  return { count, away, back };
+  const close = () => setAway(false);
+  return { count, away, back, close };
 }
