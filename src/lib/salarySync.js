@@ -45,6 +45,9 @@ export function mapCourse(course, catalog, holidays = []) {
     campus: course.campus || "",
     weekday: course.weekday ?? null,
     startTime: course.startTime || "",
+    // Giờ kết thúc / thời lượng buổi (nếu Salary Tracker có), dùng để mở phòng chờ làm bài đúng giờ học.
+    endTime: course.endTime || "",
+    durationMin: Number(course.durationMin || course.duration || course.sessionMinutes) || 0,
     startDate: course.startDate || "",
     totalSessions: Number(course.totalSessions) || 14,
     sessionDates: buildSessionDates({ ...course, sourceId: course.id }, holidays),

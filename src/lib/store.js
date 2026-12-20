@@ -1,13 +1,14 @@
 import {
   addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp,
-  increment, limit, setDoc, Timestamp, where, writeBatch,
+  increment, limit, onSnapshot, setDoc, Timestamp, where, writeBatch,
 } from "firebase/firestore";
+import { roomLive } from "./assign";
 import { db, IS_DEMO, SALARY_OWNER_UID } from "./firebase";
 import { normalizeGroup } from "./constants";
 import { DEFAULT_SITE, mergeSite } from "./defaults";
 import { ADMIN_DEFAULTS, mapCourse } from "./salarySync";
 import { DEMO_COURSES, DEMO_EXAMS } from "./demo";
-import { stripAnswers } from "./quiz";
+import { parseQuiz, stripAnswers } from "./quiz";
 import { isActive, isVisible } from "./visibility";
 import { isPreview } from "./preview";
 
@@ -35,7 +36,13 @@ const demoApi = {
   findClassByCode: (code) => wait(Object.values(demo.classes).map(fixClass).find((c) => c.code === code && isVisible(c)) || null),
   setStudentScore: (classId, key, cp, score) => { const s = demo.students?.[classId]?.[key]; if (s) { s.scores = { ...(s.scores || {}), [cp]: score }; saveDemo(); } return wait(true); },
   setTeamPapers: (classId, list) => { list.forEach(({ teamId, exam, meta }) => { if (exam) demo.papers[`${classId}/s14-${teamId}`] = paperOf(exam, false, meta); else delete demo.papers[`${classId}/s14-${teamId}`]; }); saveDemo(); return wait(true); },
-  getPaper: (classId, cp) => { const p = demo.papers[`${classId}/${cp}`]; return wait(paperOpen(p) ? p : null); },
+  getPaper: (classId, cp) => { demo = loadDemo(); const p = demo.papers[`${classId}/${cp}`]; return wait(p && roomLive(demo.rooms?.[`${classId}/${baseOf(cp)}`]) ? p : null); },
+  // Phòng chờ làm bài (demo: đọc lại localStorage định kỳ để giả lập cập nhật trực tiếp).
+  watchRoom: (classId, cp, cb) => poll(() => demo.rooms?.[`${classId}/${baseOf(cp)}`] || null, cb),
+  watchLobby: (classId, cp, cb) => poll(() => Object.entries(demo.lobby || {}).filter(([k, v]) => k.startsWith(`${classId}/`) && v.checkpoint === baseOf(cp)).map(([, v]) => v), cb),
+  joinLobby: (classId, cp, key, name) => { demo = loadDemo(); demo.lobby ||= {}; demo.lobby[`${classId}/${key}_${baseOf(cp)}`] = { key, name, checkpoint: baseOf(cp), at: now() }; saveDemo(); return wait(true); },
+  startRoom: (classId, cp, minutes) => { demo = loadDemo(); demo.rooms ||= {}; const t = now(); demo.rooms[`${classId}/${cp}`] = { startedAt: t, until: t + roomMinutes(minutes) * 60000 }; saveDemo(); return wait(true); },
+  resetRoom: (classId, cp) => { demo = loadDemo(); delete demo.rooms?.[`${classId}/${cp}`]; Object.keys(demo.lobby || {}).filter((k) => k.startsWith(`${classId}/`) && demo.lobby[k].checkpoint === cp).forEach((k) => delete demo.lobby[k]); saveDemo(); return wait(true); },
   listResources: () => wait(Object.values(demo.resources)),
   getPresets: () => wait(demo.presets || {}),
   savePresets: (byCode) => { demo.presets = byCode; saveDemo(); return wait(true); },
@@ -76,7 +83,7 @@ const demoApi = {
     cls.assignments = { ...(cls.assignments || {}) };
     if (!exam) { if (meta.mode === "none") cls.assignments[cp] = { mode: "none" }; else delete cls.assignments[cp]; delete demo.papers[`${classId}/${cp}`]; }
     else {
-      cls.assignments[cp] = { examId: exam.id, open: !!open, mode: meta.mode || "auto", openAt: meta.openAt || null, closeAt: meta.closeAt || null, ver: exam.updatedAt || 0, pv: meta.pv || 0 };
+      cls.assignments[cp] = { examId: exam.id, open: !!open, mode: meta.mode || "auto", openAt: meta.openAt || null, closeAt: meta.closeAt || null, ver: exam.updatedAt || 0, pv: meta.pv || 0, info: infoOf(exam) };
       demo.papers[`${classId}/${cp}`] = paperOf(exam, open, meta);
     }
     cls.updatedAt = now(); saveDemo(); return wait(cls);
@@ -111,6 +118,14 @@ const demoApi = {
   syncFromSalary: () => mergeCourses(DEMO_COURSES, null, Object.values(demo.classes), (id, data) => { demo.classes[id] = { ...(demo.classes[id] || {}), ...data, id }; }).then((r) => { saveDemo(); return r; }),
   resetDemo: () => { localStorage.removeItem(KEY); demo = loadDemo(); return wait(true); },
 };
+
+// Thông tin công khai của đề (hiện ở phòng chờ trước khi giáo viên bấm bắt đầu).
+function infoOf(exam) {
+  const q = parseQuiz(exam.content || "");
+  const qs = q?.questions || [];
+  const nChoice = qs.filter((x) => x.type === "choice").length;
+  return { title: exam.title || "", durationMin: Number(exam.durationMin) || 0, nChoice, nOther: qs.length - nChoice, total: q?.total || qs.reduce((t, x) => t + (x.points || 1), 0), group: exam.group || "" };
+}
 
 function paperOf(exam, open, meta = {}) {
   return {
@@ -156,8 +171,26 @@ const fireApi = {
     list.forEach(({ teamId, exam, meta }) => { const ref = doc(db, "hubClasses", classId, "papers", `s14-${teamId}`); if (exam) b.set(ref, withTs(paperOf(exam, false, meta))); else b.delete(ref); });
     await b.commit(); return true;
   },
+  // Học sinh chỉ đọc được đề sau khi quản trị bấm Bắt đầu (Rules kiểm tra phòng làm bài).
   async getPaper(classId, cp) {
-    try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); const p = s.exists() ? unTs(s.data()) : null; return paperOpen(p) ? p : null; } catch { return null; }
+    try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() ? unTs(s.data()) : null; } catch { return null; }
+  },
+  watchRoom(classId, cp, cb) {
+    return onSnapshot(doc(db, "hubClasses", classId, "rooms", baseOf(cp)), (s) => { const d = s.exists() ? s.data({ serverTimestamps: "estimate" }) : null; cb(d ? { startedAt: toMs(d.startedAt), until: toMs(d.until) } : null); }, () => cb(null));
+  },
+  watchLobby(classId, cp, cb) {
+    return onSnapshot(query(collection(db, "hubClasses", classId, "lobby"), where("checkpoint", "==", baseOf(cp))), (s) => cb(s.docs.map((d) => ({ ...d.data(), at: toMs(d.data({ serverTimestamps: "estimate" }).at) }))), () => cb([]));
+  },
+  async joinLobby(classId, cp, key, name) {
+    try { await setDoc(doc(db, "hubClasses", classId, "lobby", `${key}_${baseOf(cp)}`), { key, name, checkpoint: baseOf(cp), at: serverTimestamp() }); } catch { /* vẫn chờ được */ }
+    return true;
+  },
+  async startRoom(classId, cp, minutes) {
+    await setDoc(doc(db, "hubClasses", classId, "rooms", cp), { startedAt: serverTimestamp(), until: Timestamp.fromMillis(Date.now() + roomMinutes(minutes) * 60000) }); return true;
+  },
+  async resetRoom(classId, cp) {
+    const s = await getDocs(query(collection(db, "hubClasses", classId, "lobby"), where("checkpoint", "==", cp)));
+    const b = writeBatch(db); b.delete(doc(db, "hubClasses", classId, "rooms", cp)); s.docs.forEach((d) => b.delete(d.ref)); await b.commit(); return true;
   },
   async listResources() { const s = await getDocs(collection(db, "hubResources")); return s.docs.map(snap); },
   async getPresets() { try { const s = await getDoc(doc(db, "hubSite", "presets")); return s.exists() ? s.data().byCode || {} : {}; } catch { return {}; } },
@@ -213,7 +246,7 @@ const fireApi = {
     const pRef = doc(db, "hubClasses", classId, "papers", cp);
     if (!exam) { b.set(cRef, { assignments: { [cp]: meta.mode === "none" ? { mode: "none" } : deleteField() }, updatedAt: now() }, { merge: true }); b.delete(pRef); }
     else {
-      const a = { examId: exam.id, open: !!open, mode: meta.mode || "auto", openAt: meta.openAt || null, closeAt: meta.closeAt || null, ver: exam.updatedAt || 0, pv: meta.pv || 0 };
+      const a = { examId: exam.id, open: !!open, mode: meta.mode || "auto", openAt: meta.openAt || null, closeAt: meta.closeAt || null, ver: exam.updatedAt || 0, pv: meta.pv || 0, info: infoOf(exam) };
       b.set(cRef, { assignments: { [cp]: a }, updatedAt: now() }, { merge: true });
       b.set(pRef, withTs(paperOf(exam, open, meta)));
     }
@@ -281,8 +314,15 @@ const fireApi = {
 };
 
 function clean(v) { return JSON.parse(JSON.stringify(v)); }
-// Đề mở khi quản trị bật "Mở ngay" hoặc đang trong ngày buổi kiểm tra.
-function paperOpen(p) { if (!p) return false; const t = Date.now(); return !!(p.open || (p.openAt && t >= p.openAt && t < p.closeAt)); }
+const baseOf = (cp) => String(cp).split("-")[0];
+// Phòng làm bài mở đọc đề trong thời gian làm bài + 60 phút (tối thiểu 3 tiếng) kể từ lúc bấm Bắt đầu.
+const roomMinutes = (m) => Math.max(180, (Number(m) || 0) + 60);
+function poll(read, cb) {
+  let last = "";
+  const tick = () => { demo = loadDemo(); const v = read(); const j = JSON.stringify(v); if (j !== last) { last = j; cb(structuredClone(v)); } };
+  tick(); const t = setInterval(tick, 1200);
+  return () => clearInterval(t);
+}
 const unTs = (p) => ({ ...p, openAt: toMs(p.openAt) || null, closeAt: toMs(p.closeAt) || null });
 const withTs = (p) => ({ ...p, openAt: p.openAt ? Timestamp.fromMillis(p.openAt) : null, closeAt: p.closeAt ? Timestamp.fromMillis(p.closeAt) : null });
 // Đáp án đề học thử: chỉ che đơn giản, đủ để không lộ khi xem nhanh (đề học thử dùng để chấm điểm ngay).

@@ -11,18 +11,35 @@ export function pickExam(exams, cls, cp) {
   return [...pool].sort((a, b) => (rank[a.difficulty] ?? 4) - (rank[b.difficulty] ?? 4) || a.title.localeCompare(b.title))[0];
 }
 
+// Thời lượng 1 buổi học (phút): lấy từ Salary Tracker, không có thì mặc định 120 phút.
+export function lessonMinutes(cls) {
+  if (cls.durationMin) return cls.durationMin;
+  const m = /^(\d{1,2}):(\d{2})/.exec(cls.endTime || ""); const s = /^(\d{1,2}):(\d{2})/.exec(cls.startTime || "");
+  if (m && s) { const d = (+m[1] * 60 + +m[2]) - (+s[1] * 60 + +s[2]); if (d > 0) return d; }
+  return 120;
+}
+export const LOBBY_BEFORE = 60; // phòng chờ mở trước giờ học (phút)
+export const LOBBY_AFTER = 60; // và đóng sau khi hết giờ học (phút)
+
+// Khung giờ buổi kiểm tra theo lịch Salary Tracker: phòng chờ mở trước giờ học, đóng sau giờ tan học.
+// Lớp chưa có giờ học thì mở cả ngày.
 export function windowOf(cls, cp) {
   const n = checkpointOf(cp)?.session;
   const d = n ? sessionDatesOf(cls)[n - 1] : null;
   if (!d) return { openAt: null, closeAt: null };
-  const start = new Date(`${d}T00:00:00`).getTime();
-  return { openAt: start, closeAt: start + 86400000 };
+  const t = /^(\d{1,2}):(\d{2})/.exec(cls.startTime || "");
+  if (!t) { const start = new Date(`${d}T00:00:00`).getTime(); return { openAt: start, closeAt: start + 86400000 }; }
+  const start = new Date(`${d}T${t[1].padStart(2, "0")}:${t[2]}:00`).getTime();
+  return { openAt: start - LOBBY_BEFORE * 60000, closeAt: start + (lessonMinutes(cls) + LOBBY_AFTER) * 60000, startAt: start };
 }
 
 // Tăng khi đổi cấu trúc bản đề gửi học sinh (vd. thêm mã chấm tự động) để các lớp được ghi lại đề.
-export const PAPER_VERSION = 3;
+export const PAPER_VERSION = 4;
 
 export const isOpenNow = (a, now = Date.now()) => !!a?.examId && (a.open || (a.openAt && now >= a.openAt && now < a.closeAt));
+
+// Phòng làm bài đã được quản trị bấm Bắt đầu và còn hạn.
+export const roomLive = (room, now = Date.now()) => !!room?.startedAt && (!room.until || now < room.until);
 
 // Danh sách thay đổi cần ghi để lớp khớp với lực học / ngân hàng đề / lịch hiện tại.
 export function planAssignments(cls, exams) {

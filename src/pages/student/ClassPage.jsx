@@ -14,7 +14,7 @@ import Reveal, { rise, stagger } from "../../components/Reveal";
 import Spinner from "../../components/Spinner";
 import { scrollToId } from "../../components/SmoothScroll";
 import NotFound from "./NotFound";
-import { isOpenNow } from "../../lib/assign";
+import { isOpenNow, LOBBY_BEFORE } from "../../lib/assign";
 import { isRobotics } from "../../lib/subjects";
 import { SHOWDOWN_URL, hasPresentation, withPreset } from "../../lib/presets";
 
@@ -23,7 +23,9 @@ function CheckpointCard({ cls, cp, progress }) {
   const open = isOpenNow(a);
   const when = cp.session ? dateOfSession(cls, cp.session) : null;
   const passed = cp.session && progress.session > cp.session;
-  const status = open ? "Đề đang mở" : a?.examId ? (when && !passed ? `Mở trong buổi · ${fmtDate(when)}` : "Mở trong buổi kiểm tra") : passed ? "Buổi này đã qua" : when ? `Dự kiến ${fmtDate(when)}` : "Chưa có lịch";
+  const startAt = a?.openAt ? a.openAt + LOBBY_BEFORE * 60000 : null;
+  const hm = (t) => new Date(t).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  const status = open ? "Vào phòng làm bài" : a?.examId && startAt && startAt > Date.now() && cls.startTime ? `Mở lúc ${hm(a.openAt)} · ${fmtDate(new Date(startAt))}` : a?.examId ? (when && !passed ? `Mở trong buổi · ${fmtDate(when)}` : "Mở trong buổi kiểm tra") : passed ? "Buổi này đã qua" : when ? `Dự kiến ${fmtDate(when)}` : "Chưa có lịch";
   const inner = (
     <>
       <div className="flex items-center justify-between">

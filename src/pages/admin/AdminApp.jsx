@@ -2,9 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { NavLink, Route, Routes, Link, useLocation } from "react-router-dom";
 import { motion } from "motion/react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { BarChart3, ClipboardCheck, Eye, FileText, Flag, Layers, LayoutTemplate, LogOut, RefreshCw, School, Menu, X } from "lucide-react";
+import { BarChart3, ClipboardCheck, DoorOpen, Eye, FileText, Flag, Layers, LayoutTemplate, LogOut, RefreshCw, School, Menu, X } from "lucide-react";
 import SubmissionsAdmin from "./SubmissionsAdmin";
 import ComplaintsAdmin from "./ComplaintsAdmin";
+import RoomsAdmin, { useRooms } from "./RoomsAdmin";
 import { Modal } from "../../components/ui";
 import { startPreview } from "../../lib/preview";
 import { planAssignments } from "../../lib/assign";
@@ -66,8 +67,15 @@ function Login({ onDemo }) {
   );
 }
 
+// Số buổi kiểm tra hôm nay (hiện cạnh mục Phòng thi).
+function RoomBadge() {
+  const n = useRooms().length;
+  return n ? <span className="relative ml-auto rounded-full bg-mint px-1.5 font-mono text-[11px] font-bold text-white">{n}</span> : null;
+}
+
 const NAV = [
   ["/admin", "Báo cáo", BarChart3],
+  ["/admin/phong-thi", "Phòng thi", DoorOpen],
   ["/admin/lop", "Lớp học & giao đề", School],
   ["/admin/bai-nop", "Bài nộp & điểm", ClipboardCheck],
   ["/admin/khieu-nai", "Khiếu nại", Flag],
@@ -199,7 +207,7 @@ function Shell({ user, onLogout }) {
               <NavLink key={to} to={to} end onClick={() => setMenu(false)} className={({ isActive }) => `relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${isActive ? "text-ink" : "text-ink-soft hover:bg-cream"}`}>
                 {({ isActive }) => (<>
                   {isActive && <motion.span layoutId="adm-nav" className="absolute inset-0 rounded-lg bg-paper ring-1 ring-line" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
-                  <Icon size={18} className="relative" /><span className="relative">{label}</span>{to === "/admin/khieu-nai" && openComplaints > 0 && <span className="relative ml-auto rounded-full bg-coral px-1.5 font-mono text-[11px] font-bold text-white">{openComplaints}</span>}
+                  <Icon size={18} className="relative" /><span className="relative">{label}</span>{to === "/admin/khieu-nai" && openComplaints > 0 && <span className="relative ml-auto rounded-full bg-coral px-1.5 font-mono text-[11px] font-bold text-white">{openComplaints}</span>}{to === "/admin/phong-thi" && <RoomBadge />}
                 </>)}
               </NavLink>
             ))}
@@ -238,6 +246,7 @@ function Shell({ user, onLogout }) {
                 <Route path="mau" element={<PresetsAdmin />} />
                 <Route path="bai-nop" element={<SubmissionsAdmin />} />
                 <Route path="khieu-nai" element={<ComplaintsAdmin />} />
+                <Route path="phong-thi" element={<RoomsAdmin />} />
               </Routes>
             </div>
           )}

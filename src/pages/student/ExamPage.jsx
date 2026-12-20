@@ -15,6 +15,8 @@ import useExamGuard from "../../hooks/useExamGuard";
 import { Modal, Segmented } from "../../components/ui";
 import { nameKey } from "../../lib/names";
 import { hideKey, showKey } from "../../lib/store";
+import { isOpenNow, roomLive } from "../../lib/assign";
+import Lobby, { fmtTime } from "./Lobby";
 import { pointsOf, runTests, scoreSubmission } from "../../lib/grading";
 import { saveAttempt } from "../../lib/attempts";
 import { runPython } from "../../lib/pyRunner";
@@ -64,16 +66,17 @@ async function gradeTrial(key, answers, examId) {
   return sc;
 }
 
-function useTimer(key, minutes, started) {
+function useTimer(key, minutes, started, fixedEnd) {
   const [left, setLeft] = useState(null);
   useEffect(() => {
     if (!started || !minutes) return;
-    let end = Number(sessionStorage.getItem(key));
+    // Bài kiểm tra của lớp: cả lớp hết giờ cùng lúc (tính từ lúc giáo viên bấm Bắt đầu).
+    let end = fixedEnd || Number(sessionStorage.getItem(key));
     if (!end) { end = Date.now() + minutes * 60000; sessionStorage.setItem(key, String(end)); }
     const tick = () => setLeft(Math.max(0, Math.round((end - Date.now()) / 1000)));
     tick(); const t = setInterval(tick, 1000);
     return () => clearInterval(t);
-  }, [key, minutes, started]);
+  }, [key, minutes, started, fixedEnd]);
   return left;
 }
 
@@ -118,11 +121,28 @@ export default function ExamPage() {
   const [finished, setFinished] = useState(false);
   const [askSubmit, setAskSubmit] = useState(false);
   const submitRef = useRef(null);
-  const left = useTimer(`lm-end:${id}:${cp}`, data?.paper?.durationMin, started && !finished);
+  // Bài kiểm tra của lớp: học sinh vào phòng chờ, giáo viên bấm Bắt đầu ở trang quản trị thì mới mở đề.
+  const isClass = !trialId && !examId;
+  const [room, setRoom] = useState(null);
+  const [lobby, setLobby] = useState([]);
+  const [livePaper, setLivePaper] = useState(null);
+  const waitKey = `lm-wait:${id}:${cp}`;
+  const [waiting, setWaiting] = useState(() => !!sessionStorage.getItem(waitKey));
+  const live = roomLive(room);
+  useEffect(() => { if (!isClass || !params.id) return; return api.watchRoom(params.id, cp, setRoom); }, [isClass, params.id, cp]);
+  useEffect(() => { if (!isClass || !params.id || !waiting || live) return; return api.watchLobby(params.id, cp, setLobby); }, [isClass, params.id, cp, waiting, live]);
+  useEffect(() => {
+    if (!isClass || !live || data?.paper || livePaper) return;
+    let on = true; api.getPaper(params.id, cp).then((p) => { if (on && p) { setLivePaper(p); try { navigator.vibrate?.(200); } catch { /* không hỗ trợ */ } } });
+    return () => { on = false; };
+  }, [isClass, live, data?.paper, livePaper, params.id, cp]);
+  const curPaper = data?.paper || livePaper;
+  const fixedEnd = isClass && room?.startedAt && curPaper?.durationMin ? room.startedAt + curPaper.durationMin * 60000 : null;
+  const left = useTimer(`lm-end:${id}:${cp}`, curPaper?.durationMin, started && !finished, fixedEnd);
 
-  useEffect(() => { if (data?.paper && !examId) track(trialId ? "open_trial" : "open_paper", trialId || id, cp); }, [data?.paper, id, cp, examId, trialId]);
+  useEffect(() => { if (curPaper && !examId) track(trialId ? "open_trial" : "open_paper", trialId || id, cp); }, [curPaper, id, cp, examId, trialId]);
   // Số lần rời trang chỉ gửi kèm bài nộp (xem ở Quản trị → Bài nộp & điểm).
-  const guard = useExamGuard(`lm-leave:${id}:${cp}`, started && !!data?.paper && !finished);
+  const guard = useExamGuard(`lm-leave:${id}:${cp}`, started && !!curPaper && !finished);
   useEffect(() => { if (finished && document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); }, [finished]);
   useEffect(() => {
     const on = () => setFocus(!!document.fullscreenElement);
@@ -131,17 +151,27 @@ export default function ExamPage() {
   }, []);
 
   if (loading) return <div className="py-24"><Spinner label="Đang mở đề..." /></div>;
-  const { cls, paper } = data || {};
+  const { cls } = data || {};
+  const paper = curPaper;
   if (!cls || !meta) return <NotFound />;
-  if (!paper && trialId) return <NotFound />;
-  if (!paper) return (
-    <div className="mx-auto grid max-w-lg place-items-center px-5 py-20 text-center">
-      <div className="grid h-16 w-16 place-items-center rounded-full bg-cream text-ink-soft"><Lock size={26} /></div>
-      <h1 className="mt-6 font-display text-3xl font-extrabold">Đề {meta.label.toLowerCase()} đang khoá</h1>
-      <p className="mt-2 text-ink-soft">Đề sẽ mở trong buổi kiểm tra. Trong lúc chờ, hãy xem lại sách bài học và làm lại bài cũ.</p>
-      <Link to={back} className="btn btn-primary mt-6"><ArrowLeft size={18} /> Về trang lớp {cls.code}</Link>
-    </div>
-  );
+  if (!paper && !isClass) return <NotFound />;
+  if (!paper) {
+    // Chưa bắt đầu: phòng chờ mở trong giờ học của buổi kiểm tra (theo lịch Salary Tracker).
+    const team = cp.includes("-") ? (cls.teams || []).find((t) => `s14-${t.id}` === cp) : null;
+    const a = team ? { examId: team.examId, openAt: team.openAt, closeAt: team.closeAt, info: { title: team.examTitle } } : cls.assignments?.[baseCp];
+    if (!isOpenNow(a) && !live) return (
+      <div className="mx-auto grid max-w-lg place-items-center px-5 py-20 text-center">
+        <div className="grid h-16 w-16 place-items-center rounded-full bg-cream text-ink-soft"><Lock size={26} /></div>
+        <h1 className="mt-6 font-display text-3xl font-extrabold">Đề {meta.label.toLowerCase()} đang khoá</h1>
+        <p className="mt-2 text-ink-soft">{a?.openAt && a.openAt > Date.now() ? `Phòng làm bài mở lúc ${fmtTime(a.openAt)}. ` : "Phòng làm bài mở trong giờ học của buổi kiểm tra. "}Trong lúc chờ, hãy xem lại sách bài học và làm lại bài cũ.</p>
+        <Link to={back} className="btn btn-primary mt-6"><ArrowLeft size={18} /> Về trang lớp {cls.code}</Link>
+      </div>
+    );
+    return <Lobby cls={cls} meta={meta} info={a?.info || {}} back={back} classId={params.id} baseCp={baseCp} student={student} setStudent={setStudent}
+      waiting={waiting} lobby={lobby} live={live}
+      onJoin={async () => { await api.joinLobby(params.id, cp, nameKey(student), student); sessionStorage.setItem(waitKey, "1"); try { const k = `lm-ans:${id}:${cp}`; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || "{}"), __name: student })); } catch { /* ẩn danh */ } setWaiting(true); }}
+      onLeave={() => { sessionStorage.removeItem(waitKey); setWaiting(false); }} />;
+  }
 
   const start = () => { document.documentElement.requestFullscreen?.().catch(() => {}); sessionStorage.setItem(startKey, "1"); sessionStorage.setItem(startKey + ":t", String(Date.now())); setStarted(true); };
   const toggleFocus = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
@@ -187,7 +217,7 @@ export default function ExamPage() {
               <div>
                 <h2 className="font-display text-lg font-bold">Lưu ý khi làm bài</h2>
                 <ul className="mt-3 space-y-2 text-[15px]">
-                  {["Đọc hết đề một lượt rồi mới bắt tay làm.", "Bài làm mở toàn màn hình. Không mở tab hay ứng dụng khác: mỗi lần rời trang đều được ghi lại và gửi kèm bài làm.", "Không dán được nội dung từ ngoài vào ô trả lời.", paper.durationMin ? "Đồng hồ bắt đầu chạy khi bấm Bắt đầu làm bài." : "Bài làm tự lưu trên máy đang dùng.", trialId ? "Làm xong bấm Nộp bài để xem điểm ngay." : "Làm xong bấm Nộp bài, bài được gửi thẳng lên hệ thống."].map((t, i) => (
+                  {["Đọc hết đề một lượt rồi mới bắt tay làm.", "Bài làm mở toàn màn hình. Không mở tab hay ứng dụng khác: mỗi lần rời trang đều được ghi lại và gửi kèm bài làm.", "Không dán được nội dung từ ngoài vào ô trả lời.", paper.durationMin ? (isClass ? "Đồng hồ chạy từ lúc giáo viên bấm Bắt đầu, cả lớp hết giờ cùng lúc." : "Đồng hồ bắt đầu chạy khi bấm Bắt đầu làm bài.") : "Bài làm tự lưu trên máy đang dùng.", trialId ? "Làm xong bấm Nộp bài để xem điểm ngay." : "Làm xong bấm Nộp bài, bài được gửi thẳng lên hệ thống."].map((t, i) => (
                     <li key={i} className="flex gap-3"><span className="w-6 shrink-0 pt-0.5 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</span><span>{t}</span></li>
                   ))}
                 </ul>
@@ -200,6 +230,12 @@ export default function ExamPage() {
                     <Segmented value={paper.difficulty || "medium"} onChange={(d) => { const p = data.siblings.find((x) => x.difficulty === d); if (p) nav(`/hoc-thu/${p.examId}`, { replace: true }); }}
                       options={DIFFICULTIES.map((d) => ({ id: d.id, label: d.label, color: d.color, disabled: !data.siblings.some((x) => x.difficulty === d.id), title: data.siblings.some((x) => x.difficulty === d.id) ? "" : "Chưa có đề mức này" }))} />
                   </div>
+                )}
+                {isClass && room?.startedAt && (
+                  <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mb-4 flex items-center gap-3 rounded-xl border border-mint bg-mint/15 px-4 py-3">
+                    <span className="relative flex h-3 w-3 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint opacity-70" /><span className="relative inline-flex h-3 w-3 rounded-full bg-mint" /></span>
+                    <p className="text-sm"><b>Đã bắt đầu lúc {fmtTime(room.startedAt)}.</b> {fixedEnd ? `Cả lớp nộp bài trước ${fmtTime(fixedEnd)}.` : "Bấm bắt đầu để làm bài."}</p>
+                  </motion.div>
                 )}
                 <StudentPicker classId={params.id || id} cp={baseCp} save={!examId && !trialId} value={student} onChange={setStudent} />
                 <motion.button whileTap={{ scale: 0.98 }} onClick={start} disabled={!student} className="btn btn-sun mt-5 w-full py-3 text-base">
