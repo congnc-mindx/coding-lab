@@ -127,14 +127,28 @@ function Shell({ user, onLogout }) {
   }, []);
   useEffect(() => { reload(); }, [reload]);
 
-  const sync = async () => {
+  const [salaryOk, setSalaryOk] = useState(null);
+  useEffect(() => {
+    // Đăng nhập Salary Tracker được lưu trong trình duyệt; còn phiên thì tự đồng bộ mỗi lần mở trang quản trị.
+    if (IS_DEMO || !HAS_SALARY) return;
+    const sal = getSalary();
+    sal.auth.authStateReady().then(() => {
+      const ok = !!sal.auth.currentUser;
+      setSalaryOk(ok);
+      if (ok && !sessionStorage.getItem("lm-autosync")) { sessionStorage.setItem("lm-autosync", "1"); sync(true); }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const sync = async (quiet = false) => {
     setSyncing(true);
     try {
       const r = await api.syncFromSalary();
-      toast.ok(`Đồng bộ xong: ${r.added} lớp mới, ${r.updated} lớp cập nhật`);
+      setSalaryOk(true);
+      if (!quiet || r.added) toast.ok(`Đồng bộ xong: ${r.added} lớp mới, ${r.updated} lớp cập nhật`);
       await reload();
     } catch (er) {
-      if (er.code === "salary/login") setAskSalary(true);
+      if (er.code === "salary/login") { setSalaryOk(false); if (!quiet) setAskSalary(true); }
       else if (er.code === "salary/denied") toast.err("Salary Tracker từ chối đọc lớp — kiểm tra VITE_SALARY_OWNER_UID và Rules bên salary-tracker");
       else if (er.code === "hub/denied") toast.err(`Firestore lop-minh từ chối — UID trong Rules phải là ${user.uid}`);
       else toast.err(er.message);
@@ -161,7 +175,13 @@ function Shell({ user, onLogout }) {
             ))}
           </nav>
           <div className="absolute inset-x-4 bottom-4 space-y-2">
-            <button onClick={sync} disabled={syncing} className="btn btn-sun w-full !text-sm">
+            {HAS_SALARY && salaryOk !== null && (
+              <button type="button" onClick={() => !salaryOk && setAskSalary(true)} className="flex w-full items-center gap-2 px-1 text-left font-mono text-[11px] text-ink-soft">
+                <span className={`h-1.5 w-1.5 rounded-full ${salaryOk ? "bg-mint" : "bg-coral"}`} />
+                {salaryOk ? "Salary Tracker: đã kết nối" : "Salary Tracker: bấm để đăng nhập"}
+              </button>
+            )}
+            <button onClick={() => sync()} disabled={syncing} className="btn btn-sun w-full !text-sm">
               <RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> {syncing ? "Đang đồng bộ..." : "Đồng bộ"}
             </button>
             <button onClick={() => { startPreview(); window.open("#/", "_blank"); }} className="btn btn-ghost w-full !text-sm" title="Xem trang học sinh, thấy cả lớp ẩn và đề chưa mở"><Eye size={16} /> Xem thử trang học sinh</button>
@@ -171,7 +191,7 @@ function Shell({ user, onLogout }) {
             </div>
           </div>
         </aside>
-        {askSalary && HAS_SALARY && <SalaryLogin onClose={() => setAskSalary(false)} onDone={() => { setAskSalary(false); sync(); }} />}
+        {askSalary && HAS_SALARY && <SalaryLogin onClose={() => setAskSalary(false)} onDone={() => { setAskSalary(false); setSalaryOk(true); sync(); }} />}
         {menu && <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" onClick={() => setMenu(false)} />}
         <main className="min-w-0">
           <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-white px-4 py-2 lg:hidden">
@@ -181,8 +201,8 @@ function Shell({ user, onLogout }) {
           {loading ? <div className="py-24"><Spinner /></div> : (
             <div className="mx-auto max-w-7xl p-4 sm:p-6">
               <Routes>
-                <Route index element={<Dashboard onSync={sync} syncing={syncing} />} />
-                <Route path="lop" element={<ClassesAdmin onSync={sync} syncing={syncing} />} />
+                <Route index element={<Dashboard onSync={() => sync()} syncing={syncing} />} />
+                <Route path="lop" element={<ClassesAdmin onSync={() => sync()} syncing={syncing} />} />
                 <Route path="de" element={<ExamsAdmin />} />
                 <Route path="giao-dien" element={<BuilderAdmin />} />
                 <Route path="mau" element={<PresetsAdmin />} />

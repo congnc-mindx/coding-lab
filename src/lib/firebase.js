@@ -1,5 +1,5 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
+import { getFirestore } from "firebase/firestore";
 
 const env = import.meta.env;
 
@@ -27,13 +27,10 @@ export const HAS_SALARY = !Object.values(salaryConfig).some((v) => !v) && !!SALA
 
 export const app = IS_DEMO ? null : getApps().some((a) => a.name === "[DEFAULT]") ? getApp() : initializeApp(hubConfig);
 
-// Cache Firestore trong trình duyệt: lần mở sau hiện ngay, không chờ mạng.
-function makeDb() {
-  if (!app) return null;
-  try { return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
-  catch { return getFirestore(app); }
-}
-export const db = makeDb();
+// Không dùng cache nhiều tab của Firestore: khi mở cùng lúc tab học sinh (chưa đăng nhập) và tab quản trị,
+// tab học sinh có thể giữ kết nối và gửi lệnh ghi của quản trị khi chưa đăng nhập → bị Rules từ chối.
+// Trang học sinh đã tự lưu dữ liệu vào localStorage nên vẫn mở nhanh.
+export const db = app ? getFirestore(app) : null;
 
 export function isAdminUser(user) {
   if (!user) return false;
