@@ -7,7 +7,7 @@ import { api, track } from "../../lib/store";
 import { checkpointOf } from "../../lib/constants";
 import Markdown from "../../components/Markdown";
 import QuizSheet from "../../components/QuizSheet";
-import { parseQuiz } from "../../lib/quiz";
+import { parseQuiz, stripAnswers } from "../../lib/quiz";
 import Spinner from "../../components/Spinner";
 import NotFound from "./NotFound";
 
@@ -27,19 +27,28 @@ function useTimer(key, minutes, started) {
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 export default function ExamPage() {
-  const { id, cp } = useParams();
-  const meta = checkpointOf(cp);
+  const params = useParams();
+  const { examId } = params;
   const { data, loading } = useAsync(async () => {
-    const [cls, paper] = await Promise.all([api.getPublicClass(id), api.getPaper(id, cp)]);
-    return { cls, paper };
-  }, [id, cp]);
+    if (examId) {
+      // Thử đề từ ngân hàng đề (chỉ tài khoản quản trị).
+      const exam = await api.getExam(examId);
+      return { cls: { id: "thu-de", code: "Thử đề" }, paper: exam && { ...exam, content: stripAnswers(exam.content) }, cp: exam?.checkpoint || "s5" };
+    }
+    const [cls, paper] = await Promise.all([api.getPublicClass(params.id), api.getPaper(params.id, params.cp)]);
+    return { cls, paper, cp: params.cp };
+  }, [examId, params.id, params.cp]);
+  const id = examId ? `thu-${examId}` : params.id;
+  const cp = data?.cp || params.cp || "s5";
+  const meta = checkpointOf(cp);
+  const back = examId ? "/admin/de" : `/lop/${id}`;
   const startKey = `lm-start:${id}:${cp}`;
   const [started, setStarted] = useState(() => !!sessionStorage.getItem(startKey));
   const [size, setSize] = useState(1);
   const [focus, setFocus] = useState(false);
   const left = useTimer(`lm-end:${id}:${cp}`, data?.paper?.durationMin, started);
 
-  useEffect(() => { if (data?.paper) track("open_paper", id, cp); }, [data?.paper, id, cp]);
+  useEffect(() => { if (data?.paper && !examId) track("open_paper", id, cp); }, [data?.paper, id, cp, examId]);
   useEffect(() => {
     const on = () => setFocus(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", on);
@@ -54,7 +63,7 @@ export default function ExamPage() {
       <div className="grid h-16 w-16 place-items-center rounded-full bg-cream text-ink-soft"><Lock size={26} /></div>
       <h1 className="mt-6 font-display text-3xl font-extrabold">Đề {meta.label.toLowerCase()} đang khoá</h1>
       <p className="mt-2 text-ink-soft">Đề sẽ mở trong buổi kiểm tra. Trong lúc chờ, hãy ôn lại slide và làm lại bài cũ.</p>
-      <Link to={`/lop/${id}`} className="btn btn-primary mt-6"><ArrowLeft size={18} /> Về trang lớp {cls.code}</Link>
+      <Link to={back} className="btn btn-primary mt-6"><ArrowLeft size={18} /> Về trang lớp {cls.code}</Link>
     </div>
   );
 
@@ -65,7 +74,7 @@ export default function ExamPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-5 pt-6">
-      <Link to={`/lop/${id}`} className="no-print inline-flex items-center gap-1.5 font-mono text-sm text-ink-soft hover:text-ink"><ArrowLeft size={15} /> lớp {cls.code.toLowerCase()}</Link>
+      <Link to={back} className="no-print inline-flex items-center gap-1.5 font-mono text-sm text-ink-soft hover:text-ink"><ArrowLeft size={15} /> {examId ? "ngân hàng đề" : `lớp ${cls.code.toLowerCase()}`}</Link>
       <div className="mt-2 flex flex-wrap items-end gap-3">
         <div className="flex-1">
           <p className="kicker">{meta.label} · {cls.code}{paper.durationMin ? ` · ${paper.durationMin} phút` : ""}</p>

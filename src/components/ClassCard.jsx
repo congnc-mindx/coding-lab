@@ -5,6 +5,7 @@ import { CHECKPOINTS, groupStyle } from "../lib/constants";
 import { estimateSession } from "../lib/progress";
 import { GroupEmoji, LevelPill } from "./Badges";
 import { rise } from "./Reveal";
+import { isStarted, isVisible } from "../lib/visibility";
 
 const WD = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 export const scheduleText = (c) => [c.weekday != null && c.weekday !== "" ? WD[Number(c.weekday)] : "", c.startTime].filter(Boolean).join(" · ");
@@ -20,7 +21,7 @@ export default function ClassCard({ cls, preview }) {
         <div className="flex items-start gap-3">
           <GroupEmoji group={cls.group} />
           <div className="min-w-0 flex-1">
-            <div className="font-mono text-xl font-semibold leading-tight tracking-tight">{cls.code}</div>
+            <div className="flex items-center gap-2 font-mono text-xl font-semibold leading-tight tracking-tight">{cls.code}{!isVisible(cls) && <span className="rounded bg-ink px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white">{cls.hidden ? "ĐÃ ẨN" : !isStarted(cls) ? "CHƯA KG" : "ĐÃ XONG"}</span>}</div>
             <div className="mt-0.5 truncate text-sm text-ink-soft">{cls.group}{cls.campus ? ` · ${cls.campus}` : ""}</div>
           </div>
           <ArrowUpRight size={18} className="text-ink-soft transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" />

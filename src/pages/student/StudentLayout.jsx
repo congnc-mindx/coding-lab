@@ -4,6 +4,7 @@ import { motion, useScroll } from "motion/react";
 import { SiteContext } from "../../hooks/useSite";
 import { api } from "../../lib/store";
 import { DEFAULT_SITE } from "../../lib/defaults";
+import { isPreview, stopPreview } from "../../lib/preview";
 import { scrollToId } from "../../components/SmoothScroll";
 import Logo from "../../components/Logo";
 
@@ -63,7 +64,17 @@ function Footer({ site }) {
 }
 
 const CACHE = "lm-public-v1";
-const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE)); } catch { return null; } };
+const readCache = () => { if (isPreview()) return null; try { return JSON.parse(localStorage.getItem(CACHE)); } catch { return null; } };
+
+function PreviewBar() {
+  return (
+    <div className="no-print sticky top-0 z-50 flex items-center justify-center gap-3 bg-ink px-4 py-2 font-mono text-xs text-white">
+      <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
+      XEM THỬ: đang thấy cả lớp ẩn, lớp chưa khai giảng và đề chưa mở. Học sinh không thấy các mục này.
+      <button onClick={() => { stopPreview(); localStorage.removeItem(CACHE); window.location.reload(); }} className="rounded border border-white/30 px-2 py-0.5 hover:bg-white/10">Thoát</button>
+    </div>
+  );
+}
 
 export default function StudentLayout() {
   const outlet = useOutlet();
@@ -73,22 +84,23 @@ export default function StudentLayout() {
   const [loading, setLoading] = useState(!data);
   useEffect(() => {
     let alive = true;
-    Promise.all([api.getSite(), api.listPublicClasses(), api.listResources()])
-      .then(([site, classes, resources]) => {
+    Promise.all([api.getSite(), api.listPublicClasses(), api.listResources(), api.getPresets()])
+      .then(([site, classes, resources, presets]) => {
         if (!alive) return;
-        const next = { site, classes, resources };
+        const next = { site, classes, resources, presets };
         setData(next); setLoading(false);
-        try { localStorage.setItem(CACHE, JSON.stringify(next)); } catch { /* đầy */ }
+        if (!isPreview()) try { localStorage.setItem(CACHE, JSON.stringify(next)); } catch { /* đầy */ }
       })
       .catch(() => alive && setLoading(false));
     return () => { alive = false; };
   }, []);
-  const ctx = { site: data?.site || DEFAULT_SITE, classes: data?.classes || [], resources: data?.resources || [], loading };
+  const ctx = { site: data?.site || DEFAULT_SITE, classes: data?.classes || [], resources: data?.resources || [], presets: data?.presets || {}, loading };
   useEffect(() => { document.title = `${ctx.site.brand} – Đề và tài liệu các lớp thầy Công`; }, [ctx.site.brand]);
 
   return (
     <SiteContext.Provider value={ctx}>
       <motion.div className="no-print fixed inset-x-0 top-0 z-50 h-0.5 origin-left bg-accent" style={{ scaleX: scrollYProgress }} />
+      {isPreview() && <PreviewBar />}
       <div className="relative min-h-screen overflow-x-clip">
         <Nav brand={ctx.site.brand} />
         <main>{outlet}</main>

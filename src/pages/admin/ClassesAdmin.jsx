@@ -7,7 +7,8 @@ import { ADMIN_DEFAULTS } from "../../lib/salarySync";
 import { CHECKPOINTS, DIFFICULTIES, LEVELS, STRENGTHS, SUBJECT_GROUPS, difficultyOf, levelOf, strengthOf } from "../../lib/constants";
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { isUrl, normalize } from "../../lib/text";
-import { isStarted, isVisible } from "../../lib/visibility";
+import { isActive } from "../../lib/visibility";
+import { presetKey } from "../../lib/presets";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
 import { scheduleText } from "../../components/ClassCard";
 import Markdown from "../../components/Markdown";
@@ -137,7 +138,8 @@ function ProjectsEditor({ rows, onChange }) {
 }
 
 function ClassEditor({ cls, onClose }) {
-  const { exams, setClasses } = useAdmin();
+  const { exams, setClasses, presets } = useAdmin();
+  const preset = presets?.[presetKey(cls)] || {};
   const examById = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, e])), [exams]);
   const [form, setForm] = useState(() => ({ ...cls, projects: cls.projects || [] }));
   const [saving, setSaving] = useState(false);
@@ -171,8 +173,8 @@ function ClassEditor({ cls, onClose }) {
   const linkField = (k, label, hint) => (
     <Field label={label} hint={hint}>
       <div className="flex gap-2">
-        <input className={`field ${form[k] && !isUrl(form[k]) ? "!border-coral" : ""}`} placeholder="https://..." value={form[k] || ""} onChange={set(k)} />
-        {isUrl(form[k]) && <a href={form[k]} target="_blank" rel="noreferrer" className="btn btn-ghost !px-3" title="Mở thử"><ExternalLink size={16} /></a>}
+        <input className={`field ${form[k] && !isUrl(form[k]) ? "!border-coral" : ""}`} placeholder={preset[k] ? `Theo mẫu ${presetKey(cls)}: ${preset[k]}` : "https://..."} value={form[k] || ""} onChange={set(k)} />
+        {isUrl(form[k] || preset[k]) && <a href={form[k] || preset[k]} target="_blank" rel="noreferrer" className="btn btn-ghost !px-3" title="Mở thử"><ExternalLink size={16} /></a>}
       </div>
     </Field>
   );
@@ -187,7 +189,7 @@ function ClassEditor({ cls, onClose }) {
       <div className="space-y-6">
         <section className="chunk-sm grid gap-4 p-4 sm:grid-cols-2">
           <div className="sm:col-span-2 flex flex-wrap items-center gap-4">
-            <Toggle checked={!form.hidden} onChange={(v) => setForm((f) => ({ ...f, hidden: !v }))} label={form.hidden ? "Thầy đã ẩn lớp này" : isStarted(form) ? "Đang hiện với học sinh" : `Tự hiện từ ${form.startDate ? new Date(form.startDate).toLocaleDateString("vi-VN") : "ngày khai giảng"}`} />
+            <Toggle checked={!form.hidden} onChange={(v) => setForm((f) => ({ ...f, hidden: !v }))} label={form.hidden ? "Đang ẩn với học sinh" : "Đang hiện với học sinh"} />
             <span className="text-xs text-ink-soft">{form.group} · {form.campus} · {scheduleText(form)} · {p.finished ? "đã xong" : `~buổi ${p.session}/${p.total}`}</span>
           </div>
           {cls.manual && <>
@@ -199,7 +201,7 @@ function ClassEditor({ cls, onClose }) {
             <Field label="Số buổi"><input type="number" min="1" className="field" value={form.totalSessions || 14} onChange={set("totalSessions")} /></Field>
           </>}
           <div className="sm:col-span-2">
-            <span className="label">Lực học của lớp <span className="font-normal">(chỉ bạn thấy)</span></span>
+            <span className="label">Lực học của lớp <span className="font-normal">(học sinh không thấy)</span></span>
             <Seg value={form.strength || "average"} onChange={set("strength")} options={STRENGTHS.map((s) => ({ ...s, color: s.color }))} />
             <p className="mt-1.5 flex items-center gap-1 text-xs text-ink-soft"><Sparkles size={13} className="text-violet" /> Gợi ý giao đề mức <b>{difficultyOf(strengthOf(form.strength).suggest).label}</b> — đề hợp nhất được đánh dấu ★</p>
           </div>
@@ -217,6 +219,7 @@ function ClassEditor({ cls, onClose }) {
 
         <section className="chunk-sm space-y-4 p-4">
           <h4 className="font-display text-xl font-extrabold">Đường link của lớp</h4>
+          <p className="-mt-2 text-xs text-ink-soft">Để trống thì dùng link của mẫu <b>{presetKey(cls) || "—"}</b> (Quản trị → Mẫu theo mã lớp).</p>
           {linkField("slidesUrl", "Slide bài học", "Thư mục / bài trình chiếu Google Slides, Canva...")}
           {linkField("productUrl", "Sản phẩm cuối khoá", "Studio Scratch, thư mục Drive, trang showcase...")}
           {linkField("resourceUrl", "Tài nguyên môn học", "Hình ảnh, âm thanh, file mẫu học sinh cần tải")}
@@ -269,7 +272,6 @@ export default function ClassesAdmin({ onSync, syncing }) {
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
   const [level, setLevel] = useState("all");
-  const [status, setStatus] = useState("active");
   const [vis, setVis] = useState("all");
   const [sel, setSel] = useState([]);
   const editId = params.get("edit");
@@ -279,8 +281,8 @@ export default function ClassesAdmin({ onSync, syncing }) {
   const list = classes
     .filter((c) => !q || normalize(`${c.code} ${c.group} ${c.campus}`).includes(normalize(q)))
     .filter((c) => level === "all" || c.level === level)
-    .filter((c) => { const f = estimateSession(c).finished; return status === "all" || (status === "done" ? f : !f); })
-    .filter((c) => vis === "all" || (vis === "on" ? isVisible(c) : vis === "off" ? c.hidden : !isStarted(c)))
+    .filter(isActive)
+    .filter((c) => vis === "all" || (vis === "on" ? !c.hidden : c.hidden))
     .sort((a, b) => a.code.localeCompare(b.code));
 
   const quickStrength = async (c, strength) => { await api.saveClass(c.id, { strength }); setClasses((l) => l.map((x) => (x.id === c.id ? { ...x, strength } : x))); };
@@ -297,7 +299,7 @@ export default function ClassesAdmin({ onSync, syncing }) {
   return (
     <div className="pb-24">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Lớp học & giao đề</h1><p className="text-sm text-ink-soft">Lấy từ Salary Tracker. Chọn lực học, giao đề và dán link — học sinh thấy ngay.</p></div>
+        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Lớp học & giao đề</h1><p className="text-sm text-ink-soft">Các lớp đang học, lấy từ Salary Tracker. Lớp chưa khai giảng hoặc đã xong không hiện ở đây và trên web.</p></div>
         <button onClick={addManual} className="btn btn-ghost"><Plus size={16} /> Lớp thủ công</button>
         <button onClick={onSync} disabled={syncing} className="btn btn-sun"><RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> Đồng bộ</button>
       </div>
@@ -305,8 +307,7 @@ export default function ClassesAdmin({ onSync, syncing }) {
       <div className="chunk mt-5 flex flex-wrap items-center gap-3 p-3">
         <div className="relative min-w-[200px] flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" /><input className="field !pl-9" placeholder="Tìm mã lớp, môn, cơ sở..." value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <Seg value={level} onChange={setLevel} options={[{ id: "all", label: "Mọi khoá" }, ...LEVELS]} />
-        <Seg value={status} onChange={setStatus} options={[{ id: "active", label: "Đang học" }, { id: "done", label: "Đã xong" }, { id: "all", label: "Tất cả" }]} />
-        <Seg value={vis} onChange={setVis} options={[{ id: "all", label: "Mọi trạng thái" }, { id: "on", label: "Đang hiện" }, { id: "off", label: "Thầy ẩn" }, { id: "wait", label: "Chưa khai giảng" }]} />
+        <Seg value={vis} onChange={setVis} options={[{ id: "all", label: "Mọi trạng thái" }, { id: "on", label: "Đang hiện" }, { id: "off", label: "Đang ẩn" }]} />
       </div>
 
       <div className="chunk mt-4 overflow-hidden">
@@ -344,7 +345,7 @@ export default function ClassesAdmin({ onSync, syncing }) {
                       );
                     })}
                   </div>
-                  <div className="hidden lg:block" title={!isStarted(c) ? "Chưa khai giảng: tự hiện khi đến ngày" : ""}><Toggle small checked={!c.hidden} onChange={(v) => quickShow(c, v)} />{!isStarted(c) && <div className="mt-0.5 font-mono text-[10px] text-ink-soft">chờ KG</div>}</div>
+                  <div className="hidden lg:block"><Toggle small checked={!c.hidden} onChange={(v) => quickShow(c, v)} /></div>
                   <button onClick={() => setParams({ edit: c.id })} className="col-start-3 row-start-1 rounded-lg p-2 hover:bg-cream lg:col-start-auto lg:row-start-auto" aria-label="Sửa"><Pencil size={16} /></button>
                 </motion.div>
               );

@@ -8,7 +8,8 @@ import { DEFAULT_SITE, mergeSite } from "./defaults";
 import { ADMIN_DEFAULTS, mapCourse } from "./salarySync";
 import { DEMO_COURSES, DEMO_EXAMS } from "./demo";
 import { stripAnswers } from "./quiz";
-import { isStarted, isVisible } from "./visibility";
+import { isVisible } from "./visibility";
+import { isPreview } from "./preview";
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const now = () => Date.now();
@@ -33,6 +34,11 @@ const demoApi = {
   getPublicClass: (id) => wait(isVisible(demo.classes[id]) ? demo.classes[id] : null),
   getPaper: (classId, cp) => { const p = demo.papers[`${classId}/${cp}`]; return wait(p?.open ? p : null); },
   listResources: () => wait(Object.values(demo.resources)),
+  getPresets: () => wait(demo.presets || {}),
+  savePresets: (byCode) => { demo.presets = byCode; saveDemo(); return wait(true); },
+  getClassRaw: (id) => wait(demo.classes[id] ? fixClass(demo.classes[id]) : null),
+  getPaperRaw: (classId, cp) => wait(demo.papers[`${classId}/${cp}`] || null),
+  getExam: (id) => wait(demo.exams[id] || null),
   logEvent: (type, classId = "", checkpoint = "") => { demo.events.push({ id: uid(), type, classId, checkpoint, at: now() }); demo.events = demo.events.slice(-3000); saveDemo(); return Promise.resolve(); },
 
   listAllClasses: () => wait(Object.values(demo.classes).map(fixClass)),
@@ -96,7 +102,7 @@ const toMs = (v) => (v?.toMillis ? v.toMillis() : v);
 const fireApi = {
   async getSite() { const s = await getDoc(doc(db, "hubSite", "main")); return mergeSite(s.exists() ? s.data() : null); },
   async saveSite(site) { await setDoc(doc(db, "hubSite", "main"), clean(site)); return true; },
-  async listPublicClasses() { const s = await getDocs(query(collection(db, "hubClasses"), where("hidden", "==", false))); return s.docs.map(snap).filter(isStarted); },
+  async listPublicClasses() { const s = await getDocs(query(collection(db, "hubClasses"), where("hidden", "==", false))); return s.docs.map(snap).filter(isVisible); },
   async getPublicClass(id) {
     try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() && isVisible(snap(s)) ? snap(s) : null; } catch { return null; }
   },
@@ -104,6 +110,11 @@ const fireApi = {
     try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() && s.data().open ? s.data() : null; } catch { return null; }
   },
   async listResources() { const s = await getDocs(collection(db, "hubResources")); return s.docs.map(snap); },
+  async getPresets() { try { const s = await getDoc(doc(db, "hubSite", "presets")); return s.exists() ? s.data().byCode || {} : {}; } catch { return {}; } },
+  async savePresets(byCode) { await setDoc(doc(db, "hubSite", "presets"), { byCode: clean(byCode) }); return true; },
+  async getClassRaw(id) { try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() ? snap(s) : null; } catch { return null; } },
+  async getPaperRaw(classId, cp) { try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() ? s.data() : null; } catch { return null; } },
+  async getExam(id) { try { const s = await getDoc(doc(db, "hubExams", id)); return s.exists() ? { id: s.id, ...s.data() } : null; } catch { return null; } },
   async logEvent(type, classId = "", checkpoint = "") {
     try { await addDoc(collection(db, "hubEvents"), { type, classId: String(classId).slice(0, 110), checkpoint: String(checkpoint).slice(0, 18), at: serverTimestamp() }); } catch { /* không chặn học sinh */ }
   },
@@ -178,10 +189,28 @@ const fireApi = {
 
 function clean(v) { return JSON.parse(JSON.stringify(v)); }
 
-export const api = IS_DEMO ? demoApi : fireApi;
+const base = IS_DEMO ? demoApi : fireApi;
+
+// Xem thử: cần đăng nhập quản trị trên trình duyệt này (Firebase Auth chỉ tải khi xem thử).
+let adminCheck = null;
+async function adminReady() {
+  if (IS_DEMO) return true;
+  adminCheck ||= import("./firebaseAuth").then(async ({ auth }) => { await auth.authStateReady(); return !!auth.currentUser; }).catch(() => false);
+  return adminCheck;
+}
+const previewOn = async () => isPreview() && (await adminReady());
+
+export const api = {
+  ...base,
+  async listPublicClasses() { return (await previewOn()) ? base.listAllClasses() : base.listPublicClasses(); },
+  async getPublicClass(id) { return (await previewOn()) ? base.getClassRaw(id) : base.getPublicClass(id); },
+  async getPaper(classId, cp) { return (await previewOn()) ? base.getPaperRaw(classId, cp) : base.getPaper(classId, cp); },
+  async getExam(id) { return (await adminReady()) ? base.getExam(id) : null; },
+};
 
 // Ghi sự kiện 1 lần/phiên cho mỗi khoá để số liệu không bị thổi phồng.
 export function track(type, classId = "", checkpoint = "") {
+  if (isPreview()) return;
   const k = `lm-ev:${type}:${classId}:${checkpoint}`;
   try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch { /* ẩn danh */ }
   api.logEvent(type, classId, checkpoint);

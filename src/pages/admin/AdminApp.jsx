@@ -2,7 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { NavLink, Route, Routes, Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { BarChart3, ExternalLink, FileText, LayoutTemplate, LogOut, RefreshCw, School, Menu, X } from "lucide-react";
+import { BarChart3, Eye, FileText, Layers, LayoutTemplate, LogOut, RefreshCw, School, Menu, X } from "lucide-react";
+import { startPreview } from "../../lib/preview";
+import PresetsAdmin from "./PresetsAdmin";
 import { HAS_SALARY, IS_DEMO, isAdminUser } from "../../lib/firebase";
 import { auth, getSalary } from "../../lib/firebaseAuth";
 import { api } from "../../lib/store";
@@ -63,6 +65,7 @@ const NAV = [
   ["/admin", "Báo cáo", BarChart3],
   ["/admin/lop", "Lớp học & giao đề", School],
   ["/admin/de", "Ngân hàng đề", FileText],
+  ["/admin/mau", "Mẫu theo mã lớp", Layers],
   ["/admin/giao-dien", "Giao diện trang", LayoutTemplate],
 ];
 
@@ -96,6 +99,7 @@ function SalaryLogin({ onDone, onClose }) {
 function Shell({ user, onLogout }) {
   const [classes, setClasses] = useState([]);
   const [exams, setExams] = useState([]);
+  const [presets, setPresets] = useState({});
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -103,11 +107,19 @@ function Shell({ user, onLogout }) {
 
   const reload = useCallback(async () => {
     try {
-      const [c, e] = await Promise.all([api.listAllClasses(), api.listExams()]);
+      const [c, e, pr] = await Promise.all([api.listAllClasses(), api.listExams(), api.getPresets()]);
+      setPresets(pr);
       // Lớp cũ chưa có trường "hidden": cho về chế độ tự hiện theo ngày khai giảng.
       const legacy = c.filter((x) => typeof x.hidden !== "boolean").map((x) => x.id);
       if (legacy.length) await api.bulkUpdateClasses(legacy, { hidden: false });
-      setClasses(c.map((x) => (typeof x.hidden === "boolean" ? x : { ...x, hidden: false }))); setExams(e);
+      // Bộ đề có sẵn trong mã nguồn: thêm vào ngân hàng đề nếu còn thiếu.
+      const { BUNDLED_EXAMS } = await import("../../lib/bundledExams");
+      const have = new Set(e.map((x) => x.id));
+      const missing = BUNDLED_EXAMS.filter((x) => !have.has(x.id));
+      const added = [];
+      for (const ex of missing) added.push(await api.saveExam(ex, []));
+      if (added.length) toast.ok(`Đã thêm ${added.length} đề có sẵn vào ngân hàng đề`);
+      setClasses(c.map((x) => (typeof x.hidden === "boolean" ? x : { ...x, hidden: false }))); setExams([...e, ...added]);
     } catch (er) { toast.err(er.code === "permission-denied" ? "Không có quyền — kiểm tra Firestore Rules" : er.message); }
     setLoading(false);
   }, []);
@@ -128,7 +140,7 @@ function Shell({ user, onLogout }) {
     setSyncing(false);
   };
 
-  const ctx = { classes, setClasses, exams, setExams, reload, loading, user };
+  const ctx = { classes, setClasses, exams, setExams, presets, setPresets, reload, loading, user };
   return (
     <AdminCtx.Provider value={ctx}>
       <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[250px_1fr]">
@@ -150,7 +162,7 @@ function Shell({ user, onLogout }) {
             <button onClick={sync} disabled={syncing} className="btn btn-sun w-full !text-sm">
               <RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> {syncing ? "Đang đồng bộ..." : "Đồng bộ"}
             </button>
-            <a href="#/" target="_blank" rel="noreferrer" className="btn btn-ghost w-full !text-sm"><ExternalLink size={16} /> Xem trang học sinh</a>
+            <button onClick={() => { startPreview(); window.open("#/", "_blank"); }} className="btn btn-ghost w-full !text-sm" title="Xem trang học sinh, thấy cả lớp ẩn và đề chưa mở"><Eye size={16} /> Xem thử trang học sinh</button>
             <div className="flex items-center gap-2 px-1 pt-1 text-xs text-ink-soft">
               <span className="flex-1 truncate">{user.email || "demo"}</span>
               <button onClick={onLogout} className="rounded-lg p-1.5 hover:bg-cream" title="Đăng xuất"><LogOut size={16} /></button>
@@ -171,6 +183,7 @@ function Shell({ user, onLogout }) {
                 <Route path="lop" element={<ClassesAdmin onSync={sync} syncing={syncing} />} />
                 <Route path="de" element={<ExamsAdmin />} />
                 <Route path="giao-dien" element={<BuilderAdmin />} />
+                <Route path="mau" element={<PresetsAdmin />} />
               </Routes>
             </div>
           )}
@@ -198,9 +211,8 @@ export default function AdminApp() {
   if (!isAdminUser(user)) return (
     <div className="grid min-h-screen place-items-center px-5 text-center">
       <div className="chunk max-w-sm p-7">
-        <div className="text-5xl">🚫</div>
-        <h1 className="mt-2 font-display text-3xl font-extrabold">Không có quyền</h1>
-        <p className="mt-1 text-sm text-ink-soft">Tài khoản {user.email} không nằm trong danh sách quản trị.</p>
+                <h1 className="mt-2 font-display text-3xl font-extrabold">Không có quyền</h1>
+        <p className="mt-1 text-sm text-ink-soft">Tài khoản {user.email} không có trong danh sách quản trị.</p>
         <button onClick={logout} className="btn btn-ghost mt-5">Đăng xuất</button>
       </div>
     </div>

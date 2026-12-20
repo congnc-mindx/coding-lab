@@ -14,6 +14,7 @@ import Reveal, { rise, stagger } from "../../components/Reveal";
 import Spinner from "../../components/Spinner";
 import { scrollToId } from "../../components/SmoothScroll";
 import NotFound from "./NotFound";
+import { withPreset } from "../../lib/presets";
 
 function CheckpointCard({ cls, cp, progress }) {
   const a = cls.assignments?.[cp.id];
@@ -96,10 +97,11 @@ function LinkRow({ href, icon: Icon, title, desc, onClick }) {
 
 export default function ClassPage() {
   const { id } = useParams();
-  const { resources, classes } = useSite();
+  const { resources, classes, presets } = useSite();
   const cached = classes.find((c) => c.id === id);
   const { data: fetched, loading } = useAsync(() => (cached ? Promise.resolve(cached) : api.getPublicClass(id)), [id, !!cached]);
-  const cls = cached || fetched;
+  const raw = cached || fetched;
+  const cls = raw ? withPreset(raw, presets) : null;
   useEffect(() => { if (cls) { pushRecent(cls); track("view_class", cls.id); document.title = `Lớp ${cls.code}`; } }, [cls]);
   if (!cls && loading) return <div className="py-24"><Spinner /></div>;
   if (!cls) return <NotFound text="Không tìm thấy lớp này, hoặc lớp chưa mở trên trang." />;

@@ -29,6 +29,7 @@ export default function App() {
             <Route index element={<Home />} />
             <Route path="lop/:id" element={<ClassPage />} />
             <Route path="lop/:id/de/:cp" element={<Suspense fallback={load}><ExamPage /></Suspense>} />
+            <Route path="thu-de/:examId" element={<Suspense fallback={load}><ExamPage /></Suspense>} />
             <Route path="*" element={<NotFound />} />
           </Route>
           <Route path="admin/*" element={<Suspense fallback={load}><AdminApp /></Suspense>} />

@@ -8,7 +8,7 @@ import { api } from "../../lib/store";
 import { CHECKPOINTS, DIFFICULTIES, EVENT_LABELS, LEVELS, STRENGTHS, difficultyOf, levelOf } from "../../lib/constants";
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { useAdmin } from "./AdminApp";
-import { isVisible } from "../../lib/visibility";
+import { isActive, isVisible } from "../../lib/visibility";
 import { Seg, Stat } from "./ui";
 import Spinner from "../../components/Spinner";
 
@@ -31,7 +31,7 @@ export default function Dashboard({ onSync, syncing }) {
   const { data: events, loading } = useAsync(() => api.listEvents(30), []);
   const examById = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, e])), [exams]);
 
-  const active = classes.filter((c) => !estimateSession(c).finished);
+  const active = classes.filter(isActive);
   const published = classes.filter(isVisible);
 
   const alerts = useMemo(() => {
@@ -82,9 +82,8 @@ export default function Dashboard({ onSync, syncing }) {
 
   if (!classes.length) return (
     <div className="chunk mx-auto mt-10 max-w-lg p-8 text-center">
-      <div className="text-6xl">🏫</div>
-      <h2 className="mt-3 font-display text-3xl font-extrabold">Chưa có lớp nào</h2>
-      <p className="mt-1 text-ink-soft">Lấy danh sách lớp từ tài khoản Salary Tracker để bắt đầu giao đề.</p>
+            <h2 className="mt-3 font-display text-3xl font-extrabold">Chưa có lớp nào</h2>
+      <p className="mt-1 text-ink-soft">Bấm Đồng bộ để lấy danh sách lớp từ Salary Tracker.</p>
       <button onClick={onSync} disabled={syncing} className="btn btn-primary mt-5"><RefreshCw size={18} className={syncing ? "animate-spin" : ""} /> Đồng bộ ngay</button>
     </div>
   );
@@ -92,7 +91,7 @@ export default function Dashboard({ onSync, syncing }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Báo cáo & thống kê</h1><p className="text-sm text-ink-soft">Số liệu ẩn danh từ trang học sinh, mỗi thiết bị tính 1 lần/phiên.</p></div>
+        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Báo cáo & thống kê</h1><p className="text-sm text-ink-soft">Số liệu ẩn danh từ trang học sinh, mỗi thiết bị tính 1 lần mỗi phiên.</p></div>
         <Seg value={days} onChange={setDays} options={[{ id: 7, label: "7 ngày" }, { id: 14, label: "14 ngày" }, { id: 30, label: "30 ngày" }]} />
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -116,7 +115,7 @@ export default function Dashboard({ onSync, syncing }) {
               </div>
             ))}
           </div>
-        ) : <p className="text-sm text-ink-soft">Ổn rồi! Không có checkpoint nào sắp tới mà thiếu đề. 🎉</p>}
+        ) : <p className="text-sm text-ink-soft">Không có checkpoint nào sắp tới còn thiếu đề.</p>}
       </Card>
 
       <Card title="Hoạt động của học sinh">

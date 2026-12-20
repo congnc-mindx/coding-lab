@@ -145,7 +145,7 @@ export default function ExamsAdmin() {
   return (
     <div>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Ngân hàng đề</h1><p className="text-sm text-ink-soft">Chỉ bạn xem được. Học sinh chỉ thấy đề khi đã giao và mở cho lớp.</p></div>
+        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Ngân hàng đề</h1><p className="text-sm text-ink-soft">Chỉ tài khoản quản trị xem được. Học sinh chỉ thấy đề khi đề đã được giao và mở cho lớp.</p></div>
         <button onClick={() => setImporting(true)} className="btn btn-ghost"><FileUp size={16} /> Nhập JSON</button>
         <button onClick={() => setEdit({ ...BLANK })} className="btn btn-primary"><Plus size={16} /> Đề mới</button>
       </div>
@@ -182,13 +182,14 @@ export default function ExamsAdmin() {
                   <span>{usage[e.id] ? `Đang giao ${usage[e.id]} lớp` : "Chưa giao"}{e.durationMin ? ` · ${e.durationMin}′` : ""}</span>
                   <button onClick={() => setEdit({ ...e, id: undefined, title: `${e.title} (bản sao)` })} className="ml-auto rounded-lg p-1.5 hover:bg-cream" title="Nhân bản"><Copy size={15} /></button>
                   <button onClick={() => del(e)} className="rounded-lg p-1.5 hover:bg-cream" title="Xoá"><Trash2 size={15} /></button>
+                  <a href={`#/thu-de/${e.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost !px-2.5 !py-1 !text-xs" title="Làm thử đề như học sinh">Thử đề</a>
                   <button onClick={() => setEdit(e)} className="btn btn-ghost !px-2.5 !py-1 !text-xs"><Pencil size={13} /> Sửa</button>
                 </div>
               </motion.div>
             );
           })}
         </AnimatePresence>
-        {!list.length && <div className="chunk col-span-full p-10 text-center"><div className="text-5xl">📝</div><p className="mt-2 font-display text-2xl font-bold">Chưa có đề nào ở mục này</p><button onClick={() => setEdit({ ...BLANK, group: group === "all" ? "Python" : group, level: level === "all" ? "basic" : level, checkpoint: cp === "all" ? "s5" : cp, difficulty: diff === "all" ? "medium" : diff })} className="btn btn-primary mt-4"><Plus size={16} /> Tạo đề</button></div>}
+        {!list.length && <div className="chunk col-span-full p-10 text-center"><p className="mt-2 font-display text-2xl font-bold">Chưa có đề nào ở mục này</p><button onClick={() => setEdit({ ...BLANK, group: group === "all" ? "Python" : group, level: level === "all" ? "basic" : level, checkpoint: cp === "all" ? "s5" : cp, difficulty: diff === "all" ? "medium" : diff })} className="btn btn-primary mt-4"><Plus size={16} /> Tạo đề</button></div>}
       </motion.div>
       {edit && <ExamEditor key={edit.id || "new"} exam={edit} onClose={() => setEdit(null)} />}
       {importing && <ImportBox onClose={() => setImporting(false)} />}
