@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion } from "motion/react";
-import { ArrowUpRight, Check, Lock } from "lucide-react";
+import { ArrowUpRight, Check } from "lucide-react";
 import { CLASS_CHECKPOINTS, groupStyle } from "../lib/constants";
 import { estimateSession } from "../lib/progress";
 import { GroupEmoji, LevelPill } from "./Badges";
@@ -41,8 +41,8 @@ export default function ClassCard({ cls, preview }) {
                 const a = cls.assignments?.[cp.id];
                 const open = isOpenNow(a);
                 return (
-                  <span key={cp.id} className={`flex items-center gap-0.5 ${open ? "font-semibold text-mint" : ""}`}>
-                    {open ? <Check size={11} /> : <Lock size={10} />}{cp.label.replace("Buổi ", "B").replace("Trial", "T")}
+                  <span key={cp.id} className={`flex items-center gap-1 ${open ? "font-semibold" : ""}`} style={open ? { color: cp.color } : undefined}>
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: cp.color }} />{open ? <Check size={11} /> : null}{cp.label.replace("Buổi ", "B")}
                   </span>
                 );
               })}

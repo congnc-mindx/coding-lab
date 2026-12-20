@@ -210,29 +210,31 @@ function TrialSection({ n }) {
 }
 
 function JourneySection({ n }) {
+  const cp = Object.fromEntries(CLASS_CHECKPOINTS.map((c) => [c.id, c.color]));
   const steps = [
-    { n: "1–4", t: "Làm quen", d: "Học kiến thức nền, làm bài nhỏ mỗi buổi.", cp: false },
-    { n: "5", t: "Checkpoint 1", d: "Kiểm tra lần đầu, đề mở trong buổi học.", cp: true },
-    { n: "9", t: "Checkpoint 2", d: "Kiểm tra giữa khoá, bài dài hơn một chút.", cp: true },
-    { n: "14", t: "Checkpoint cuối", d: "Hoàn thiện và trình bày sản phẩm cuối khoá.", cp: true },
+    { n: "1–4", t: "Làm quen", d: "Học kiến thức nền" },
+    { n: "5", t: "Checkpoint 1", d: "Kiểm tra đầu khoá", color: cp.s5 },
+    { n: "6–8", t: "Học tiếp", d: "Thêm kiến thức mới" },
+    { n: "9", t: "Checkpoint 2", d: "Kiểm tra giữa khoá", color: cp.s9 },
+    { n: "10–13", t: "Làm dự án", d: "Xây sản phẩm cuối khoá" },
+    { n: "14", t: "Checkpoint cuối", d: "Trình bày sản phẩm", color: cp.s14 },
   ];
   return (
     <section id="journey" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle n={n} kicker="Một khoá học" title="Lộ trình checkpoint" desc="3 mốc kiểm tra. Đề tự mở đúng ngày của buổi kiểm tra." />
+      <SectionTitle n={n} kicker="Một khoá học" title="Lộ trình checkpoint" desc="14 buổi, 3 mốc kiểm tra. Đề tự mở đúng ngày kiểm tra." />
       <div className="relative">
         {/* đường thời gian: ngang trên máy tính, dọc trên điện thoại */}
         <div className="absolute left-[21px] top-2 bottom-2 w-px bg-line md:left-0 md:right-0 md:top-[21px] md:bottom-auto md:h-px md:w-auto" />
-        <motion.div initial={{ scaleX: 0, scaleY: 0 }} whileInView={{ scaleX: 1, scaleY: 1 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-          className="absolute left-[21px] top-2 bottom-2 w-px origin-top bg-accent md:left-0 md:right-0 md:top-[21px] md:bottom-auto md:h-px md:w-auto md:origin-left" />
-        <ol className="relative grid gap-8 md:grid-cols-4 md:gap-6">
+        <ol className="relative grid gap-6 md:grid-cols-6 md:gap-4">
           {steps.map((s) => (
-            <li key={s.n} className="flex gap-4 md:block">
-              <span className={`relative z-10 grid h-11 w-11 shrink-0 place-items-center rounded-full border font-mono text-xs font-semibold ${s.cp ? "border-accent bg-accent text-white" : "border-line bg-white text-ink-soft"}`}>
+            <li key={s.n} className="flex items-center gap-4 md:block">
+              <span className={`relative z-10 grid h-11 w-11 shrink-0 place-items-center rounded-full border font-mono text-[11px] font-semibold ${s.color ? "border-transparent text-white" : "border-line bg-paper text-ink-soft"}`}
+                style={s.color ? { background: s.color } : undefined}>
                 B{s.n}
               </span>
-              <div className="md:mt-5 md:pr-4">
-                <h3 className="font-display text-lg font-bold">{s.t}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-ink-soft">{s.d}</p>
+              <div className="min-w-0 md:mt-4">
+                <h3 className="truncate font-display text-base font-bold" style={s.color ? { color: s.color } : undefined}>{s.t}</h3>
+                <p className="truncate text-sm text-ink-soft">{s.d}</p>
               </div>
             </li>
           ))}

@@ -15,7 +15,7 @@ const CODES = [
   ["Scratch", ["SB", "SA", "SI"]], ["Game Maker", ["GB", "GA", "GI"]], ["Python", ["PTB", "PTA", "PTI"]],
   ["JavaScript", ["JSB", "JSA", "JSI"]], ["Computer Science", ["CSB", "CSA", "CSI"]], ["PRE", ["PREB", "PREA", "PREI"]], ["ARM", ["ARM"]],
 ];
-const LABELS = { slidesUrl: "Slide bài học", productUrl: "Sản phẩm cuối khoá", resourceUrl: "Tài nguyên môn học" };
+const LABELS = { slidesUrl: "Sách bài học", productUrl: "Sản phẩm tham khảo", resourceUrl: "Tài nguyên môn học" };
 
 export default function PresetsAdmin() {
   const { classes, presets, setPresets } = useAdmin();
@@ -65,7 +65,7 @@ export default function PresetsAdmin() {
                 <span className="font-mono text-lg font-semibold">{r.code}</span>
                 <span className="text-sm text-ink-soft">{r.group}</span>
                 <span className="font-mono text-xs text-ink-soft">{r.active.length} lớp đang học{own.length ? ` · ${own.length} lớp có link riêng` : ""}</span>
-                {robot ? <span className="ml-auto text-xs text-ink-soft">Môn robot · không slide, cuối khoá chia nhóm</span> : <span className="ml-auto"><Toggle small checked={hasPresentation({ code: r.code }, draft)} onChange={(v) => setDraft((d) => ({ ...d, [r.code]: { ...(d[r.code] || {}), presentation: v } }))}
+                {robot ? <span className="ml-auto text-xs text-ink-soft">Môn robot · không có sách bài học, cuối khoá chia nhóm</span> : <span className="ml-auto"><Toggle small checked={hasPresentation({ code: r.code }, draft)} onChange={(v) => setDraft((d) => ({ ...d, [r.code]: { ...(d[r.code] || {}), presentation: v } }))}
                   label={hasPresentation({ code: r.code }, draft) ? "Thuyết trình cuối khoá" : <span>Không thuyết trình · <a href={SHOWDOWN_URL} target="_blank" rel="noreferrer" className="text-accent hover:underline" onClick={(e) => e.stopPropagation()}>Coding Showdown</a></span>} /></span>}
               </div>
               <div className={`mt-3 grid gap-2 ${robot ? "" : "md:grid-cols-3"}`}>

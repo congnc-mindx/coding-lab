@@ -121,7 +121,7 @@ function ProjectsEditor({ rows, onChange, robot }) {
       <div className="mt-3 overflow-x-auto">
         <table className={`w-full text-left ${robot ? "" : "min-w-[640px]"}`}>
           <thead className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">
-            <tr><th className="w-12 px-2 py-1.5">{robot ? "STT" : "Lượt"}</th><th className="px-2 py-1.5">Học sinh</th>{!robot && <><th className="px-2 py-1.5">Tên sản phẩm</th><th className="px-2 py-1.5">Link slides</th><th className="px-2 py-1.5">Link sản phẩm</th></>}<th className="w-24" /></tr>
+            <tr><th className="w-12 px-2 py-1.5">{robot ? "STT" : "Lượt"}</th><th className="px-2 py-1.5">Học sinh</th>{!robot && <><th className="px-2 py-1.5">Tên sản phẩm</th><th className="px-2 py-1.5">Link thuyết trình</th><th className="px-2 py-1.5">Link sản phẩm</th></>}<th className="w-24" /></tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
@@ -325,8 +325,8 @@ function ClassEditor({ cls, onClose }) {
         <section className="chunk-sm space-y-4 p-4">
           <h4 className="font-display text-xl font-extrabold">Đường link của lớp</h4>
           <p className="-mt-2 text-xs text-ink-soft">Để trống thì dùng link của mẫu <b>{presetKey(cls) || "—"}</b> (Quản trị → Mẫu theo mã lớp).</p>
-          {!robot && linkField("slidesUrl", "Slide bài học", "Thư mục / bài trình chiếu Google Slides, Canva...")}
-          {!robot && linkField("productUrl", "Sản phẩm cuối khoá", "Studio Scratch, thư mục Drive, trang showcase...")}
+          {!robot && linkField("slidesUrl", "Sách bài học", "Link sách bài học (student book) của khoá")}
+          {!robot && linkField("productUrl", "Sản phẩm tham khảo", "Thư mục Drive / GitHub tổng hợp bài các khoá trước")}
           {linkField("resourceUrl", "Tài nguyên môn học", "Hình ảnh, âm thanh, file mẫu học sinh cần tải")}
         </section>
         {cls.syncedAt && <p className="text-xs text-ink-soft">Đồng bộ lần cuối từ Salary Tracker: {new Date(cls.syncedAt).toLocaleString("vi-VN")}</p>}

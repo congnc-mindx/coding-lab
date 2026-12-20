@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { motion } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, FolderOpen, Lock, Presentation, Rocket, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, FolderOpen, Lock, BookOpen, Rocket, Trophy } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
 import { useSite } from "../../hooks/useSite";
 import { pushRecent } from "../../hooks/usePrefs";
@@ -27,10 +27,10 @@ function CheckpointCard({ cls, cp, progress }) {
   const inner = (
     <>
       <div className="flex items-center justify-between">
-        <span className="font-mono text-sm font-semibold text-ink-soft">{cp.session ? `B${String(cp.session).padStart(2, "0")}` : "TRIAL"}</span>
+        <span className="rounded-md px-2 py-0.5 font-mono text-xs font-semibold text-white" style={{ background: cp.color }}>{`B${String(cp.session).padStart(2, "0")}`}</span>
         <span className={`grid h-7 w-7 place-items-center rounded-full ${open ? "bg-mint text-white" : "bg-cream text-ink-soft"}`}>{open ? <Check size={14} /> : <Lock size={13} />}</span>
       </div>
-      <h3 className="mt-5 font-display text-xl font-bold">{cp.title}</h3>
+      <h3 className="mt-5 font-display text-xl font-bold" style={{ color: cp.color }}>{cp.title}</h3>
       <p className="mt-0.5 text-sm text-ink-soft">{cp.label}</p>
       <p className={`mt-4 flex items-center gap-1 border-t border-line pt-3 text-sm font-semibold ${open ? "text-accent" : "text-ink-soft"}`}>
         {status}{open && <ArrowRight size={15} className="ml-auto" />}
@@ -40,8 +40,8 @@ function CheckpointCard({ cls, cp, progress }) {
   return (
     <motion.div variants={rise}>
       {open
-        ? <Link to={`/lop/${cls.id}/de/${cp.id}`} className="chunk block h-full border-ink p-5 transition hover:-translate-y-0.5 hover:shadow-chunk-lg">{inner}</Link>
-        : <div className="chunk h-full p-5">{inner}</div>}
+        ? <Link to={`/lop/${cls.id}/de/${cp.id}`} className="chunk block h-full border-t-4 p-5 transition hover:-translate-y-0.5 hover:shadow-chunk-lg" style={{ borderColor: cp.color }}>{inner}</Link>
+        : <div className="chunk h-full border-t-4 p-5" style={{ borderTopColor: cp.color }}>{inner}</div>}
     </motion.div>
   );
 }
@@ -67,7 +67,7 @@ function ProjectsTable({ cls, students, present }) {
         <div className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
           <table className="w-full text-left text-sm">
             <thead className="hidden border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft sm:table-header-group">
-              <tr>{present && <th className="w-16 px-4 py-2.5">Lượt</th>}<th className="px-4 py-2.5">Học sinh</th><th className="px-4 py-2.5">Tên sản phẩm</th><th className="px-4 py-2.5">Slides</th><th className="px-4 py-2.5">Sản phẩm</th></tr>
+              <tr>{present && <th className="w-16 px-4 py-2.5">Lượt</th>}<th className="px-4 py-2.5">Học sinh</th><th className="px-4 py-2.5">Tên sản phẩm</th><th className="px-4 py-2.5">Bài thuyết trình</th><th className="px-4 py-2.5">Sản phẩm</th></tr>
             </thead>
             <tbody>
               {rows.map((r, i) => (
@@ -75,10 +75,10 @@ function ProjectsTable({ cls, students, present }) {
                   <td className={`row-span-3 font-mono font-semibold text-accent sm:px-4 sm:py-3 ${present ? "" : "sm:hidden"}`}>{String(i + 1).padStart(2, "0")}</td>
                   <td className="font-semibold sm:px-4 sm:py-3">{r.name}</td>
                   <td className="text-ink-soft sm:px-4 sm:py-3 sm:text-ink">{r.product || "—"}</td>
-                  <td className="hidden sm:table-cell sm:px-4 sm:py-3"><Ext href={r.slidesUrl} label="Mở slides" onClick={() => track("click_slides", cls.id)} /></td>
+                  <td className="hidden sm:table-cell sm:px-4 sm:py-3"><Ext href={r.slidesUrl} label="Mở bài thuyết trình" onClick={() => track("click_slides", cls.id)} /></td>
                   <td className="hidden sm:table-cell sm:px-4 sm:py-3"><Ext href={r.productUrl} label="Xem sản phẩm" onClick={() => track("click_product", cls.id)} /></td>
                   <td className="col-start-2 mt-1 flex gap-4 sm:hidden">
-                    <Ext href={r.slidesUrl} label="Slides" onClick={() => track("click_slides", cls.id)} />
+                    <Ext href={r.slidesUrl} label="Thuyết trình" onClick={() => track("click_slides", cls.id)} />
                     <Ext href={r.productUrl} label="Sản phẩm" onClick={() => track("click_product", cls.id)} />
                   </td>
                 </tr>
@@ -186,8 +186,8 @@ export default function ClassPage() {
 
       <Reveal className="mt-12"><p className="kicker">02 — Tài liệu</p><h2 className="mt-2 font-display text-2xl font-extrabold">{robot ? "Tài nguyên môn học" : "Bài học & tài nguyên"}</h2></Reveal>
       <div className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
-        {!robot && <LinkRow href={cls.slidesUrl} icon={Presentation} title="Slide bài học" desc="Xem lại các buổi đã học" onClick={() => track("click_slides", cls.id)} />}
-        {!robot && <LinkRow href={cls.productUrl} icon={Rocket} title="Sản phẩm cuối khoá" desc="Dự án cuối khoá của lớp" onClick={() => track("click_product", cls.id)} />}
+        {!robot && <LinkRow href={cls.slidesUrl} icon={BookOpen} title="Sách bài học" desc="Nội dung các buổi đã học" onClick={() => track("click_slides", cls.id)} />}
+        {!robot && <LinkRow href={cls.productUrl} icon={Rocket} title="Sản phẩm tham khảo" desc="Bài của các khoá trước, xem để lấy ý tưởng" onClick={() => track("click_product", cls.id)} />}
         <LinkRow href={cls.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="File mẫu, hình ảnh, âm thanh" onClick={() => track("click_resource", cls.id)} />
         {extra.map((r) => <LinkRow key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={`Tài liệu chung môn ${cls.group}`} onClick={() => track("click_resource", cls.id)} />)}
       </div>
@@ -196,7 +196,7 @@ export default function ClassPage() {
 
       <Reveal className="no-print mt-10">
         <p className="max-w-2xl border-l-2 border-accent pl-4 text-sm leading-relaxed text-ink-soft">
-          <b className="text-ink">Dặn dò:</b> {robot ? "trước mỗi checkpoint, ôn lại các bài lắp ráp và lập trình gần nhất, tự làm lại một bài mà không nhìn hướng dẫn." : "trước mỗi checkpoint, mở lại slide 2 buổi gần nhất và tự làm lại một bài cũ mà không nhìn code."} Bí chỗ nào thì xem mục{" "}
+          <b className="text-ink">Dặn dò:</b> {robot ? "trước mỗi checkpoint, ôn lại các bài lắp ráp và lập trình gần nhất, tự làm lại một bài mà không nhìn hướng dẫn." : "trước mỗi checkpoint, xem lại sách bài học 2 buổi gần nhất và tự làm lại một bài cũ mà không nhìn code."} Bí chỗ nào thì xem mục{" "}
           <Link to="/" onClick={() => setTimeout(() => scrollToId("selfstudy"), 60)} className="font-semibold text-accent underline underline-offset-2">Tự học thêm</Link>.
         </p>
       </Reveal>

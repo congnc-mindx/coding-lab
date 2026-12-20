@@ -14,8 +14,8 @@ export const DEFAULT_SITE = {
   contentVersion: CONTENT_VERSION,
   brand: "Công Academy",
   heroBadge: "Góc học tập · lớp thầy Công",
-  heroTitle: "Đề, slide và tài liệu của từng lớp",
-  heroSubtitle: "Đề checkpoint, slide bài học và tài nguyên của từng lớp. Gõ mã lớp để vào xem.",
+  heroTitle: "Đề kiểm tra và tài liệu của từng lớp",
+  heroSubtitle: "Đề checkpoint, sách bài học và tài nguyên của từng lớp. Gõ mã lớp để vào xem.",
   announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra. Tự làm bài, sai thì sửa — cách làm cũng được tính điểm.", tone: "sun" },
   sections: [
     { id: "classes", visible: true },
@@ -39,12 +39,12 @@ export const DEFAULT_SITE = {
   },
   faq: [
     { id: "f1", q: "Không thấy lớp của mình?", a: "Gõ đúng mã lớp đã được gửi trong nhóm (ví dụ PTB17). Vẫn chưa thấy thì nhắn vào nhóm lớp." },
-    { id: "f2", q: "Sao đề đang bị khoá?", a: "Đề chỉ mở trong buổi kiểm tra. Trước đó hãy ôn lại slide và làm lại bài cũ." },
+    { id: "f2", q: "Sao đề đang bị khoá?", a: "Đề chỉ mở trong buổi kiểm tra. Trước đó hãy xem lại sách bài học và làm lại bài cũ." },
     { id: "f3", q: "Làm xong nộp bài ở đâu?", a: "Bấm “Nộp bài” ngay trong trang làm bài, bài được gửi thẳng lên hệ thống." },
     { id: "f5", q: "Chưa có lớp, muốn làm thử?", a: "Vào mục Học thử, chọn môn và khoá rồi làm bài, không cần mã lớp." },
     { id: "f4", q: "Chữ trong đề nhỏ quá?", a: "Trong trang làm bài có nút A− / A+ để chỉnh cỡ chữ cho dễ đọc." },
   ],
-  footerNote: "Nơi các lớp xem đề checkpoint, slide và tài liệu học.",
+  footerNote: "Đề kiểm tra và tài liệu học của các lớp.",
 };
 
 export function mergeSite(saved) {
@@ -57,6 +57,11 @@ export function mergeSite(saved) {
   const list = (s.sections || []).filter((x) => SECTION_META[x.id]);
   DEFAULT_SITE.sections.forEach((x, i) => { if (known.has(x.id)) return; const prev = DEFAULT_SITE.sections[i - 1]; const at = prev ? list.findIndex((y) => y.id === prev.id) + 1 : 0; list.splice(at, 0, { ...x }); });
   s.sections = list;
+  // Thay chữ "slide" ở các câu mặc định cũ bằng "sách bài học".
+  const OLD = { heroTitle: "Đề, slide và tài liệu của từng lớp", heroSubtitle: "Đề checkpoint, slide bài học và tài nguyên của từng lớp. Gõ mã lớp để vào xem.", footerNote: "Nơi các lớp xem đề checkpoint, slide và tài liệu học." };
+  if (s.footerNote === "Nơi các lớp xem đề checkpoint, sách bài học và tài liệu học.") s.footerNote = DEFAULT_SITE.footerNote;
+  Object.entries(OLD).forEach(([k, v]) => { if (s[k] === v) s[k] = DEFAULT_SITE[k]; });
+  if (Array.isArray(s.faq)) s.faq = s.faq.map((f) => (f.id === "f2" && /ôn lại slide/.test(f.a) ? DEFAULT_SITE.faq.find((x) => x.id === "f2") : f));
   // Cập nhật câu hỏi cũ về cách nộp bài (nay nộp trực tuyến).
   if (Array.isArray(s.faq)) {
     s.faq = s.faq.map((f) => (f.id === "f3" && /Lưu bài làm/.test(f.a) ? DEFAULT_SITE.faq.find((x) => x.id === "f3") : f));

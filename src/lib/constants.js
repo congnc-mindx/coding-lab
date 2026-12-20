@@ -6,10 +6,10 @@ export const LEVELS = [
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) || { id: "", label: "Khác", short: "", color: "var(--color-violet)", hex: "#5E626B", soft: "#EAE6DF" };
 
 export const CHECKPOINTS = [
-  { id: "s5", label: "Buổi 5", title: "Checkpoint 1", session: 5, hint: "Kiểm tra lần 1" },
-  { id: "s9", label: "Buổi 9", title: "Checkpoint 2", session: 9, hint: "Kiểm tra lần 2" },
-  { id: "s14", label: "Buổi 14", title: "Checkpoint cuối", session: 14, hint: "Kiểm tra cuối khoá" },
-  { id: "trial", label: "Buổi Trial", title: "Học thử", session: null, hint: "Đề buổi học thử" },
+  { id: "s5", label: "Buổi 5", title: "Checkpoint 1", session: 5, hint: "Kiểm tra lần 1", color: "#2F7DE1" },
+  { id: "s9", label: "Buổi 9", title: "Checkpoint 2", session: 9, hint: "Kiểm tra lần 2", color: "#7A4FE0" },
+  { id: "s14", label: "Buổi 14", title: "Checkpoint cuối", session: 14, hint: "Kiểm tra cuối khoá", color: "#E0522B" },
+  { id: "trial", label: "Học thử", title: "Học thử", session: null, hint: "Đề học thử", color: "#1FA67A" },
 ];
 export const checkpointOf = (id) => CHECKPOINTS.find((c) => c.id === id);
 // Học thử là phần riêng, không gắn vào lớp: lớp chỉ có buổi 5, 9, 14.
@@ -50,7 +50,7 @@ export const EVENT_LABELS = {
   view_class: "Xem lớp",
   open_paper: "Mở đề",
   open_trial: "Mở đề học thử",
-  click_slides: "Mở slide",
+  click_slides: "Mở sách bài học",
   click_product: "Xem sản phẩm",
   click_resource: "Lấy tài nguyên",
   search: "Tìm lớp",
