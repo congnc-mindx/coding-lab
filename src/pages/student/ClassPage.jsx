@@ -60,10 +60,12 @@ function LinkRow({ href, icon: Icon, title, desc, onClick }) {
 
 export default function ClassPage() {
   const { id } = useParams();
-  const { resources } = useSite();
-  const { data: cls, loading } = useAsync(() => api.getPublicClass(id), [id]);
+  const { resources, classes } = useSite();
+  const cached = classes.find((c) => c.id === id);
+  const { data: fetched, loading } = useAsync(() => (cached ? Promise.resolve(cached) : api.getPublicClass(id)), [id, !!cached]);
+  const cls = cached || fetched;
   useEffect(() => { if (cls) { pushRecent(cls); track("view_class", cls.id); document.title = `Lớp ${cls.code}`; } }, [cls]);
-  if (loading) return <div className="py-24"><Spinner /></div>;
+  if (!cls && loading) return <div className="py-24"><Spinner /></div>;
   if (!cls) return <NotFound text="Không tìm thấy lớp này, hoặc lớp chưa mở trên trang." />;
 
   const g = groupStyle(cls.group); const p = estimateSession(cls);
@@ -113,7 +115,7 @@ export default function ClassPage() {
       <Reveal className="no-print mt-10">
         <p className="max-w-2xl border-l-2 border-accent pl-4 text-sm leading-relaxed text-ink-soft">
           <b className="text-ink">Thầy dặn:</b> trước mỗi checkpoint, mở lại slide 2 buổi gần nhất và tự làm lại một bài cũ mà không nhìn code. Bí chỗ nào thì xem mục{" "}
-          <Link to="/" onClick={() => setTimeout(() => scrollToId("selfstudy"), 450)} className="font-semibold text-accent underline underline-offset-2">Tự học thêm</Link>.
+          <Link to="/" onClick={() => setTimeout(() => scrollToId("selfstudy"), 60)} className="font-semibold text-accent underline underline-offset-2">Tự học thêm</Link>.
         </p>
       </Reveal>
     </div>

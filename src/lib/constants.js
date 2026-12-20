@@ -29,17 +29,19 @@ export const STRENGTHS = [
 ];
 export const strengthOf = (id) => STRENGTHS.find((s) => s.id === id) || STRENGTHS[1];
 
-export const SUBJECT_GROUPS = ["Scratch", "Game", "Python", "JavaScript", "Computer Science", "PRE", "ARM"];
+export const SUBJECT_GROUPS = ["Scratch", "Game Maker", "Python", "JavaScript", "Computer Science", "PRE", "ARM"];
 
 export const GROUP_STYLE = {
   Scratch: { mono: "Sc", color: "#D97706" },
-  Game: { mono: "Gm", color: "#7C3AED" },
+  "Game Maker": { mono: "Gm", color: "#7C3AED" },
   Python: { mono: "Py", color: "#2563EB" },
   JavaScript: { mono: "Js", color: "#A16207" },
   "Computer Science": { mono: "Cs", color: "#0F766E" },
   PRE: { mono: "Pr", color: "#059669" },
   ARM: { mono: "Ar", color: "#DC2626" },
 };
+// Salary Tracker gọi nhóm này là "Game"; trên web hiển thị là Game Maker.
+export const normalizeGroup = (g) => (g === "Game" ? "Game Maker" : g);
 export const groupStyle = (g) => GROUP_STYLE[g] || { mono: String(g || "?").slice(0, 2), color: "#5E626B" };
 
 export const EVENT_LABELS = {

@@ -200,24 +200,33 @@ function ClassesSection({ classes, loading, preview, n }) {
 
 function JourneySection({ n }) {
   const steps = [
-    { n: "B1–4", t: "Làm quen", d: "Học kiến thức nền, làm bài nhỏ mỗi buổi." },
-    { n: "B5", t: "Checkpoint 1", d: "Kiểm tra lần đầu, đề mở trong buổi học." },
-    { n: "B9", t: "Checkpoint 2", d: "Kiểm tra giữa khoá, bài dài hơn một chút." },
-    { n: "B14", t: "Checkpoint cuối", d: "Hoàn thiện và trình bày sản phẩm cuối khoá." },
+    { n: "1–4", t: "Làm quen", d: "Học kiến thức nền, làm bài nhỏ mỗi buổi.", cp: false },
+    { n: "5", t: "Checkpoint 1", d: "Kiểm tra lần đầu, đề mở trong buổi học.", cp: true },
+    { n: "9", t: "Checkpoint 2", d: "Kiểm tra giữa khoá, bài dài hơn một chút.", cp: true },
+    { n: "14", t: "Checkpoint cuối", d: "Hoàn thiện và trình bày sản phẩm cuối khoá.", cp: true },
   ];
   return (
     <section id="journey" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
       <SectionTitle n={n} kicker="Một khoá học" title="Lộ trình checkpoint" desc="4 mốc chính. Buổi học thử có đề riêng, mở ngay trong buổi." />
-      <ol className="grid overflow-hidden rounded-xl border border-line bg-white md:grid-cols-4">
-        {steps.map((s, i) => (
-          <Reveal as="li" key={s.n} delay={i * 0.06} className="relative border-line p-5 max-md:border-b md:border-r md:last:border-r-0">
-            <span className="font-mono text-sm font-semibold text-accent">{s.n}</span>
-            <h3 className="mt-3 font-display text-lg font-bold">{s.t}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-ink-soft">{s.d}</p>
-            {i < steps.length - 1 && <ArrowRight size={16} className="absolute right-4 top-5 hidden text-line md:block" />}
-          </Reveal>
-        ))}
-      </ol>
+      <div className="relative">
+        {/* đường thời gian: ngang trên máy tính, dọc trên điện thoại */}
+        <div className="absolute left-[21px] top-2 bottom-2 w-px bg-line md:left-0 md:right-0 md:top-[21px] md:bottom-auto md:h-px md:w-auto" />
+        <motion.div initial={{ scaleX: 0, scaleY: 0 }} whileInView={{ scaleX: 1, scaleY: 1 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute left-[21px] top-2 bottom-2 w-px origin-top bg-accent md:left-0 md:right-0 md:top-[21px] md:bottom-auto md:h-px md:w-auto md:origin-left" />
+        <ol className="relative grid gap-8 md:grid-cols-4 md:gap-6">
+          {steps.map((s) => (
+            <li key={s.n} className="flex gap-4 md:block">
+              <span className={`relative z-10 grid h-11 w-11 shrink-0 place-items-center rounded-full border font-mono text-xs font-semibold ${s.cp ? "border-accent bg-accent text-white" : "border-line bg-white text-ink-soft"}`}>
+                B{s.n}
+              </span>
+              <div className="md:mt-5 md:pr-4">
+                <h3 className="font-display text-lg font-bold">{s.t}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink-soft">{s.d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }

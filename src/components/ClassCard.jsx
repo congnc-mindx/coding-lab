@@ -15,7 +15,7 @@ export default function ClassCard({ cls, preview }) {
   const pct = p.finished ? 100 : Math.round((Math.min(p.session, p.total) / p.total) * 100);
   const Wrapper = preview ? "div" : Link;
   return (
-    <motion.div variants={rise} layout>
+    <motion.div variants={rise}>
       <Wrapper to={`/lop/${cls.id}`} className="chunk group block p-4 transition hover:-translate-y-0.5 hover:border-ink/40 hover:shadow-chunk-lg">
         <div className="flex items-start gap-3">
           <GroupEmoji group={cls.group} />
@@ -31,7 +31,7 @@ export default function ClassCard({ cls, preview }) {
         </div>
         <div className="mt-3">
           <div className="h-1 overflow-hidden rounded-full bg-cream">
-            <motion.div className="h-full rounded-full" style={{ background: g.color }} initial={{ width: 0 }} whileInView={{ width: `${pct}%` }} viewport={{ once: true }} transition={{ duration: 0.8, ease: "easeOut" }} />
+            <div className="h-full rounded-full" style={{ width: `${pct}%`, background: g.color }} />
           </div>
           <div className="mt-1.5 flex justify-between font-mono text-[11px] text-ink-soft">
             <span>{p.finished ? "đã xong khoá" : `buổi ~${p.session}/${p.total}`}</span>

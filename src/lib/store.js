@@ -2,7 +2,8 @@ import {
   addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp,
   setDoc, Timestamp, where, writeBatch,
 } from "firebase/firestore";
-import { db, IS_DEMO, SALARY_OWNER_UID, getSalary } from "./firebase";
+import { db, IS_DEMO, SALARY_OWNER_UID } from "./firebase";
+import { normalizeGroup } from "./constants";
 import { DEFAULT_SITE, mergeSite } from "./defaults";
 import { ADMIN_DEFAULTS, mapCourse } from "./salarySync";
 import { DEMO_COURSES, DEMO_EXAMS } from "./demo";
@@ -23,18 +24,18 @@ function loadDemo() {
 }
 let demo = loadDemo();
 const saveDemo = () => { try { localStorage.setItem(KEY, JSON.stringify(demo)); } catch { /* đầy bộ nhớ */ } };
-const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 120));
+const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 60));
 
 const demoApi = {
   getSite: () => wait(mergeSite(demo.site)),
   saveSite: (site) => { demo.site = site; saveDemo(); return wait(true); },
-  listPublicClasses: () => wait(Object.values(demo.classes).filter(isVisible)),
+  listPublicClasses: () => wait(Object.values(demo.classes).map(fixClass).filter(isVisible)),
   getPublicClass: (id) => wait(isVisible(demo.classes[id]) ? demo.classes[id] : null),
   getPaper: (classId, cp) => { const p = demo.papers[`${classId}/${cp}`]; return wait(p?.open ? p : null); },
   listResources: () => wait(Object.values(demo.resources)),
   logEvent: (type, classId = "", checkpoint = "") => { demo.events.push({ id: uid(), type, classId, checkpoint, at: now() }); demo.events = demo.events.slice(-3000); saveDemo(); return Promise.resolve(); },
 
-  listAllClasses: () => wait(Object.values(demo.classes)),
+  listAllClasses: () => wait(Object.values(demo.classes).map(fixClass)),
   saveClass: (id, patch) => { demo.classes[id] = { ...(demo.classes[id] || {}), ...patch, id, updatedAt: now() }; saveDemo(); return wait(demo.classes[id]); },
   bulkUpdateClasses: (ids, patch) => { ids.forEach((id) => { if (demo.classes[id]) demo.classes[id] = { ...demo.classes[id], ...patch, updatedAt: now() }; }); saveDemo(); return wait(true); },
   deleteClass: (id) => { delete demo.classes[id]; Object.keys(demo.papers).filter((k) => k.startsWith(`${id}/`)).forEach((k) => delete demo.papers[k]); saveDemo(); return wait(true); },
@@ -88,7 +89,8 @@ async function mergeCourses(courses, catalog, existing, write) {
 }
 
 /* --------------------------------- Firestore --------------------------------- */
-const snap = (s) => ({ id: s.id, ...s.data() });
+const snap = (s) => fixClass({ id: s.id, ...s.data() });
+function fixClass(c) { return c && c.group ? { ...c, group: normalizeGroup(c.group) } : c; }
 const toMs = (v) => (v?.toMillis ? v.toMillis() : v);
 
 const fireApi = {
@@ -150,6 +152,7 @@ const fireApi = {
     return s.docs.map((d) => ({ id: d.id, ...d.data(), at: toMs(d.data().at) }));
   },
   async syncFromSalary() {
+    const { getSalary } = await import("./firebaseAuth");
     const sal = getSalary();
     if (!sal) throw new Error("Chưa cấu hình VITE_SALARY_* trong .env.local");
     if (sal.auth.currentUser?.uid !== SALARY_OWNER_UID) { const e = new Error("Cần đăng nhập Salary Tracker"); e.code = "salary/login"; throw e; }

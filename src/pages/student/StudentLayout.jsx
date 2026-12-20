@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useOutlet } from "react-router-dom";
-import { AnimatePresence, motion, useScroll, useSpring } from "motion/react";
+import { motion, useScroll } from "motion/react";
 import { SiteContext } from "../../hooks/useSite";
-import useAsync from "../../hooks/useAsync";
 import { api } from "../../lib/store";
 import { DEFAULT_SITE } from "../../lib/defaults";
 import { scrollToId } from "../../components/SmoothScroll";
@@ -18,7 +17,7 @@ function Nav({ brand }) {
     return () => window.removeEventListener("scroll", on);
   }, []);
   const go = (id) => {
-    if (pathname !== "/") { nav("/"); setTimeout(() => scrollToId(id), 450); } else scrollToId(id);
+    if (pathname !== "/") { nav("/"); setTimeout(() => scrollToId(id), 60); } else scrollToId(id);
   };
   const links = [["classes", "Tìm lớp"], ["journey", "Lộ trình"], ["selfstudy", "Tự học thêm"]];
   return (
@@ -63,29 +62,36 @@ function Footer({ site }) {
   );
 }
 
+const CACHE = "lm-public-v1";
+const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE)); } catch { return null; } };
+
 export default function StudentLayout() {
-  const location = useLocation();
   const outlet = useOutlet();
   const { scrollYProgress } = useScroll();
-  const bar = useSpring(scrollYProgress, { stiffness: 140, damping: 30 });
-  const { data, loading } = useAsync(async () => {
-    const [site, classes, resources] = await Promise.all([api.getSite(), api.listPublicClasses(), api.listResources()]);
-    return { site, classes, resources };
+  // Hiện ngay dữ liệu lần trước (nếu có), rồi lặng lẽ cập nhật bản mới.
+  const [data, setData] = useState(readCache);
+  const [loading, setLoading] = useState(!data);
+  useEffect(() => {
+    let alive = true;
+    Promise.all([api.getSite(), api.listPublicClasses(), api.listResources()])
+      .then(([site, classes, resources]) => {
+        if (!alive) return;
+        const next = { site, classes, resources };
+        setData(next); setLoading(false);
+        try { localStorage.setItem(CACHE, JSON.stringify(next)); } catch { /* đầy */ }
+      })
+      .catch(() => alive && setLoading(false));
+    return () => { alive = false; };
   }, []);
   const ctx = { site: data?.site || DEFAULT_SITE, classes: data?.classes || [], resources: data?.resources || [], loading };
   useEffect(() => { document.title = `${ctx.site.brand} – Đề và tài liệu các lớp thầy Công`; }, [ctx.site.brand]);
 
   return (
     <SiteContext.Provider value={ctx}>
-      <motion.div className="no-print fixed inset-x-0 top-0 z-50 h-0.5 origin-left bg-accent" style={{ scaleX: bar }} />
+      <motion.div className="no-print fixed inset-x-0 top-0 z-50 h-0.5 origin-left bg-accent" style={{ scaleX: scrollYProgress }} />
       <div className="relative min-h-screen overflow-x-clip">
         <Nav brand={ctx.site.brand} />
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.main key={location.pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}>
-            {outlet}
-          </motion.main>
-        </AnimatePresence>
+        <main>{outlet}</main>
         <Footer site={ctx.site} />
       </div>
     </SiteContext.Provider>

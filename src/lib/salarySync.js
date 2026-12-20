@@ -2,7 +2,7 @@
 // Chỉ lấy thông tin lớp; tuyệt đối không mang dữ liệu lương, nhận xét học sinh.
 const DEFAULT_CATALOG = [
   ["Scratch", ["SB", "SA", "SI"]],
-  ["Game", ["GB", "GA", "GI"]],
+  ["Game Maker", ["GB", "GA", "GI"]],
   ["Python", ["PTB", "PTA", "PTI"]],
   ["JavaScript", ["JSB", "JSA", "JSI"]],
   ["Computer Science", ["CSB", "CSA", "CSI"]],
@@ -35,7 +35,7 @@ export function mapCourse(course, catalog) {
   return {
     sourceId: course.id,
     code,
-    group: subject?.group || "Khác",
+    group: subject?.group === "Game" ? "Game Maker" : subject?.group || "Khác",
     subjectCode,
     level,
     campus: course.campus || "",
