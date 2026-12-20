@@ -12,8 +12,8 @@ export const CONTENT_VERSION = 5;
 
 export const DEFAULT_SITE = {
   contentVersion: CONTENT_VERSION,
-  brand: "Công Academy",
-  heroBadge: "Góc học tập · lớp thầy Công",
+  brand: "CodingLab",
+  heroBadge: "Góc học tập lập trình",
   heroTitle: "Đề kiểm tra và tài liệu của từng lớp",
   heroSubtitle: "Đề checkpoint, sách bài học và tài nguyên của từng lớp. Gõ mã lớp để vào xem.",
   announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra. Tự làm bài, sai thì sửa — cách làm cũng được tính điểm.", tone: "sun" },
@@ -45,6 +45,16 @@ export const DEFAULT_SITE = {
     { id: "f4", q: "Chữ trong đề nhỏ quá?", a: "Trong trang làm bài có nút A− / A+ để chỉnh cỡ chữ cho dễ đọc." },
   ],
   footerNote: "Đề kiểm tra và tài liệu học của các lớp.",
+  maker: {
+    name: "Chí Công",
+    role: "Người làm ra CodingLab",
+    bio: "Dạy lập trình cho học sinh từ tiểu học đến THPT. CodingLab gom đề kiểm tra, sách bài học và tài nguyên của các lớp về một chỗ.",
+    tags: ["Scratch", "Game Maker", "Python", "Web", "Robot"],
+    links: [
+      { label: "Ông bạn Chí Code", url: "https://congnc-mindx.github.io/ong-ban-chi-code/" },
+      { label: "ngchicong.dev@gmail.com", url: "mailto:ngchicong.dev@gmail.com" },
+    ],
+  },
 };
 
 export function mergeSite(saved) {
@@ -52,11 +62,15 @@ export function mergeSite(saved) {
   const s = { ...DEFAULT_SITE, ...(fresh || {}) };
   s.announcement = { ...DEFAULT_SITE.announcement, ...(fresh?.announcement || {}) };
   s.selfStudy = { ...DEFAULT_SITE.selfStudy, ...(fresh?.selfStudy || {}) };
+  s.maker = { ...DEFAULT_SITE.maker, ...(fresh?.maker || {}) };
   const known = new Set((s.sections || []).map((x) => x.id));
   // Mục mới được chèn vào đúng vị trí mặc định, giữ nguyên thứ tự đã sắp.
   const list = (s.sections || []).filter((x) => SECTION_META[x.id]);
   DEFAULT_SITE.sections.forEach((x, i) => { if (known.has(x.id)) return; const prev = DEFAULT_SITE.sections[i - 1]; const at = prev ? list.findIndex((y) => y.id === prev.id) + 1 : 0; list.splice(at, 0, { ...x }); });
   s.sections = list;
+  // Đổi tên thương hiệu cũ.
+  if (s.brand === "Công Academy") s.brand = DEFAULT_SITE.brand;
+  if (s.heroBadge === "Góc học tập · lớp thầy Công") s.heroBadge = DEFAULT_SITE.heroBadge;
   // Thay chữ "slide" ở các câu mặc định cũ bằng "sách bài học".
   const OLD = { heroTitle: "Đề, slide và tài liệu của từng lớp", heroSubtitle: "Đề checkpoint, slide bài học và tài nguyên của từng lớp. Gõ mã lớp để vào xem.", footerNote: "Nơi các lớp xem đề checkpoint, slide và tài liệu học." };
   if (s.footerNote === "Nơi các lớp xem đề checkpoint, sách bài học và tài liệu học.") s.footerNote = DEFAULT_SITE.footerNote;

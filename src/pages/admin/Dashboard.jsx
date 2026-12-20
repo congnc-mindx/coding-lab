@@ -42,6 +42,10 @@ export default function Dashboard({ onSync, syncing }) {
       CHECKPOINTS.filter((cp) => cp.session).forEach((cp) => {
         const a = c.assignments?.[cp.id];
         const gap = cp.session - p.session;
+        // Buổi kiểm tra đã qua (học sinh đã làm) thì không nhắc nữa.
+        const when = dateOfSession(c, cp.session); const today = new Date(); today.setHours(0, 0, 0, 0);
+        if (when && new Date(when) < today) return;
+        if (a?.mode === "none") return;
         if (gap >= 0 && gap <= 1 && !a?.examId) out.push({ c, cp, kind: "missing", when: dateOfSession(c, cp.session) });
         else if (gap === 0 && a?.examId && !isOpenNow(a) && !a.openAt) out.push({ c, cp, kind: "closed", when: dateOfSession(c, cp.session) });
       });

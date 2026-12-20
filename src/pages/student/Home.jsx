@@ -65,37 +65,43 @@ function SearchBox({ classes, preview }) {
   );
 }
 
-function OpenNow({ classes, preview }) {
-  const nav = useNavigate();
-  const open = classes.flatMap((c) => CLASS_CHECKPOINTS.filter((cp) => isOpenNow(c.assignments?.[cp.id])).map((cp) => ({ c, cp })));
+// Thẻ cố định ở đầu trang: giới thiệu người làm ra trang.
+function MakerCard({ maker, classes }) {
   const active = classes.filter((c) => !estimateSession(c).finished).length;
+  const initials = maker.name.split(" ").map((w) => w[0]).join("").slice(-2).toUpperCase();
   return (
     <motion.aside initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
       className="w-full max-w-md justify-self-end overflow-hidden rounded-xl border border-ink bg-ink text-white shadow-chunk-lg">
       <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5 font-mono text-xs text-white/60">
         <span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" />
-        <span className="ml-2">de-dang-mo.txt</span>
+        <span className="ml-2">ve-tac-gia.txt</span>
       </div>
-      <div className="p-4">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-xl font-bold">Đề đang mở</h2>
-          <span className="font-mono text-sm text-accent">{String(open.length).padStart(2, "0")}</span>
+      <div className="p-5">
+        <div className="flex items-center gap-3">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent font-display text-lg font-extrabold">{initials}</span>
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-xl font-bold">{maker.name}</h2>
+            <p className="truncate font-mono text-xs text-white/55">{maker.role}</p>
+          </div>
         </div>
-        <div className="mt-3 space-y-1">
-          {open.slice(0, 5).map(({ c, cp }) => (
-            <button key={c.id + cp.id} onClick={() => !preview && nav(`/lop/${c.id}/de/${cp.id}`)}
-              className="group flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left font-mono text-sm transition hover:bg-white/10">
-              <span className="h-1.5 w-1.5 rounded-full bg-mint" />
-              <span className="font-semibold">{c.code}</span>
-              <span className="text-white/50">/ {cp.label.toLowerCase()}</span>
-              <ArrowRight size={14} className="ml-auto text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white" />
-            </button>
+        <p className="mt-4 text-sm leading-relaxed text-white/75">{maker.bio}</p>
+        {maker.tags?.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {maker.tags.map((t) => <span key={t} className="rounded-md border border-white/15 px-2 py-0.5 font-mono text-[11px] text-white/70">{t}</span>)}
+          </div>
+        )}
+        <div className="mt-4 space-y-1">
+          {(maker.links || []).filter((l) => l.url).map((l) => (
+            <a key={l.url} href={l.url} target={l.url.startsWith("mailto:") ? undefined : "_blank"} rel="noreferrer"
+              className="group flex items-center gap-3 rounded-lg px-2 py-1.5 font-mono text-sm transition hover:bg-white/10">
+              <span className="h-1.5 w-1.5 rounded-full bg-mint" /><span className="truncate">{l.label}</span>
+              <ArrowUpRight size={14} className="ml-auto shrink-0 text-white/40 transition group-hover:text-white" />
+            </a>
           ))}
-          {!open.length && <p className="px-2 py-3 font-mono text-sm text-white/50">// chưa có đề nào mở. Đề chỉ mở trong buổi kiểm tra.</p>}
         </div>
       </div>
       <div className="flex justify-between border-t border-white/10 px-4 py-2.5 font-mono text-xs text-white/50">
-        <span>{active} lớp đang học</span><span>cập nhật theo buổi</span>
+        <span>{active} lớp đang học</span><span>CodingLab</span>
       </div>
     </motion.aside>
   );
@@ -119,7 +125,7 @@ function Hero({ site, classes, preview }) {
             <SearchBox classes={classes.filter((c) => !estimateSession(c).finished)} preview={preview} />
           </motion.div>
         </div>
-        <OpenNow classes={classes} preview={preview} />
+        <MakerCard maker={site.maker} classes={classes} />
       </div>
     </section>
   );

@@ -1,4 +1,4 @@
-# Công Academy
+# CodingLab
 
 Trang cho học sinh xem đề checkpoint (buổi 5 · 9 · 14 · Trial), slide, sản phẩm cuối khoá, tài nguyên môn học. Trang quản trị `#/admin`: đồng bộ lớp từ salary-tracker, giao đề theo lực học, sửa giao diện kiểu builder, báo cáo.
 

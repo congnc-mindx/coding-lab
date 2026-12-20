@@ -74,6 +74,16 @@ match /hubTrialSubs/{subId} {
     && request.resource.data.leaves is int && request.resource.data.submittedAt == request.time;
 }
 
+// Thống kê điểm học thử: chỉ có số lượt theo mức điểm 0–10, mỗi lần nộp tăng 1.
+match /hubTrialStats/{examId} {
+  allow read: if true;
+  allow create, update: if request.resource.data.keys().hasOnly(["n", "b"])
+    && request.resource.data.n is int && request.resource.data.b is map && request.resource.data.b.size() <= 11
+    && request.resource.data.n == (resource == null ? 0 : resource.data.n) + 1
+    && exists(/databases/$(database)/documents/hubTrialPapers/$(examId));
+  allow delete: if isHubOwner();
+}
+
 match /hubEvents/{eventId} {
   allow create: if request.resource.data.keys().hasOnly(["type", "classId", "checkpoint", "at"])
     && request.resource.data.type in ["view_class", "open_paper", "open_trial", "click_slides", "click_product", "click_resource", "search"]

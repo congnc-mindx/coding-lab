@@ -204,8 +204,9 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
             <p className="mt-1 font-display text-6xl font-extrabold leading-none">{fmtN(sc.total)}<span className="text-2xl text-ink-soft">/{fmtN(sc.max)}</span></p>
           </div>
           <div>
-            <h2 className="font-display text-2xl font-extrabold">{pct >= 0.8 ? "Rất tốt!" : pct >= 0.5 ? "Làm tốt lắm!" : "Đã hoàn thành bài làm"}</h2>
+            <h2 className="font-display text-2xl font-extrabold">{pct >= 0.8 ? "Rất tốt!" : pct >= 0.5 ? "Làm tốt lắm!" : "Cố lên, bạn làm được mà!"}</h2>
             <p className="mt-1 text-ink-soft">{name} · {new Date(done.at).toLocaleString("vi-VN")}</p>
+            {sc.note && <p className="mt-2 font-medium">{sc.note}</p>}
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-cream"><div className="h-full rounded-full bg-mint" style={{ width: `${Math.round(pct * 100)}%` }} /></div>
           </div>
         </div>

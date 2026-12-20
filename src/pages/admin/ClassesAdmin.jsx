@@ -395,7 +395,7 @@ export default function ClassesAdmin({ onSync, syncing }) {
       <div className="chunk mt-5 flex flex-wrap items-center gap-3 p-3">
         <SearchInput className="min-w-[200px] flex-1" placeholder="Tìm mã lớp, môn, cơ sở..." value={q} onChange={setQ} />
         <Seg value={level} onChange={setLevel} options={[{ id: "all", label: "Mọi khoá" }, ...LEVELS]} />
-        <Seg value={vis} onChange={setVis} options={[{ id: "all", label: "Mọi trạng thái" }, { id: "on", label: "Đang hiện" }, { id: "off", label: "Đang ẩn" }]} />
+        <Seg value={vis} onChange={setVis} options={[{ id: "all", label: "Tất cả" }, { id: "on", label: "Đang hiện" }, { id: "off", label: "Đang ẩn" }]} />
       </div>
 
       <div className="chunk mt-4 overflow-hidden">
@@ -409,9 +409,10 @@ export default function ClassesAdmin({ onSync, syncing }) {
               const p = estimateSession(c);
               return (
                 <motion.div key={c.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }}
-                  className={`grid grid-cols-[32px_1fr_44px] items-center gap-3 border-b border-ink/10 px-4 py-3 transition last:border-0 lg:grid-cols-[32px_1.3fr_1fr_190px_1.6fr_92px_44px] ${sel.includes(c.id) ? "bg-violet-soft/60" : "hover:bg-paper"}`}>
-                  <Checkbox checked={sel.includes(c.id)} onChange={() => toggle(c.id)} ariaLabel={`Chọn ${c.code}`} />
-                  <button onClick={() => setParams({ edit: c.id })} className="flex min-w-0 items-center gap-3 text-left">
+                  onClick={() => setParams({ edit: c.id })}
+                  className={`grid cursor-pointer grid-cols-[32px_1fr_44px] items-center gap-3 border-b border-ink/10 px-4 py-3 transition last:border-0 lg:grid-cols-[32px_1.3fr_1fr_190px_1.6fr_92px_44px] ${sel.includes(c.id) ? "bg-violet-soft/60" : "hover:bg-paper"}`}>
+                  <div onClick={(e) => e.stopPropagation()}><Checkbox checked={sel.includes(c.id)} onChange={() => toggle(c.id)} ariaLabel={`Chọn ${c.code}`} /></div>
+                  <button className="flex min-w-0 items-center gap-3 text-left">
                     <GroupEmoji group={c.group} size={36} />
                     <div className="min-w-0"><div className="font-display text-lg font-bold leading-tight">{c.code}</div><div className="flex items-center gap-1.5 text-xs text-ink-soft">{c.group} <LevelPill level={c.level} className="!py-0 !text-[10px]" /></div></div>
                   </button>
@@ -419,21 +420,21 @@ export default function ClassesAdmin({ onSync, syncing }) {
                     <div>{c.campus} · {scheduleText(c)}</div>
                     <div className="mt-1 flex items-center gap-2"><div className="h-1.5 w-20 overflow-hidden rounded-full bg-cream"><div className="h-full bg-violet" style={{ width: `${(Math.min(p.session, p.total) / p.total) * 100}%` }} /></div>{p.finished ? "Đã xong" : p.started ? `B${p.session}/${p.total}` : "Chưa khai giảng"}</div>
                   </div>
-                  <div className="hidden lg:block"><Seg size="sm" value={c.strength || "average"} onChange={(v) => quickStrength(c, v)} options={STRENGTHS.map((s) => ({ id: s.id, label: s.label === "Trung bình" ? "TB" : s.label, color: s.color }))} /></div>
+                  <div className="hidden lg:block" onClick={(e) => e.stopPropagation()}><Seg size="sm" value={c.strength || "average"} onChange={(v) => quickStrength(c, v)} options={STRENGTHS.map((s) => ({ id: s.id, label: s.label === "Trung bình" ? "TB" : s.label, color: s.color }))} /></div>
                   <div className="col-span-3 col-start-2 flex flex-wrap gap-1.5 lg:col-span-1 lg:col-start-auto">
                     {CLASS_CHECKPOINTS.map((cp) => {
                       const a = c.assignments?.[cp.id]; const e = a?.examId ? examById[a.examId] : null;
                       return (
-                        <button key={cp.id} onClick={() => setParams({ edit: c.id })} title={e ? `${e.title} · ${difficultyOf(e.difficulty).label}` : "Chưa giao đề"}
+                        <span key={cp.id} title={e ? `${e.title} · ${difficultyOf(e.difficulty).label}` : "Chưa giao đề"}
                           className={`flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-bold transition hover:-translate-y-0.5 ${e ? (isOpenNow(a) ? "border-ink bg-mint" : "border-ink bg-white") : "border-dashed border-ink/25 text-ink-soft"}`}>
                           {e && <span className="h-2 w-2 rounded-full" style={{ background: difficultyOf(e.difficulty).color }} />}
                           {cp.label.replace("Buổi ", "B")}{e ? (isOpenNow(a) ? <Unlock size={10} /> : <Lock size={10} />) : <Plus size={10} />}
-                        </button>
+                        </span>
                       );
                     })}
                   </div>
-                  <div className="hidden lg:block"><Toggle small checked={!c.hidden} onChange={(v) => quickShow(c, v)} /></div>
-                  <button onClick={() => setParams({ edit: c.id })} className="col-start-3 row-start-1 rounded-lg p-2 hover:bg-cream lg:col-start-auto lg:row-start-auto" aria-label="Sửa"><Pencil size={16} /></button>
+                  <div className="hidden lg:block" onClick={(e) => e.stopPropagation()}><Toggle small checked={!c.hidden} onChange={(v) => quickShow(c, v)} /></div>
+                  <span className="col-start-3 row-start-1 rounded-lg p-2 text-ink-soft lg:col-start-auto lg:row-start-auto" aria-hidden><Pencil size={16} /></span>
                 </motion.div>
               );
             })}

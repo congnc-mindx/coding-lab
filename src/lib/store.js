@@ -1,6 +1,6 @@
 import {
   addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp,
-  setDoc, Timestamp, where, writeBatch,
+  increment, setDoc, Timestamp, where, writeBatch,
 } from "firebase/firestore";
 import { db, IS_DEMO, SALARY_OWNER_UID } from "./firebase";
 import { normalizeGroup } from "./constants";
@@ -96,6 +96,8 @@ const demoApi = {
   listTrialSubs: () => wait(Object.values(demo.trialSubs || {})),
   saveTrialGrade: (id, grade) => { if (demo.trialSubs?.[id]) demo.trialSubs[id].grade = grade; saveDemo(); return wait(true); },
   deleteTrialSub: (id) => { delete demo.trialSubs?.[id]; saveDemo(); return wait(true); },
+  getTrialStats: (id) => wait(demo.trialStats?.[id] || { n: 0, b: {} }),
+  addTrialStat: (id, bucket) => { demo.trialStats ||= {}; const s = (demo.trialStats[id] ||= { n: 0, b: {} }); s.n++; s.b[bucket] = (s.b[bucket] || 0) + 1; saveDemo(); return wait(true); },
   saveResource: (r) => { const id = r.id || uid(); demo.resources[id] = { ...r, id }; saveDemo(); return wait(demo.resources[id]); },
   deleteResource: (id) => { delete demo.resources[id]; saveDemo(); return wait(true); },
   listEvents: (days = 30) => { const from = now() - days * 86400000; return wait(demo.events.filter((e) => e.at >= from)); },
@@ -218,6 +220,9 @@ const fireApi = {
   async listTrialSubs() { const s = await getDocs(collection(db, "hubTrialSubs")); return s.docs.map((d) => ({ id: d.id, ...d.data(), submittedAt: toMs(d.data().submittedAt) })); },
   async saveTrialGrade(id, grade) { await setDoc(doc(db, "hubTrialSubs", id), { grade: clean(grade) }, { merge: true }); return true; },
   async deleteTrialSub(id) { await deleteDoc(doc(db, "hubTrialSubs", id)); return true; },
+  // Thống kê điểm học thử (công khai, chỉ số lượng theo mức điểm 0–10) để so sánh với các bạn đã làm.
+  async getTrialStats(id) { try { const s = await getDoc(doc(db, "hubTrialStats", id)); return s.exists() ? { n: s.data().n || 0, b: s.data().b || {} } : { n: 0, b: {} }; } catch { return { n: 0, b: {} }; } },
+  async addTrialStat(id, bucket) { try { await setDoc(doc(db, "hubTrialStats", id), { n: increment(1), b: { [String(bucket)]: increment(1) } }, { merge: true }); } catch { /* không chặn */ } return true; },
   async saveResource(r) { const id = r.id || doc(collection(db, "hubResources")).id; await setDoc(doc(db, "hubResources", id), clean({ ...r, id })); return { ...r, id }; },
   async deleteResource(id) { await deleteDoc(doc(db, "hubResources", id)); return true; },
   async listEvents(days = 30) {
@@ -283,6 +288,7 @@ export const api = {
   async getPublicClass(id) { return (await previewOn()) ? base.getClassRaw(id) : base.getPublicClass(id); },
   async getPaper(classId, cp) { return (await previewOn()) ? base.getPaperRaw(classId, cp) : base.getPaper(classId, cp); },
   async getExam(id) { return (await adminReady()) ? base.getExam(id) : null; },
+  async addTrialStat(id, bucket) { return isPreview() ? true : base.addTrialStat(id, bucket); },
 };
 
 // Ghi sự kiện 1 lần/phiên cho mỗi khoá để số liệu không bị thổi phồng.

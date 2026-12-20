@@ -13,8 +13,8 @@ export default function Segmented({ value, onChange, options, size = "md", class
       {options.map((o) => {
         const on = value === o.id;
         return (
-          <button type="button" role="tab" aria-selected={on} key={String(o.id)} onClick={() => onChange(o.id)}
-            className={`relative rounded-md font-semibold transition ${pad} ${on ? (light(o.color) ? "text-ink" : "text-white") : "text-ink-soft hover:text-ink"}`}>
+          <button type="button" role="tab" aria-selected={on} key={String(o.id)} disabled={o.disabled} title={o.title} onClick={() => onChange(o.id)}
+            className={`relative rounded-md font-semibold transition disabled:cursor-not-allowed disabled:opacity-35 ${pad} ${on ? (light(o.color) ? "text-ink" : "text-white") : "text-ink-soft hover:text-ink"}`}>
             {on && <motion.span layoutId={`seg-${uid}`} className="absolute inset-0 rounded-md" style={{ background: o.color || "var(--color-ink)" }} transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
             <span className="relative">{o.label}</span>
           </button>

@@ -58,7 +58,7 @@ function Footer({ site }) {
         </div>
       </div>
       <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 border-t border-line px-5 py-4 font-mono text-xs text-ink-soft">
-        <span>© {new Date().getFullYear()} {site.brand}</span><span>Thắc mắc gì, nhắn vào nhóm lớp.</span>
+        <span>© {new Date().getFullYear()} {site.brand}</span><span>Một sản phẩm phù phép bởi <a href="https://congnc-mindx.github.io/ong-ban-chi-code/" target="_blank" rel="noreferrer" className="text-ink hover:text-accent">Chí Công</a></span>
       </div>
     </footer>
   );
@@ -96,7 +96,7 @@ export default function StudentLayout() {
     return () => { alive = false; };
   }, []);
   const ctx = { site: data?.site || DEFAULT_SITE, classes: data?.classes || [], resources: data?.resources || [], presets: data?.presets || {}, loading };
-  useEffect(() => { document.title = `${ctx.site.brand} – Đề và tài liệu các lớp thầy Công`; }, [ctx.site.brand]);
+  useEffect(() => { document.title = `${ctx.site.brand} – Đề và tài liệu các lớp lập trình`; }, [ctx.site.brand]);
 
   return (
     <SiteContext.Provider value={ctx}>

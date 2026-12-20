@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { AlarmClock, ArrowLeft, Expand, FileDown, Lock, Minus, Plus, Printer, Rocket, Shrink } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
 import { api, track } from "../../lib/store";
-import { checkpointOf } from "../../lib/constants";
+import { checkpointOf, DIFFICULTIES } from "../../lib/constants";
 import Markdown from "../../components/Markdown";
 import QuizSheet from "../../components/QuizSheet";
 import { parseQuiz, stripAnswers } from "../../lib/quiz";
@@ -12,14 +12,31 @@ import Spinner from "../../components/Spinner";
 import NotFound from "./NotFound";
 import StudentPicker from "../../components/StudentPicker";
 import useExamGuard from "../../hooks/useExamGuard";
-import { Modal } from "../../components/ui";
+import { Modal, Segmented } from "../../components/ui";
 import { nameKey } from "../../lib/names";
 import { showKey } from "../../lib/store";
 import { runTests, scoreSubmission } from "../../lib/grading";
 import { runPython } from "../../lib/pyRunner";
 
+// Lời nhắn sau khi chấm: dùng số liệu các bạn đã làm cùng đề để chúc mừng hoặc động viên.
+function noteFor(pct, stats) {
+  const n = stats.n || 0;
+  const mine = Math.round(pct * 10);
+  const count = (f) => Object.entries(stats.b || {}).reduce((t, [k, v]) => t + (f(Number(k)) ? v : 0), 0);
+  const above = count((k) => k > mine); const below = count((k) => k < mine); const low = count((k) => k < 5);
+  if (pct >= 0.5) {
+    if (!n) return "Bạn là người đầu tiên làm đề này, mở màn rất ấn tượng!";
+    const top = Math.max(1, Math.ceil(((above + 1) / (n + 1)) * 100));
+    if (top <= 30) return `Bạn nằm trong top ${top}% điểm cao nhất của ${n + 1} lượt làm đề này. Xuất sắc!`;
+    return `Bạn cao điểm hơn ${Math.round((below / n) * 100)}% số bạn đã làm đề này. Làm lại để lên top nhé!`;
+  }
+  const share = n ? Math.round((low / n) * 100) : 0;
+  if (share >= 20) return `Đừng buồn nhé: ${share}% các bạn làm đề này cũng được dưới 5 điểm ở lần đầu. Xem lại câu sai rồi làm lại, lần sau sẽ khá hơn.`;
+  return "Lần đầu làm chưa quen là bình thường. Xem lại các câu sai rồi bấm Làm lại đề, điểm sẽ lên ngay thôi!";
+}
+
 // Học thử: chấm ngay trên máy học sinh (trắc nghiệm + chạy bộ test code).
-async function gradeTrial(key, answers) {
+async function gradeTrial(key, answers, examId) {
   const full = parseQuiz(showKey(key));
   if (!full) return null;
   const auto = {};
@@ -29,6 +46,10 @@ async function gradeTrial(key, answers) {
   }
   const sc = scoreSubmission(full, { answers, grade: { auto } });
   Object.keys(sc.per).forEach((k) => { if (sc.per[k] === null) sc.per[k] = 0; });
+  const pct = sc.max ? sc.total / sc.max : 0;
+  const stats = await api.getTrialStats(examId);
+  sc.note = noteFor(pct, stats);
+  api.addTrialStat(examId, Math.round(pct * 10));
   return sc;
 }
 
@@ -50,11 +71,14 @@ const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s %
 export default function ExamPage() {
   const params = useParams();
   const { examId, trialId } = params;
+  const nav = useNavigate();
   const { data, loading } = useAsync(async () => {
     if (trialId) {
       // Học thử: đề công khai, không gắn với lớp nào.
-      const paper = await api.getTrialPaper(trialId);
-      return { cls: { id: "hoc-thu", code: "Học thử", group: paper?.group }, paper, cp: "trial" };
+      const [paper, all] = await Promise.all([api.getTrialPaper(trialId), api.listTrialPapers()]);
+      // Các mức Dễ / Vừa / Khó của cùng môn, cùng khoá để học sinh chọn trước khi làm.
+      const siblings = (all || []).filter((p) => paper && p.group === paper.group && (p.level || "") === (paper.level || ""));
+      return { cls: { id: "hoc-thu", code: "Học thử", group: paper?.group }, paper, cp: "trial", siblings };
     }
     if (examId) {
       // Thử đề từ ngân hàng đề (chỉ tài khoản quản trị).
@@ -150,6 +174,13 @@ export default function ExamPage() {
               </div>
               <div>
                 <h2 className="mb-3 font-display text-lg font-bold">Thông tin học sinh</h2>
+                {trialId && data.siblings?.length > 0 && (
+                  <div className="mb-4">
+                    <p className="mb-2 text-sm font-semibold">Chọn mức đề</p>
+                    <Segmented value={paper.difficulty || "medium"} onChange={(d) => { const p = data.siblings.find((x) => x.difficulty === d); if (p) nav(`/hoc-thu/${p.examId}`, { replace: true }); }}
+                      options={DIFFICULTIES.map((d) => ({ id: d.id, label: d.label, color: d.color, disabled: !data.siblings.some((x) => x.difficulty === d.id), title: data.siblings.some((x) => x.difficulty === d.id) ? "" : "Chưa có đề mức này" }))} />
+                  </div>
+                )}
                 <StudentPicker classId={params.id || id} cp={cp} save={!examId && !trialId} value={student} onChange={setStudent} />
                 <motion.button whileTap={{ scale: 0.98 }} onClick={start} disabled={!student} className="btn btn-sun mt-5 w-full py-3 text-base">
                   <Rocket size={17} /> Bắt đầu làm bài
@@ -180,7 +211,7 @@ export default function ExamPage() {
               {quiz ? <QuizSheet quiz={quiz} storeKey={`lm-ans:${id}:${cp}`} title={paper.title} classCode={cls.code} fixedName={student} leaves={guard.count}
                 canRun={["Python", "Computer Science"].includes(paper.group || cls.group)}
                 onFinish={() => setFinished(true)}
-                gradeNow={trialId && paper.key ? (answers) => gradeTrial(paper.key, answers) : null}
+                gradeNow={trialId && paper.key ? (answers) => gradeTrial(paper.key, answers, trialId) : null}
                 onSubmit={examId ? null : trialId ? (answers) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) }) : (answers) => api.submitExam(params.id, { studentKey: nameKey(student), name: student, checkpoint: cp, examId: paper.examId || "", answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) })} /> : <Markdown>{paper.content}</Markdown>}
               {paper.attachmentUrl && (
                 <a href={paper.attachmentUrl} target="_blank" rel="noreferrer" className="btn btn-mint no-print mt-6"><FileDown size={18} /> Tải file đính kèm</a>
