@@ -8,7 +8,7 @@ const DEFAULT_CATALOG = [
   ["Computer Science", ["CSB", "CSA", "CSI"]],
   ["PRE", ["PREB", "PREA", "PREI"]],
   ["ARM", ["ARM"]],
-].map(([name, codes]) => ({ name, subjects: codes.map((code) => ({ id: code, code })) }));
+].map(([name, codes]) => ({ name, category: /^(PRE|ARM)/.test(codes[0]) ? "robotics" : "coding", subjects: codes.map((code) => ({ id: code, code })) }));
 
 const LEVEL_BY_SUFFIX = { B: "basic", A: "advanced", I: "intensive" };
 
@@ -18,7 +18,7 @@ export function cleanCode(code) {
 
 function flat(catalog) {
   return (catalog?.length ? catalog : DEFAULT_CATALOG).flatMap((g) =>
-    (g.subjects || []).map((s) => ({ ...s, group: g.name })),
+    (g.subjects || []).map((s) => ({ ...s, group: g.name, category: g.category })),
   );
 }
 
@@ -40,6 +40,8 @@ export function mapCourse(course, catalog, holidays = []) {
     group: subject?.group === "Game" ? "Game Maker" : subject?.group || "Khác",
     subjectCode,
     level,
+    // Nhóm môn bên Salary Tracker: "coding" hoặc "robotics" (PRE, ARM...)
+    category: subject?.category || (/^(PRE|ARM)/.test(subjectCode || code) ? "robotics" : "coding"),
     campus: course.campus || "",
     weekday: course.weekday ?? null,
     startTime: course.startTime || "",

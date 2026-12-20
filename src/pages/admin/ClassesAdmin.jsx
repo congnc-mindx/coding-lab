@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, Eye, EyeOff, ExternalLink, Lock, Pencil, Plus, RefreshCw, Search, Sparkles, Trash2, Unlock, Wand2 } from "lucide-react";
+import { Check, ChevronDown, Eye, EyeOff, ExternalLink, Lock, Pencil, Plus, RefreshCw, Search, Shuffle, Sparkles, Trash2, Unlock, Wand2 } from "lucide-react";
 import { api } from "../../lib/store";
 import { ADMIN_DEFAULTS } from "../../lib/salarySync";
-import { checkpointOf, CHECKPOINTS, DIFFICULTIES, LEVELS, STRENGTHS, SUBJECT_GROUPS, difficultyOf, levelOf, strengthOf } from "../../lib/constants";
+import { checkpointOf, CHECKPOINTS, CLASS_CHECKPOINTS, DIFFICULTIES, LEVELS, STRENGTHS, SUBJECT_GROUPS, difficultyOf, levelOf, strengthOf } from "../../lib/constants";
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { isUrl, normalize } from "../../lib/text";
 import { isActive } from "../../lib/visibility";
+import { isOpenNow, pickExam } from "../../lib/assign";
 import { presetKey } from "../../lib/presets";
+import { isRobotics } from "../../lib/subjects";
 import { formatName, nameKey } from "../../lib/names";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
 import { scheduleText } from "../../components/ClassCard";
@@ -33,45 +35,44 @@ function DiffDot({ id }) {
   return <span className="inline-flex items-center gap-1 rounded-md border border-ink/20 px-1.5 text-[11px] font-bold" style={{ background: `${d.color}33` }}><span className="h-2 w-2 rounded-full" style={{ background: d.color }} />{d.label}</span>;
 }
 
-function ExamSlot({ cls, cp, exams, examById, onAssign }) {
-  const a = cls.assignments?.[cp.id];
-  const current = a?.examId ? examById[a.examId] : null;
-  const [all, setAll] = useState(false);
+function ExamSlot({ cls, cp, exams, examById, onMode, onOpen }) {
+  const a = cls.assignments?.[cp.id] || {};
+  const mode = a.mode === "manual" || a.mode === "none" ? a.mode : "auto";
+  const current = a.examId ? examById[a.examId] : null;
+  const auto = pickExam(exams, cls, cp.id);
   const [peek, setPeek] = useState(false);
   const [busy, setBusy] = useState(false);
-  const list = candidatesFor(exams, cls, cp.id, all);
-  const want = strengthOf(cls.strength).suggest;
+  const others = exams.filter((e) => e.group === cls.group && e.checkpoint !== "trial").sort((x, y) => (x.checkpoint === cp.id ? 0 : 1) - (y.checkpoint === cp.id ? 0 : 1) || x.title.localeCompare(y.title));
   const when = cp.session ? dateOfSession(cls, cp.session) : null;
-  const run = async (exam, open) => { setBusy(true); await onAssign(cls, cp.id, exam, open); setBusy(false); };
+  const open = isOpenNow(a);
+  const run = async (fn) => { setBusy(true); await fn(); setBusy(false); };
 
   return (
-    <div className={`rounded-2xl border p-3 transition ${a?.open ? "border-ink bg-mint/15" : "border-ink/15 bg-white"}`}>
+    <div className={`rounded-xl border p-3 transition ${open ? "border-ink bg-mint/10" : "border-line bg-white"}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-display text-xl font-bold">{cp.label}</span>
-        {when && <span className="text-xs text-ink-soft">dự kiến {fmtDate(when)}</span>}
-        <div className="ml-auto flex items-center gap-2">
-          {current && <Toggle small checked={!!a.open} onChange={(v) => run(current, v)} label={a.open ? <span className="flex items-center gap-1 text-ink"><Unlock size={14} />Đang mở</span> : <span className="flex items-center gap-1 text-ink-soft"><Lock size={14} />Đang khoá</span>} />}
-        </div>
+        <span className="font-display text-lg font-bold">{cp.label}</span>
+        <span className="text-xs text-ink-soft">{open ? "đang mở cho học sinh" : when ? `tự mở ngày ${fmtDate(when)}` : "chưa có lịch"}</span>
+        {current && <span className="ml-auto"><Toggle small checked={!!a.open} onChange={(v) => run(() => onOpen(cp.id, current, v))} label={<span className="text-xs text-ink-soft">Mở ngay</span>} /></span>}
       </div>
       <div className="mt-2">
-        <Select disabled={busy} value={a?.examId || ""} placeholder="— Chưa giao đề —"
-          onChange={(v) => { const ex = examById[v]; run(ex || null, ex ? !!a?.open : false); }}
+        <Select disabled={busy} value={mode === "auto" ? "__auto" : mode === "none" ? "__none" : a.examId || "__auto"}
+          onChange={(v) => run(() => onMode(cp.id, v))}
           options={[
-            { value: "", label: "— Chưa giao đề —" },
-            ...(current && !list.some((x) => x.id === current.id) ? [{ value: current.id, label: current.title, hint: "đang giao" }] : []),
-            ...list.map((e) => ({ value: e.id, label: `${e.difficulty === want ? "★ " : ""}${e.title}`, hint: `${difficultyOf(e.difficulty).label}${all ? ` · ${levelOf(e.level).label} · ${checkpointOf(e.checkpoint)?.label || e.checkpoint}` : ""}` })),
+            { value: "__auto", label: auto ? `Tự động: ${auto.title}` : "Tự động (chưa có đề phù hợp)", hint: auto ? difficultyOf(auto.difficulty).label : "", group: "Theo lực học" },
+            { value: "__none", label: "Không giao đề buổi này", group: "Theo lực học" },
+            ...others.map((e) => ({ value: e.id, label: e.title, hint: `${difficultyOf(e.difficulty).label} · ${levelOf(e.level).label} · ${checkpointOf(e.checkpoint)?.label || ""}`, group: "Chọn đề khác" })),
           ]} />
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
-        <span className="text-ink-soft">{list.length} đề phù hợp · ★ = gợi ý mức <b>{difficultyOf(want).label}</b></span>
-        <button type="button" onClick={() => setAll(!all)} className="font-semibold text-violet hover:underline">{all ? "Chỉ đề đúng buổi & khoá" : "Xem mọi đề cùng môn"}</button>
-        {current && <button type="button" onClick={() => setPeek(!peek)} className="ml-auto flex items-center gap-1 font-semibold text-ink-soft hover:text-ink"><Eye size={13} />{peek ? "Ẩn đề" : "Xem đề"}</button>}
-      </div>
-      {current && <div className="mt-2 flex items-center gap-2 text-xs"><DiffDot id={current.difficulty} />{current.durationMin ? <span className="text-ink-soft">{current.durationMin} phút</span> : null}</div>}
+      {current && (
+        <div className="mt-2 flex items-center gap-2 text-xs">
+          <DiffDot id={current.difficulty} />{current.durationMin ? <span className="text-ink-soft">{current.durationMin} phút</span> : null}
+          <button type="button" onClick={() => setPeek(!peek)} className="ml-auto flex items-center gap-1 font-semibold text-ink-soft hover:text-ink"><Eye size={13} />{peek ? "Ẩn đề" : "Xem đề"}</button>
+        </div>
+      )}
       <AnimatePresence>
         {peek && current && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-            <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-ink/10 bg-paper p-4 text-sm scrollbar-thin"><Markdown>{current.content}</Markdown></div>
+            <div className="mt-3 max-h-72 overflow-y-auto rounded-lg border border-line bg-paper p-4 text-sm scrollbar-thin"><Markdown>{current.content}</Markdown></div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -82,7 +83,7 @@ function ExamSlot({ cls, cp, exams, examById, onAssign }) {
 const rid = () => Math.random().toString(36).slice(2, 9);
 
 // Bảng sản phẩm cuối khoá: thứ tự dòng = thứ tự thuyết trình. Dán được thẳng từ Excel.
-function ProjectsEditor({ rows, onChange }) {
+function ProjectsEditor({ rows, onChange, robot }) {
   const [paste, setPaste] = useState(null);
   const set = (id, k, v) => onChange(rows.map((r) => (r.id === id ? { ...r, [k]: v } : r)));
   const move = (i, d) => { const j = i + d; if (j < 0 || j >= rows.length) return; const n = [...rows]; [n[i], n[j]] = [n[j], n[i]]; onChange(n); };
@@ -100,30 +101,32 @@ function ProjectsEditor({ rows, onChange }) {
   return (
     <section className="chunk-sm p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="mr-auto font-display text-xl font-extrabold">Học sinh & sản phẩm cuối khoá</h4>
+        <h4 className="mr-auto font-display text-xl font-extrabold">{robot ? "Học sinh của lớp" : "Học sinh & sản phẩm cuối khoá"}</h4>
         <button type="button" onClick={() => setPaste(paste === null ? "" : null)} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Dán từ Excel</button>
-        <button type="button" onClick={shuffle} disabled={rows.length < 2} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Bốc thăm thứ tự</button>
+        {!robot && <button type="button" onClick={shuffle} disabled={rows.length < 2} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Bốc thăm thứ tự</button>}
       </div>
       {paste !== null && (
         <div className="mt-3 rounded-lg border border-line bg-paper p-3">
-          <p className="text-xs text-ink-soft">Copy các cột trong Excel theo thứ tự: <b>Học sinh · Tên sản phẩm · Link slides · Link sản phẩm</b> (cột STT ở đầu, dòng tiêu đề có thể giữ nguyên) rồi dán vào đây.</p>
+          <p className="text-xs text-ink-soft">Copy các cột trong Excel theo thứ tự: <b>{robot ? "Học sinh" : "Học sinh · Tên sản phẩm · Link slides · Link sản phẩm"}</b> (cột STT ở đầu, dòng tiêu đề có thể giữ nguyên) rồi dán vào đây.</p>
           <textarea autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="field mt-2 font-mono text-xs" />
           <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => setPaste(null)} className="btn btn-ghost !py-1.5 !text-sm">Huỷ</button><button type="button" onClick={importText} disabled={!paste.trim()} className="btn btn-primary !py-1.5 !text-sm">Thêm vào bảng</button></div>
         </div>
       )}
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left">
+        <table className={`w-full text-left ${robot ? "" : "min-w-[640px]"}`}>
           <thead className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">
-            <tr><th className="w-12 px-2 py-1.5">Lượt</th><th className="px-2 py-1.5">Học sinh</th><th className="px-2 py-1.5">Tên sản phẩm</th><th className="px-2 py-1.5">Link slides</th><th className="px-2 py-1.5">Link sản phẩm</th><th className="w-24" /></tr>
+            <tr><th className="w-12 px-2 py-1.5">{robot ? "STT" : "Lượt"}</th><th className="px-2 py-1.5">Học sinh</th>{!robot && <><th className="px-2 py-1.5">Tên sản phẩm</th><th className="px-2 py-1.5">Link slides</th><th className="px-2 py-1.5">Link sản phẩm</th></>}<th className="w-24" /></tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={r.id} className="border-t border-line">
                 <td className="px-2 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
                 <td><input className={cell} value={r.name} onChange={(e) => set(r.id, "name", e.target.value)} placeholder="Họ tên" /></td>
+                {!robot && <>
                 <td><input className={cell} value={r.product} onChange={(e) => set(r.id, "product", e.target.value)} placeholder="Tên sản phẩm" /></td>
                 <td><input className={`${cell} ${r.slidesUrl && !isUrl(r.slidesUrl) ? "!border-coral" : ""}`} value={r.slidesUrl} onChange={(e) => set(r.id, "slidesUrl", e.target.value)} placeholder="https://" /></td>
                 <td><input className={`${cell} ${r.productUrl && !isUrl(r.productUrl) ? "!border-coral" : ""}`} value={r.productUrl} onChange={(e) => set(r.id, "productUrl", e.target.value)} placeholder="https://" /></td>
+                </>}
                 <td className="whitespace-nowrap text-right">
                   <button type="button" onClick={() => move(i, -1)} className="rounded p-1 text-ink-soft hover:bg-cream" title="Lên"><ChevronDown size={15} className="rotate-180" /></button>
                   <button type="button" onClick={() => move(i, 1)} className="rounded p-1 text-ink-soft hover:bg-cream" title="Xuống"><ChevronDown size={15} /></button>
@@ -135,33 +138,94 @@ function ProjectsEditor({ rows, onChange }) {
         </table>
       </div>
       <button type="button" onClick={() => onChange([...rows, { id: rid(), name: "", product: "", slidesUrl: "", productUrl: "", _new: true }])} className="mt-2 flex items-center gap-1 text-sm font-semibold text-accent hover:underline"><Plus size={15} /> Thêm học sinh</button>
-      <p className="mt-2 text-xs text-ink-soft">Học sinh tự ghi tên khi làm bài checkpoint 1. Bảng hiện ở trang lớp; thứ tự dòng là thứ tự thuyết trình.</p>
+      <p className="mt-2 text-xs text-ink-soft">{robot ? "Học sinh tự ghi tên khi làm bài checkpoint 1. Danh sách này dùng để chia nhóm cuối khoá." : "Học sinh tự ghi tên khi làm bài checkpoint 1. Bảng hiện ở trang lớp; thứ tự dòng là thứ tự thuyết trình."}</p>
+    </section>
+  );
+}
+
+// Chia nhóm cuối khoá (môn robot). Nhóm hiện ngay ở trang lớp sau khi lưu.
+function TeamsEditor({ names, teams, onChange }) {
+  const [count, setCount] = useState(String(Math.max(2, teams.length || 3)));
+  const inTeam = new Set(teams.flatMap((t) => t.members));
+  const pool = names.filter((n) => !inTeam.has(n));
+  const make = (n, list) => Array.from({ length: n }, (_, i) => ({ id: teams[i]?.id || rid(), name: teams[i]?.name || `Nhóm ${i + 1}`, members: list[i] || [] }));
+  const random = () => {
+    const n = Number(count); const a = [...names];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    const list = Array.from({ length: n }, () => []); a.forEach((x, i) => list[i % n].push(x));
+    onChange(make(n, list));
+  };
+  const setTeams = (n) => { setCount(n); if (!teams.length) return; onChange(make(Number(n), teams.map((t) => t.members))); };
+  const move = (name, to) => onChange(teams.map((t) => ({ ...t, members: t.id === to ? [...t.members.filter((m) => m !== name), name] : t.members.filter((m) => m !== name) })));
+  const rename = (id, v) => onChange(teams.map((t) => (t.id === id ? { ...t, name: v } : t)));
+  const teamOpts = [{ value: "", label: "Chưa vào nhóm" }, ...teams.map((t) => ({ value: t.id, label: t.name || "Nhóm" }))];
+  return (
+    <section className="chunk-sm p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="mr-auto font-display text-xl font-extrabold">Chia nhóm cuối khoá</h4>
+        <div className="w-32"><Select size="sm" value={count} onChange={setTeams} options={[2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `${n} nhóm` }))} /></div>
+        <button type="button" onClick={random} disabled={!names.length} className="btn btn-ghost !px-3 !py-1.5 !text-sm"><Shuffle size={14} /> Chia ngẫu nhiên</button>
+        {teams.length > 0 && <button type="button" onClick={() => onChange([])} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Xoá nhóm</button>}
+      </div>
+      {!names.length ? <p className="mt-3 text-sm text-ink-soft">Chưa có học sinh. Học sinh ghi tên ở checkpoint 1, hoặc thêm ở bảng trên.</p> : !teams.length ? (
+        <p className="mt-3 text-sm text-ink-soft">Chọn số nhóm rồi bấm <b>Chia ngẫu nhiên</b>. Sau đó có thể đổi tên nhóm và chuyển từng học sinh.</p>
+      ) : (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {teams.map((t) => (
+            <div key={t.id} className="rounded-lg border border-line bg-white p-3">
+              <input value={t.name} onChange={(e) => rename(t.id, e.target.value)} maxLength={40} className="w-full rounded-md border border-transparent px-1.5 py-1 font-display text-lg font-bold outline-none hover:border-line focus:border-ink" />
+              <ul className="mt-1 space-y-1">
+                {t.members.map((m) => (
+                  <li key={m} className="flex items-center gap-2 text-sm">
+                    <span className="flex-1 truncate">{m}</span>
+                    <div className="w-36"><Select size="sm" value={t.id} onChange={(v) => move(m, v)} options={teamOpts} /></div>
+                  </li>
+                ))}
+                {!t.members.length && <li className="text-xs text-ink-soft">Chưa có thành viên</li>}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+      {teams.length > 0 && pool.length > 0 && (
+        <div className="mt-3 rounded-lg border border-dashed border-line p-3">
+          <p className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">Chưa vào nhóm · {pool.length}</p>
+          <ul className="mt-1 space-y-1">
+            {pool.map((m) => (
+              <li key={m} className="flex items-center gap-2 text-sm"><span className="flex-1 truncate">{m}</span><div className="w-36"><Select size="sm" value="" onChange={(v) => v && move(m, v)} options={teamOpts} /></div></li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
 
 function ClassEditor({ cls, onClose }) {
-  const { exams, setClasses, presets } = useAdmin();
+  const { exams, setClasses, presets, reconcile } = useAdmin();
   const preset = presets?.[presetKey(cls)] || {};
   const examById = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, e])), [exams]);
-  const [form, setForm] = useState(cls);
+  const [form, setForm] = useState(() => ({ ...cls, teams: cls.teams || [] }));
+  const robot = isRobotics(cls);
   const [students, setStudents] = useState(null);
   const [studentsSaved, setStudentsSaved] = useState([]);
   useEffect(() => { api.listStudents(cls.id).then((l) => { const rows = l.map((r) => ({ id: r.id, name: r.name || "", product: r.product || "", slidesUrl: r.slidesUrl || "", productUrl: r.productUrl || "" })); setStudents(rows); setStudentsSaved(rows); }); }, [cls.id]);
   const studentsDirty = students && JSON.stringify(students) !== JSON.stringify(studentsSaved);
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
-  const dirty = ["hidden", "strength", "slidesUrl", "productUrl", "resourceUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? "")) || studentsDirty;
+  const teamsDirty = JSON.stringify(form.teams || []) !== JSON.stringify(cls.teams || []);
+  const dirty = teamsDirty || ["hidden", "slidesUrl", "productUrl", "resourceUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? "")) || studentsDirty;
   const bad = ["slidesUrl", "productUrl", "resourceUrl"].filter((k) => form[k] && !isUrl(form[k])).concat((students || []).flatMap((r) => [r.slidesUrl, r.productUrl]).filter((u) => u && !isUrl(u)));
   const p = estimateSession(form);
 
   const save = async () => {
     if (bad.length) return toast.err("Có đường link chưa đúng (cần bắt đầu bằng https://)");
     setSaving(true);
-    const patch = { hidden: !!form.hidden, strength: form.strength, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
+    const patch = { hidden: !!form.hidden, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
+    if (robot) { const ok = new Set((students || []).map((r) => formatName(r.name))); patch.teams = (form.teams || []).map((t, i) => ({ id: t.id, name: t.name.trim() || `Nhóm ${i + 1}`, members: t.members.filter((m) => ok.has(m)) })); }
     if (cls.manual) Object.assign(patch, { code: form.code.trim().toUpperCase(), group: form.group, level: form.level, startDate: form.startDate, totalSessions: Number(form.totalSessions) || 14, campus: form.campus });
     try {
-      await api.saveClass(cls.id, patch); setClasses((list) => list.map((c) => (c.id === cls.id ? { ...c, ...patch } : c)));
+      await api.saveClass(cls.id, patch); setClasses((list) => list.map((c) => (c.id === cls.id ? { ...c, ...patch } : c))); if (patch.teams) setForm((f) => ({ ...f, teams: patch.teams }));
       if (studentsDirty) {
         const rows = students.filter((r) => r.name.trim()).map((r, i) => {
           const name = formatName(r.name);
@@ -178,14 +242,27 @@ function ClassEditor({ cls, onClose }) {
     catch (e) { toast.err(e.message); }
     setSaving(false);
   };
-  const assign = async (c, cp, exam, open) => {
+  // Đổi cách giao đề một buổi: tự động theo lực học / không giao / chọn đề cụ thể.
+  const onMode = async (cp, v) => {
+    const cur = form.assignments?.[cp] || {};
     try {
-      await api.setAssignment(c.id, cp, exam, open);
-      const upd = (x) => { const as = { ...(x.assignments || {}) }; if (exam) as[cp] = { examId: exam.id, open: !!open }; else delete as[cp]; return { ...x, assignments: as }; };
-      setClasses((list) => list.map((x) => (x.id === c.id ? upd(x) : x)));
-      setForm((f) => upd(f));
-      toast.ok(exam ? (open ? "Đã mở đề cho học sinh" : "Đã giao đề (đang khoá)") : "Đã gỡ đề");
+      let next;
+      if (v === "__none") { await api.setAssignment(form.id, cp, null, false, { mode: "none" }); next = { ...form, assignments: { ...form.assignments, [cp]: { mode: "none" } } }; }
+      else next = await reconcile({ ...form, assignments: { ...form.assignments, [cp]: v === "__auto" ? { ...cur, mode: "auto" } : { ...cur, mode: "manual", examId: v, openAt: undefined } } });
+      setForm(next); setClasses((l) => l.map((x) => (x.id === next.id ? next : x))); toast.ok("Đã cập nhật đề");
     } catch (e) { toast.err(e.message); }
+  };
+  const onOpen = async (cp, exam, open) => {
+    const cur = form.assignments?.[cp] || {};
+    await api.setAssignment(form.id, cp, exam, open, cur);
+    const next = { ...form, assignments: { ...form.assignments, [cp]: { ...cur, open } } };
+    setForm(next); setClasses((l) => l.map((x) => (x.id === next.id ? next : x)));
+    toast.ok(open ? "Đã mở đề cho học sinh" : "Đề sẽ tự mở đúng ngày kiểm tra");
+  };
+  const changeStrength = async (strength) => {
+    await api.saveClass(form.id, { strength });
+    const next = await reconcile({ ...form, strength });
+    setForm(next); setClasses((l) => l.map((x) => (x.id === next.id ? next : x)));
   };
   const remove = async () => {
     if (!(await confirmBox(`Xoá lớp ${cls.code} khỏi trang? Đề đã giao cũng bị gỡ. (Đồng bộ lại sẽ thêm lại lớp ở trạng thái ẩn.)`))) return;
@@ -223,8 +300,8 @@ function ClassEditor({ cls, onClose }) {
           </>}
           <div className="sm:col-span-2">
             <span className="label">Lực học của lớp <span className="font-normal">(học sinh không thấy)</span></span>
-            <Seg value={form.strength || "average"} onChange={set("strength")} options={STRENGTHS.map((s) => ({ ...s, color: s.color }))} />
-            <p className="mt-1.5 flex items-center gap-1 text-xs text-ink-soft"><Sparkles size={13} className="text-violet" /> Gợi ý giao đề mức <b>{difficultyOf(strengthOf(form.strength).suggest).label}</b> — đề hợp nhất được đánh dấu ★</p>
+            <Seg value={form.strength || "average"} onChange={changeStrength} options={STRENGTHS.map((s) => ({ ...s, color: s.color }))} />
+            <p className="mt-1.5 flex items-center gap-1 text-xs text-ink-soft"><Sparkles size={13} className="text-violet" /> Đề được giao tự động ở mức <b>{difficultyOf(strengthOf(form.strength).suggest).label}</b>; đổi lực học thì đề đổi theo.</p>
           </div>
           <div className="sm:col-span-2"><Field label="Lời nhắn cho học sinh (hiện ở đầu trang lớp)"><input className="field" maxLength={160} placeholder="VD: Buổi sau mang tai nghe nhé!" value={form.noteForStudents || ""} onChange={set("noteForStudents")} /></Field></div>
         </section>
@@ -232,17 +309,18 @@ function ClassEditor({ cls, onClose }) {
         <section>
           <h4 className="mb-2 font-display text-2xl font-extrabold">Giao đề checkpoint</h4>
           <div className="grid gap-3">
-            {CHECKPOINTS.map((cp) => <ExamSlot key={cp.id} cls={form} cp={cp} exams={exams} examById={examById} onAssign={assign} />)}
+            {CLASS_CHECKPOINTS.map((cp) => <ExamSlot key={cp.id} cls={form} cp={cp} exams={exams} examById={examById} onMode={onMode} onOpen={onOpen} />)}
           </div>
         </section>
 
-        {students ? <ProjectsEditor rows={students} onChange={setStudents} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
+        {students ? <ProjectsEditor rows={students} onChange={setStudents} robot={robot} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
+        {robot && students && <TeamsEditor names={[...new Set(students.map((r) => formatName(r.name)).filter(Boolean))]} teams={form.teams || []} onChange={(t) => setForm((f) => ({ ...f, teams: t }))} />}
 
         <section className="chunk-sm space-y-4 p-4">
           <h4 className="font-display text-xl font-extrabold">Đường link của lớp</h4>
           <p className="-mt-2 text-xs text-ink-soft">Để trống thì dùng link của mẫu <b>{presetKey(cls) || "—"}</b> (Quản trị → Mẫu theo mã lớp).</p>
-          {linkField("slidesUrl", "Slide bài học", "Thư mục / bài trình chiếu Google Slides, Canva...")}
-          {linkField("productUrl", "Sản phẩm cuối khoá", "Studio Scratch, thư mục Drive, trang showcase...")}
+          {!robot && linkField("slidesUrl", "Slide bài học", "Thư mục / bài trình chiếu Google Slides, Canva...")}
+          {!robot && linkField("productUrl", "Sản phẩm cuối khoá", "Studio Scratch, thư mục Drive, trang showcase...")}
           {linkField("resourceUrl", "Tài nguyên môn học", "Hình ảnh, âm thanh, file mẫu học sinh cần tải")}
         </section>
         {cls.syncedAt && <p className="text-xs text-ink-soft">Đồng bộ lần cuối từ Salary Tracker: {new Date(cls.syncedAt).toLocaleString("vi-VN")}</p>}
@@ -252,19 +330,12 @@ function ClassEditor({ cls, onClose }) {
 }
 
 function BulkBar({ ids, clear }) {
-  const { classes, exams, setClasses } = useAdmin();
-  const [cp, setCp] = useState("s5");
-  const [examId, setExamId] = useState("");
-  const [open, setOpen] = useState(false);
-  const sel = classes.filter((c) => ids.includes(c.id));
-  const groups = [...new Set(sel.map((c) => c.group))];
-  const pool = exams.filter((e) => groups.length === 1 && e.group === groups[0]);
-  const patchAll = async (patch, msg) => { await api.bulkUpdateClasses(ids, patch); setClasses((l) => l.map((c) => (ids.includes(c.id) ? { ...c, ...patch } : c))); toast.ok(msg); };
-  const assignAll = async () => {
-    const exam = exams.find((e) => e.id === examId);
-    for (const c of sel) await api.setAssignment(c.id, cp, exam || null, exam ? open : false);
-    setClasses((l) => l.map((c) => { if (!ids.includes(c.id)) return c; const as = { ...(c.assignments || {}) }; if (exam) as[cp] = { examId: exam.id, open }; else delete as[cp]; return { ...c, assignments: as }; }));
-    toast.ok(`Đã cập nhật ${cp} cho ${sel.length} lớp`);
+  const { classes, setClasses, reconcile } = useAdmin();
+  const patchAll = async (patch, msg) => {
+    await api.bulkUpdateClasses(ids, patch);
+    const updated = [];
+    for (const c of classes.filter((x) => ids.includes(x.id))) updated.push(patch.strength ? await reconcile({ ...c, ...patch }) : { ...c, ...patch });
+    setClasses((l) => l.map((c) => updated.find((u) => u.id === c.id) || c)); toast.ok(msg);
   };
   return (
     <motion.div initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }}
@@ -272,20 +343,14 @@ function BulkBar({ ids, clear }) {
       <span className="font-display text-lg font-bold">{ids.length} lớp</span>
       <button onClick={() => patchAll({ hidden: false }, "Đã bật hiện")} className="btn btn-mint !py-1.5 !text-sm"><Eye size={15} /> Hiện</button>
       <button onClick={() => patchAll({ hidden: true }, "Đã ẩn")} className="btn btn-ghost !py-1.5 !text-sm"><EyeOff size={15} /> Ẩn</button>
-      <div className="w-40"><Select tone="dark" size="sm" value="" placeholder="Đặt lực học…" onChange={(v) => patchAll({ strength: v }, "Đã đặt lực học")} options={STRENGTHS.map((s) => ({ value: s.id, label: s.label }))} /></div>
-      <span className="mx-1 hidden h-6 w-px bg-white/20 sm:block" />
-      <div className="w-32"><Select tone="dark" size="sm" value={cp} onChange={setCp} options={CHECKPOINTS.map((c) => ({ value: c.id, label: c.label }))} /></div>
-      <div className="w-60"><Select tone="dark" size="sm" value={examId} onChange={setExamId} disabled={groups.length !== 1} placeholder={groups.length === 1 ? "— Gỡ đề —" : "Chọn lớp cùng môn để giao"}
-        options={[{ value: "", label: "— Gỡ đề —" }, ...pool.map((e) => ({ value: e.id, label: e.title, hint: difficultyOf(e.difficulty).label }))]} /></div>
-      <Checkbox tone="dark" checked={open} onChange={setOpen} label="mở luôn" />
-      <button onClick={assignAll} disabled={groups.length !== 1} className="btn btn-sun !py-1.5 !text-sm"><Wand2 size={15} /> Áp dụng</button>
+      <div className="w-48"><Select tone="dark" size="sm" value="" placeholder="Đặt lực học (tự đổi đề)…" onChange={(v) => patchAll({ strength: v }, "Đã đặt lực học, đề được giao lại")} options={STRENGTHS.map((x) => ({ value: x.id, label: x.label }))} /></div>
       <button onClick={clear} className="ml-auto text-sm text-white/70 hover:text-white">Bỏ chọn</button>
     </motion.div>
   );
 }
 
 export default function ClassesAdmin({ onSync, syncing }) {
-  const { classes, exams, setClasses } = useAdmin();
+  const { classes, exams, setClasses, reconcile } = useAdmin();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
   const [level, setLevel] = useState("all");
@@ -302,7 +367,7 @@ export default function ClassesAdmin({ onSync, syncing }) {
     .filter((c) => vis === "all" || (vis === "on" ? !c.hidden : c.hidden))
     .sort((a, b) => a.code.localeCompare(b.code));
 
-  const quickStrength = async (c, strength) => { await api.saveClass(c.id, { strength }); setClasses((l) => l.map((x) => (x.id === c.id ? { ...x, strength } : x))); };
+  const quickStrength = async (c, strength) => { await api.saveClass(c.id, { strength }); const next = await reconcile({ ...c, strength }); setClasses((l) => l.map((x) => (x.id === c.id ? next : x))); };
   const quickShow = async (c, show) => { const hidden = !show; await api.saveClass(c.id, { hidden }); setClasses((l) => l.map((x) => (x.id === c.id ? { ...x, hidden } : x))); };
   const addManual = async () => {
     const code = await promptDialog({ title: "Thêm lớp thủ công", text: "Nhập mã lớp, ví dụ TRIAL-PT 21/12.", placeholder: "Mã lớp" });
@@ -350,14 +415,13 @@ export default function ClassesAdmin({ onSync, syncing }) {
                   </div>
                   <div className="hidden lg:block"><Seg size="sm" value={c.strength || "average"} onChange={(v) => quickStrength(c, v)} options={STRENGTHS.map((s) => ({ id: s.id, label: s.label === "Trung bình" ? "TB" : s.label, color: s.color }))} /></div>
                   <div className="col-span-3 col-start-2 flex flex-wrap gap-1.5 lg:col-span-1 lg:col-start-auto">
-                    {CHECKPOINTS.map((cp) => {
+                    {CLASS_CHECKPOINTS.map((cp) => {
                       const a = c.assignments?.[cp.id]; const e = a?.examId ? examById[a.examId] : null;
-                      if (cp.id === "trial" && !e) return null;
                       return (
                         <button key={cp.id} onClick={() => setParams({ edit: c.id })} title={e ? e.title : "Chưa giao đề"}
-                          className={`flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-bold transition hover:-translate-y-0.5 ${e ? (a.open ? "border-ink bg-mint" : "border-ink bg-white") : "border-dashed border-ink/25 text-ink-soft"}`}>
+                          className={`flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-bold transition hover:-translate-y-0.5 ${e ? (isOpenNow(a) ? "border-ink bg-mint" : "border-ink bg-white") : "border-dashed border-ink/25 text-ink-soft"}`}>
                           {e && <span className="h-2 w-2 rounded-full" style={{ background: difficultyOf(e.difficulty).color }} />}
-                          {cp.label.replace("Buổi ", "B")}{e ? (a.open ? <Unlock size={10} /> : <Lock size={10} />) : <Plus size={10} />}
+                          {cp.label.replace("Buổi ", "B")}{e ? (isOpenNow(a) ? <Unlock size={10} /> : <Lock size={10} />) : <Plus size={10} />}
                         </button>
                       );
                     })}

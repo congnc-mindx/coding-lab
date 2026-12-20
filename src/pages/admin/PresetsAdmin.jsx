@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, ExternalLink, Search } from "lucide-react";
 import { api } from "../../lib/store";
+import { isRobotics } from "../../lib/subjects";
 import { LINK_KEYS, SHOWDOWN_URL, hasPresentation, presetKey } from "../../lib/presets";
 import { Toggle } from "./ui";
 import { isActive } from "../../lib/visibility";
@@ -55,6 +56,8 @@ export default function PresetsAdmin() {
         {list.map((r) => {
           const p = draft[r.code] || {};
           const own = r.active.filter((c) => LINK_KEYS.some((k) => c[k]));
+          const robot = r.active.some(isRobotics) || isRobotics({ code: r.code });
+          const keys = robot ? ["resourceUrl"] : LINK_KEYS;
           return (
             <section key={r.code} className="chunk p-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -62,11 +65,11 @@ export default function PresetsAdmin() {
                 <span className="font-mono text-lg font-semibold">{r.code}</span>
                 <span className="text-sm text-ink-soft">{r.group}</span>
                 <span className="font-mono text-xs text-ink-soft">{r.active.length} lớp đang học{own.length ? ` · ${own.length} lớp có link riêng` : ""}</span>
-                <span className="ml-auto"><Toggle small checked={hasPresentation({ code: r.code }, draft)} onChange={(v) => setDraft((d) => ({ ...d, [r.code]: { ...(d[r.code] || {}), presentation: v } }))}
-                  label={hasPresentation({ code: r.code }, draft) ? "Thuyết trình cuối khoá" : <span>Không thuyết trình · <a href={SHOWDOWN_URL} target="_blank" rel="noreferrer" className="text-accent hover:underline" onClick={(e) => e.stopPropagation()}>Coding Showdown</a></span>} /></span>
+                {robot ? <span className="ml-auto text-xs text-ink-soft">Môn robot · không slide, cuối khoá chia nhóm</span> : <span className="ml-auto"><Toggle small checked={hasPresentation({ code: r.code }, draft)} onChange={(v) => setDraft((d) => ({ ...d, [r.code]: { ...(d[r.code] || {}), presentation: v } }))}
+                  label={hasPresentation({ code: r.code }, draft) ? "Thuyết trình cuối khoá" : <span>Không thuyết trình · <a href={SHOWDOWN_URL} target="_blank" rel="noreferrer" className="text-accent hover:underline" onClick={(e) => e.stopPropagation()}>Coding Showdown</a></span>} /></span>}
               </div>
-              <div className="mt-3 grid gap-2 md:grid-cols-3">
-                {LINK_KEYS.map((k) => (
+              <div className={`mt-3 grid gap-2 ${robot ? "" : "md:grid-cols-3"}`}>
+                {keys.map((k) => (
                   <label key={k} className="block">
                     <span className="label">{LABELS[k]}</span>
                     <div className="flex gap-1.5">

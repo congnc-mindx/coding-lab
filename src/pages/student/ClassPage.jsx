@@ -6,7 +6,7 @@ import useAsync from "../../hooks/useAsync";
 import { useSite } from "../../hooks/useSite";
 import { pushRecent } from "../../hooks/usePrefs";
 import { api, track } from "../../lib/store";
-import { CHECKPOINTS, groupStyle } from "../../lib/constants";
+import { CLASS_CHECKPOINTS, groupStyle } from "../../lib/constants";
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
 import { scheduleText } from "../../components/ClassCard";
@@ -14,11 +14,13 @@ import Reveal, { rise, stagger } from "../../components/Reveal";
 import Spinner from "../../components/Spinner";
 import { scrollToId } from "../../components/SmoothScroll";
 import NotFound from "./NotFound";
+import { isOpenNow } from "../../lib/assign";
+import { isRobotics } from "../../lib/subjects";
 import { SHOWDOWN_URL, hasPresentation, withPreset } from "../../lib/presets";
 
 function CheckpointCard({ cls, cp, progress }) {
   const a = cls.assignments?.[cp.id];
-  const open = a?.examId && a.open;
+  const open = isOpenNow(a);
   const when = cp.session ? dateOfSession(cls, cp.session) : null;
   const passed = cp.session && progress.session > cp.session;
   const status = open ? "Đề đang mở" : a?.examId ? (when && !passed ? `Mở trong buổi · ${fmtDate(when)}` : "Mở trong buổi kiểm tra") : passed ? "Buổi này đã qua" : when ? `Dự kiến ${fmtDate(when)}` : "Chưa có lịch";
@@ -91,6 +93,33 @@ function ProjectsTable({ cls, students, present }) {
   );
 }
 
+function TeamsSection({ teams }) {
+  const list = (teams || []).filter((t) => t.members?.length);
+  return (
+    <>
+      <Reveal className="mt-12"><p className="kicker">03 — Cuối khoá</p><h2 className="mt-2 font-display text-2xl font-extrabold">Các nhóm cuối khoá</h2></Reveal>
+      {!list.length ? (
+        <p className="mt-4 rounded-xl border border-dashed border-line px-5 py-8 text-center text-sm text-ink-soft">Danh sách nhóm sẽ có vào cuối khoá.</p>
+      ) : (
+        <motion.div variants={stagger} initial="hidden" animate="show" className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((t, i) => (
+            <motion.div key={t.id} variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } }} className="chunk p-5">
+              <div className="flex items-baseline gap-3 border-b border-line pb-3">
+                <span className="font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</span>
+                <h3 className="flex-1 truncate font-display text-xl font-bold">{t.name}</h3>
+                <span className="font-mono text-xs text-ink-soft">{t.members.length} bạn</span>
+              </div>
+              <ul className="mt-3 space-y-1.5">
+                {t.members.map((m) => <li key={m} className="text-[15px]">{m}</li>)}
+              </ul>
+            </motion.div>
+          ))}
+        </motion.div>
+      )}
+    </>
+  );
+}
+
 function LinkRow({ href, icon: Icon, title, desc, onClick }) {
   const ok = !!href;
   const body = (
@@ -119,7 +148,8 @@ export default function ClassPage() {
   if (!cls) return <NotFound text="Không tìm thấy lớp này, hoặc lớp chưa mở trên trang." />;
 
   const g = groupStyle(cls.group); const p = estimateSession(cls);
-  const cps = CHECKPOINTS.filter((c) => c.id !== "trial" || cls.assignments?.trial);
+  const cps = CLASS_CHECKPOINTS;
+  const robot = isRobotics(cls);
   const extra = resources.filter((r) => r.group === cls.group && (!r.level || r.level === cls.level));
   const pct = p.finished ? 100 : Math.round((Math.min(p.session, p.total) / p.total) * 100);
 
@@ -154,19 +184,19 @@ export default function ClassPage() {
         {cps.map((cp) => <CheckpointCard key={cp.id} cls={cls} cp={cp} progress={p} />)}
       </motion.div>
 
-      <Reveal className="mt-12"><p className="kicker">02 — Tài liệu</p><h2 className="mt-2 font-display text-2xl font-extrabold">Bài học & tài nguyên</h2></Reveal>
+      <Reveal className="mt-12"><p className="kicker">02 — Tài liệu</p><h2 className="mt-2 font-display text-2xl font-extrabold">{robot ? "Tài nguyên môn học" : "Bài học & tài nguyên"}</h2></Reveal>
       <div className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
-        <LinkRow href={cls.slidesUrl} icon={Presentation} title="Slide bài học" desc="Xem lại các buổi đã học" onClick={() => track("click_slides", cls.id)} />
-        <LinkRow href={cls.productUrl} icon={Rocket} title="Sản phẩm cuối khoá" desc="Dự án cuối khoá của lớp" onClick={() => track("click_product", cls.id)} />
+        {!robot && <LinkRow href={cls.slidesUrl} icon={Presentation} title="Slide bài học" desc="Xem lại các buổi đã học" onClick={() => track("click_slides", cls.id)} />}
+        {!robot && <LinkRow href={cls.productUrl} icon={Rocket} title="Sản phẩm cuối khoá" desc="Dự án cuối khoá của lớp" onClick={() => track("click_product", cls.id)} />}
         <LinkRow href={cls.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="File mẫu, hình ảnh, âm thanh" onClick={() => track("click_resource", cls.id)} />
         {extra.map((r) => <LinkRow key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={`Tài liệu chung môn ${cls.group}`} onClick={() => track("click_resource", cls.id)} />)}
       </div>
 
-      <ProjectsTable cls={cls} students={students || []} present={hasPresentation(cls, presets)} />
+      {robot ? <TeamsSection teams={cls.teams} /> : <ProjectsTable cls={cls} students={students || []} present={hasPresentation(cls, presets)} />}
 
       <Reveal className="no-print mt-10">
         <p className="max-w-2xl border-l-2 border-accent pl-4 text-sm leading-relaxed text-ink-soft">
-          <b className="text-ink">Dặn dò:</b> trước mỗi checkpoint, mở lại slide 2 buổi gần nhất và tự làm lại một bài cũ mà không nhìn code. Bí chỗ nào thì xem mục{" "}
+          <b className="text-ink">Dặn dò:</b> {robot ? "trước mỗi checkpoint, ôn lại các bài lắp ráp và lập trình gần nhất, tự làm lại một bài mà không nhìn hướng dẫn." : "trước mỗi checkpoint, mở lại slide 2 buổi gần nhất và tự làm lại một bài cũ mà không nhìn code."} Bí chỗ nào thì xem mục{" "}
           <Link to="/" onClick={() => setTimeout(() => scrollToId("selfstudy"), 60)} className="font-semibold text-accent underline underline-offset-2">Tự học thêm</Link>.
         </p>
       </Reveal>

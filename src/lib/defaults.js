@@ -4,6 +4,7 @@ export const SECTION_META = {
   resources: { label: "Tài nguyên theo môn" },
   selfstudy: { label: "Tự học thêm" },
   faq: { label: "Hỏi nhanh – đáp gọn" },
+  trial: { label: "Học thử" },
 };
 
 // Tăng số này khi đổi nội dung mặc định: bản đã lưu cũ hơn sẽ bị thay bằng nội dung mới.
@@ -18,6 +19,7 @@ export const DEFAULT_SITE = {
   announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra. Tự làm bài, sai thì sửa — cách làm cũng được tính điểm.", tone: "sun" },
   sections: [
     { id: "classes", visible: true },
+    { id: "trial", visible: true },
     { id: "journey", visible: true },
     { id: "resources", visible: true },
     { id: "selfstudy", visible: true },
@@ -38,7 +40,8 @@ export const DEFAULT_SITE = {
   faq: [
     { id: "f1", q: "Không thấy lớp của mình?", a: "Gõ đúng mã lớp đã được gửi trong nhóm (ví dụ PTB17). Vẫn chưa thấy thì nhắn vào nhóm lớp." },
     { id: "f2", q: "Sao đề đang bị khoá?", a: "Đề chỉ mở trong buổi kiểm tra. Trước đó hãy ôn lại slide và làm lại bài cũ." },
-    { id: "f3", q: "Làm xong nộp bài ở đâu?", a: "Bấm “Lưu bài làm” để tải file, rồi nộp theo hướng dẫn trên lớp." },
+    { id: "f3", q: "Làm xong nộp bài ở đâu?", a: "Bấm “Nộp bài” ngay trong trang làm bài, bài được gửi thẳng lên hệ thống." },
+    { id: "f5", q: "Chưa có lớp, muốn làm thử?", a: "Vào mục Học thử, chọn môn và khoá rồi làm bài, không cần mã lớp." },
     { id: "f4", q: "Chữ trong đề nhỏ quá?", a: "Trong trang làm bài có nút A− / A+ để chỉnh cỡ chữ cho dễ đọc." },
   ],
   footerNote: "Nơi các lớp xem đề checkpoint, slide và tài liệu học.",
@@ -50,7 +53,15 @@ export function mergeSite(saved) {
   s.announcement = { ...DEFAULT_SITE.announcement, ...(fresh?.announcement || {}) };
   s.selfStudy = { ...DEFAULT_SITE.selfStudy, ...(fresh?.selfStudy || {}) };
   const known = new Set((s.sections || []).map((x) => x.id));
-  s.sections = [...(s.sections || []).filter((x) => SECTION_META[x.id]), ...DEFAULT_SITE.sections.filter((x) => !known.has(x.id))];
+  // Mục mới được chèn vào đúng vị trí mặc định, giữ nguyên thứ tự đã sắp.
+  const list = (s.sections || []).filter((x) => SECTION_META[x.id]);
+  DEFAULT_SITE.sections.forEach((x, i) => { if (known.has(x.id)) return; const prev = DEFAULT_SITE.sections[i - 1]; const at = prev ? list.findIndex((y) => y.id === prev.id) + 1 : 0; list.splice(at, 0, { ...x }); });
+  s.sections = list;
+  // Cập nhật câu hỏi cũ về cách nộp bài (nay nộp trực tuyến).
+  if (Array.isArray(s.faq)) {
+    s.faq = s.faq.map((f) => (f.id === "f3" && /Lưu bài làm/.test(f.a) ? DEFAULT_SITE.faq.find((x) => x.id === "f3") : f));
+    if (!s.faq.some((f) => f.id === "f5")) s.faq = [...s.faq, DEFAULT_SITE.faq.find((x) => x.id === "f5")];
+  }
   s.contentVersion = CONTENT_VERSION;
   return s;
 }

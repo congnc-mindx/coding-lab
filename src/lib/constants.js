@@ -12,6 +12,8 @@ export const CHECKPOINTS = [
   { id: "trial", label: "Buổi Trial", title: "Học thử", session: null, hint: "Đề buổi học thử" },
 ];
 export const checkpointOf = (id) => CHECKPOINTS.find((c) => c.id === id);
+// Học thử là phần riêng, không gắn vào lớp: lớp chỉ có buổi 5, 9, 14.
+export const CLASS_CHECKPOINTS = CHECKPOINTS.filter((c) => c.id !== "trial");
 
 export const DIFFICULTIES = [
   { id: "easy", label: "Dễ", color: "#2BD9A6" },
@@ -47,6 +49,7 @@ export const groupStyle = (g) => GROUP_STYLE[g] || { mono: String(g || "?").slic
 export const EVENT_LABELS = {
   view_class: "Xem lớp",
   open_paper: "Mở đề",
+  open_trial: "Mở đề học thử",
   click_slides: "Mở slide",
   click_product: "Xem sản phẩm",
   click_resource: "Lấy tài nguyên",

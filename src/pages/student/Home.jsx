@@ -1,18 +1,19 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ArrowUpRight, Megaphone, Minus, Plus, Search, X } from "lucide-react";
 import { useSite } from "../../hooks/useSite";
 import { getRecent } from "../../hooks/usePrefs";
-import { CHECKPOINTS, LEVELS, levelOf, RESOURCE_KINDS } from "../../lib/constants";
+import { CLASS_CHECKPOINTS, LEVELS, levelOf, RESOURCE_KINDS } from "../../lib/constants";
 import { estimateSession } from "../../lib/progress";
-import { track } from "../../lib/store";
+import { api, track } from "../../lib/store";
 import { normalize } from "../../lib/text";
 import ClassCard from "../../components/ClassCard";
 import Reveal, { stagger } from "../../components/Reveal";
 import Spinner from "../../components/Spinner";
 import { GroupEmoji } from "../../components/Badges";
 import { Segmented, Select } from "../../components/ui";
+import { isOpenNow } from "../../lib/assign";
 
 /* ------------------------------- Đầu trang ------------------------------- */
 function SearchBox({ classes, preview }) {
@@ -66,7 +67,7 @@ function SearchBox({ classes, preview }) {
 
 function OpenNow({ classes, preview }) {
   const nav = useNavigate();
-  const open = classes.flatMap((c) => CHECKPOINTS.filter((cp) => c.assignments?.[cp.id]?.examId && c.assignments[cp.id].open).map((cp) => ({ c, cp })));
+  const open = classes.flatMap((c) => CLASS_CHECKPOINTS.filter((cp) => isOpenNow(c.assignments?.[cp.id])).map((cp) => ({ c, cp })));
   const active = classes.filter((c) => !estimateSession(c).finished).length;
   return (
     <motion.aside initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
@@ -182,6 +183,32 @@ function ClassesSection({ classes, loading, preview, n }) {
   );
 }
 
+function TrialSection({ n }) {
+  const [papers, setPapers] = useState(null);
+  useEffect(() => { let on = true; api.listTrialPapers().then((l) => on && setPapers(l)).catch(() => on && setPapers([])); return () => { on = false; }; }, []);
+  if (papers && !papers.length) return null;
+  const groups = Object.entries((papers || []).reduce((m, p) => ((m[p.group] ||= new Set()).add(p.level), m), {})).sort(([a], [b]) => a.localeCompare(b));
+  return (
+    <section id="trial" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
+      <SectionTitle n={n} kicker="Học thử" title="Đề học thử theo môn" desc="Không cần mã lớp. Chọn môn, chọn khoá rồi làm bài." />
+      {!papers ? <Spinner /> : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {groups.map(([g, lv]) => (
+            <Link key={g} to={`/hoc-thu?mon=${encodeURIComponent(g)}`} className="chunk group flex items-center gap-3 p-4 transition hover:-translate-y-0.5 hover:border-ink/40">
+              <GroupEmoji group={g} size={36} />
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-lg font-bold group-hover:text-accent">{g}</p>
+                <p className="truncate text-xs text-ink-soft">{LEVELS.filter((l) => lv.has(l.id)).map((l) => l.label).join(" · ") || "Mọi khoá"}</p>
+              </div>
+              <ArrowRight size={16} className="text-ink-soft group-hover:text-accent" />
+            </Link>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function JourneySection({ n }) {
   const steps = [
     { n: "1–4", t: "Làm quen", d: "Học kiến thức nền, làm bài nhỏ mỗi buổi.", cp: false },
@@ -191,7 +218,7 @@ function JourneySection({ n }) {
   ];
   return (
     <section id="journey" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle n={n} kicker="Một khoá học" title="Lộ trình checkpoint" desc="4 mốc chính. Buổi học thử có đề riêng, mở ngay trong buổi." />
+      <SectionTitle n={n} kicker="Một khoá học" title="Lộ trình checkpoint" desc="3 mốc kiểm tra. Đề tự mở đúng ngày của buổi kiểm tra." />
       <div className="relative">
         {/* đường thời gian: ngang trên máy tính, dọc trên điện thoại */}
         <div className="absolute left-[21px] top-2 bottom-2 w-px bg-line md:left-0 md:right-0 md:top-[21px] md:bottom-auto md:h-px md:w-auto" />
@@ -292,11 +319,13 @@ function FaqSection({ faq, n }) {
   );
 }
 
+export { SectionTitle };
 export function HomeView({ site, classes, resources, loading, preview }) {
   const visible = site.sections.filter((s) => s.visible && (s.id !== "resources" || resources.length));
   const num = (id) => String(visible.findIndex((s) => s.id === id) + 1).padStart(2, "0");
   const render = {
     classes: () => <ClassesSection classes={classes} loading={loading} preview={preview} n={num("classes")} />,
+    trial: () => <TrialSection n={num("trial")} />,
     journey: () => <JourneySection n={num("journey")} />,
     resources: () => <ResourcesSection resources={resources} n={num("resources")} />,
     selfstudy: () => <SelfStudySection data={site.selfStudy} n={num("selfstudy")} />,

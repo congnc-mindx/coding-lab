@@ -38,18 +38,6 @@ match /hubClasses/{classId} {
     allow update, delete: if isHubOwner();
   }
 
-  // Số lần rời trang khi làm đề (chống gian lận): học sinh chỉ ghi tăng, chỉ quản trị đọc.
-  match /flags/{flagId} {
-    allow read, delete: if isHubOwner();
-    allow create, update: if request.resource.data.keys().hasOnly(["studentKey", "checkpoint", "count", "at"])
-      && request.resource.data.count is int && request.resource.data.count >= 1 && request.resource.data.count <= 500
-      && request.resource.data.checkpoint in ["s5", "s9", "s14", "trial"]
-      && request.resource.data.studentKey is string && request.resource.data.studentKey.size() <= 60
-      && flagId == request.resource.data.studentKey + "_" + request.resource.data.checkpoint
-      && request.resource.data.at == request.time
-      && (resource == null || request.resource.data.count >= resource.data.count);
-  }
-
   // Bài nộp: học sinh nộp 1 lần (không sửa được), chỉ quản trị xem / chấm / xoá để cho làm lại.
   match /submissions/{subId} {
     allow read, update, delete: if isHubOwner();
@@ -57,21 +45,38 @@ match /hubClasses/{classId} {
       && subId == request.resource.data.studentKey + "_" + request.resource.data.checkpoint
       && request.resource.data.studentKey is string && request.resource.data.studentKey.size() <= 60
       && request.resource.data.name is string && request.resource.data.name.size() <= 40
-      && request.resource.data.checkpoint in ["s5", "s9", "s14", "trial"]
+      && request.resource.data.checkpoint in ["s5", "s9", "s14"]
       && request.resource.data.answers is map && request.resource.data.answers.size() <= 80
       && request.resource.data.leaves is int && request.resource.data.submittedAt == request.time;
   }
 
   match /papers/{checkpoint} {
-    // Đề đã giao: học sinh chỉ đọc được khi đề đang mở.
-    allow read: if isHubOwner() || resource.data.open == true;
+    // Đề đã giao: học sinh đọc được khi quản trị bật "Mở ngay" hoặc đang trong ngày buổi kiểm tra.
+    allow read: if isHubOwner() || resource.data.open == true
+      || (resource.data.openAt is timestamp && request.time >= resource.data.openAt && request.time < resource.data.closeAt);
     allow write: if isHubOwner();
   }
 }
 
+// Đề học thử: công khai (đã bỏ đáp án), không gắn với lớp.
+match /hubTrialPapers/{examId} {
+  allow read: if true;
+  allow write: if isHubOwner();
+}
+
+// Bài nộp học thử: ai cũng nộp được, chỉ quản trị xem / chấm / xoá.
+match /hubTrialSubs/{subId} {
+  allow read, update, delete: if isHubOwner();
+  allow create: if request.resource.data.keys().hasOnly(["examId", "title", "group", "name", "answers", "leaves", "durationSec", "submittedAt"])
+    && request.resource.data.examId is string && exists(/databases/$(database)/documents/hubTrialPapers/$(request.resource.data.examId))
+    && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
+    && request.resource.data.answers is map && request.resource.data.answers.size() <= 80
+    && request.resource.data.leaves is int && request.resource.data.submittedAt == request.time;
+}
+
 match /hubEvents/{eventId} {
   allow create: if request.resource.data.keys().hasOnly(["type", "classId", "checkpoint", "at"])
-    && request.resource.data.type in ["view_class", "open_paper", "click_slides", "click_product", "click_resource", "search"]
+    && request.resource.data.type in ["view_class", "open_paper", "open_trial", "click_slides", "click_product", "click_resource", "search"]
     && request.resource.data.classId is string && request.resource.data.classId.size() < 120
     && request.resource.data.checkpoint is string && request.resource.data.checkpoint.size() < 20
     && request.resource.data.at == request.time;

@@ -9,6 +9,7 @@ import { CHECKPOINTS, DIFFICULTIES, EVENT_LABELS, LEVELS, STRENGTHS, difficultyO
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { useAdmin } from "./AdminApp";
 import { isActive, isVisible } from "../../lib/visibility";
+import { isOpenNow } from "../../lib/assign";
 import { Seg, Stat } from "./ui";
 import Spinner from "../../components/Spinner";
 
@@ -42,7 +43,7 @@ export default function Dashboard({ onSync, syncing }) {
         const a = c.assignments?.[cp.id];
         const gap = cp.session - p.session;
         if (gap >= 0 && gap <= 1 && !a?.examId) out.push({ c, cp, kind: "missing", when: dateOfSession(c, cp.session) });
-        else if (gap === 0 && a?.examId && !a.open) out.push({ c, cp, kind: "closed", when: dateOfSession(c, cp.session) });
+        else if (gap === 0 && a?.examId && !isOpenNow(a) && !a.openAt) out.push({ c, cp, kind: "closed", when: dateOfSession(c, cp.session) });
       });
     });
     return out.sort((a, b) => (a.when || 0) - (b.when || 0));
@@ -71,9 +72,9 @@ export default function Dashboard({ onSync, syncing }) {
   const diffUse = DIFFICULTIES.map((d) => ({ name: d.label, value: 0, color: d.color }));
   classes.forEach((c) => Object.values(c.assignments || {}).forEach((a) => { const e = examById[a.examId]; if (e) diffUse.find((x) => x.name === difficultyOf(e.difficulty).label).value++; }));
 
-  const coverage = CHECKPOINTS.map((cp) => {
+  const coverage = CHECKPOINTS.filter((cp) => cp.id !== "trial").map((cp) => {
     const assigned = classes.filter((c) => c.assignments?.[cp.id]?.examId).length;
-    const open = classes.filter((c) => c.assignments?.[cp.id]?.open).length;
+    const open = classes.filter((c) => isOpenNow(c.assignments?.[cp.id])).length;
     return { name: cp.label, "Đã giao": assigned, "Đang mở": open };
   });
 

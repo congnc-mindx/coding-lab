@@ -32,7 +32,7 @@ const demoApi = {
   saveSite: (site) => { demo.site = site; saveDemo(); return wait(true); },
   listPublicClasses: () => wait(Object.values(demo.classes).map(fixClass).filter(isVisible)),
   getPublicClass: (id) => wait(isVisible(demo.classes[id]) ? demo.classes[id] : null),
-  getPaper: (classId, cp) => { const p = demo.papers[`${classId}/${cp}`]; return wait(p?.open ? p : null); },
+  getPaper: (classId, cp) => { const p = demo.papers[`${classId}/${cp}`]; return wait(paperOpen(p) ? p : null); },
   listResources: () => wait(Object.values(demo.resources)),
   getPresets: () => wait(demo.presets || {}),
   savePresets: (byCode) => { demo.presets = byCode; saveDemo(); return wait(true); },
@@ -67,14 +67,14 @@ const demoApi = {
   saveClass: (id, patch) => { demo.classes[id] = { ...(demo.classes[id] || {}), ...patch, id, updatedAt: now() }; saveDemo(); return wait(demo.classes[id]); },
   bulkUpdateClasses: (ids, patch) => { ids.forEach((id) => { if (demo.classes[id]) demo.classes[id] = { ...demo.classes[id], ...patch, updatedAt: now() }; }); saveDemo(); return wait(true); },
   deleteClass: (id) => { delete demo.classes[id]; Object.keys(demo.papers).filter((k) => k.startsWith(`${id}/`)).forEach((k) => delete demo.papers[k]); saveDemo(); return wait(true); },
-  setAssignment: (classId, cp, exam, open) => {
+  setAssignment: (classId, cp, exam, open, meta = {}) => {
     const cls = demo.classes[classId];
     if (!cls) return wait(false);
     cls.assignments = { ...(cls.assignments || {}) };
-    if (!exam) { delete cls.assignments[cp]; delete demo.papers[`${classId}/${cp}`]; }
+    if (!exam) { if (meta.mode === "none") cls.assignments[cp] = { mode: "none" }; else delete cls.assignments[cp]; delete demo.papers[`${classId}/${cp}`]; }
     else {
-      cls.assignments[cp] = { examId: exam.id, open: !!open };
-      demo.papers[`${classId}/${cp}`] = paperOf(exam, open);
+      cls.assignments[cp] = { examId: exam.id, open: !!open, mode: meta.mode || "auto", openAt: meta.openAt || null, closeAt: meta.closeAt || null, ver: exam.updatedAt || 0 };
+      demo.papers[`${classId}/${cp}`] = paperOf(exam, open, meta);
     }
     cls.updatedAt = now(); saveDemo(); return wait(cls);
   },
@@ -83,11 +83,19 @@ const demoApi = {
     const id = exam.id || uid();
     demo.exams[id] = { ...exam, id, updatedAt: now() };
     Object.values(demo.classes).forEach((c) => Object.entries(c.assignments || {}).forEach(([cp, a]) => {
-      if (a.examId === id) demo.papers[`${c.id}/${cp}`] = paperOf(demo.exams[id], a.open);
+      if (a.examId === id) demo.papers[`${c.id}/${cp}`] = paperOf(demo.exams[id], a.open, a);
     }));
+    demo.trialPapers ||= {};
+    if (demo.exams[id].checkpoint === "trial") demo.trialPapers[id] = trialPaperOf(demo.exams[id]); else delete demo.trialPapers[id];
     saveDemo(); return wait(demo.exams[id]);
   },
-  deleteExam: (id) => { delete demo.exams[id]; saveDemo(); return wait(true); },
+  deleteExam: (id) => { delete demo.exams[id]; delete demo.trialPapers?.[id]; saveDemo(); return wait(true); },
+  listTrialPapers: () => { demo.trialPapers ||= Object.fromEntries(Object.values(demo.exams).filter((e) => e.checkpoint === "trial").map((e) => [e.id, trialPaperOf(e)])); return wait(Object.values(demo.trialPapers)); },
+  getTrialPaper: (id) => { const e = demo.exams[id]; return wait(e && e.checkpoint === "trial" ? trialPaperOf(e) : null); },
+  submitTrial: (sub) => { demo.trialSubs ||= {}; const id = uid(); demo.trialSubs[id] = { ...sub, id, submittedAt: now() }; saveDemo(); return wait(true); },
+  listTrialSubs: () => wait(Object.values(demo.trialSubs || {})),
+  saveTrialGrade: (id, grade) => { if (demo.trialSubs?.[id]) demo.trialSubs[id].grade = grade; saveDemo(); return wait(true); },
+  deleteTrialSub: (id) => { delete demo.trialSubs?.[id]; saveDemo(); return wait(true); },
   saveResource: (r) => { const id = r.id || uid(); demo.resources[id] = { ...r, id }; saveDemo(); return wait(demo.resources[id]); },
   deleteResource: (id) => { delete demo.resources[id]; saveDemo(); return wait(true); },
   listEvents: (days = 30) => { const from = now() - days * 86400000; return wait(demo.events.filter((e) => e.at >= from)); },
@@ -95,9 +103,9 @@ const demoApi = {
   resetDemo: () => { localStorage.removeItem(KEY); demo = loadDemo(); return wait(true); },
 };
 
-function paperOf(exam, open) {
+function paperOf(exam, open, meta = {}) {
   return {
-    examId: exam.id, open: !!open, title: exam.title || "", content: stripAnswers(exam.content || ""),
+    examId: exam.id, open: !!open, openAt: meta.openAt || null, closeAt: meta.closeAt || null, title: exam.title || "", content: stripAnswers(exam.content || ""),
     attachmentUrl: exam.attachmentUrl || "", durationMin: Number(exam.durationMin) || 0,
     group: exam.group || "", level: exam.level || "", checkpoint: exam.checkpoint || "", updatedAt: now(),
   };
@@ -129,13 +137,13 @@ const fireApi = {
     try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() && isVisible(snap(s)) ? snap(s) : null; } catch { return null; }
   },
   async getPaper(classId, cp) {
-    try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() && s.data().open ? s.data() : null; } catch { return null; }
+    try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); const p = s.exists() ? unTs(s.data()) : null; return paperOpen(p) ? p : null; } catch { return null; }
   },
   async listResources() { const s = await getDocs(collection(db, "hubResources")); return s.docs.map(snap); },
   async getPresets() { try { const s = await getDoc(doc(db, "hubSite", "presets")); return s.exists() ? s.data().byCode || {} : {}; } catch { return {}; } },
   async savePresets(byCode) { await setDoc(doc(db, "hubSite", "presets"), { byCode: clean(byCode) }); return true; },
   async getClassRaw(id) { try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() ? snap(s) : null; } catch { return null; } },
-  async getPaperRaw(classId, cp) { try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() ? s.data() : null; } catch { return null; } },
+  async getPaperRaw(classId, cp) { try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() ? unTs(s.data()) : null; } catch { return null; } },
   async listStudents(classId) { try { const s = await getDocs(collection(db, "hubClasses", classId, "students")); return sortStudents(s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: toMs(d.data().createdAt) }))); } catch { return []; } },
   async registerStudent(classId, name, key, order) {
     try { await setDoc(doc(db, "hubClasses", classId, "students", key), { name, nameKey: key, order, createdAt: serverTimestamp() }); return { id: key, name, order }; }
@@ -179,12 +187,16 @@ const fireApi = {
     b.delete(doc(db, "hubClasses", id));
     await b.commit(); return true;
   },
-  async setAssignment(classId, cp, exam, open) {
+  async setAssignment(classId, cp, exam, open, meta = {}) {
     const b = writeBatch(db);
     const cRef = doc(db, "hubClasses", classId);
     const pRef = doc(db, "hubClasses", classId, "papers", cp);
-    if (!exam) { b.set(cRef, { assignments: { [cp]: deleteField() }, updatedAt: now() }, { merge: true }); b.delete(pRef); }
-    else { b.set(cRef, { assignments: { [cp]: { examId: exam.id, open: !!open } }, updatedAt: now() }, { merge: true }); b.set(pRef, paperOf(exam, open)); }
+    if (!exam) { b.set(cRef, { assignments: { [cp]: meta.mode === "none" ? { mode: "none" } : deleteField() }, updatedAt: now() }, { merge: true }); b.delete(pRef); }
+    else {
+      const a = { examId: exam.id, open: !!open, mode: meta.mode || "auto", openAt: meta.openAt || null, closeAt: meta.closeAt || null, ver: exam.updatedAt || 0 };
+      b.set(cRef, { assignments: { [cp]: a }, updatedAt: now() }, { merge: true });
+      b.set(pRef, withTs(paperOf(exam, open, meta)));
+    }
     await b.commit(); return true;
   },
   async listExams() { const s = await getDocs(collection(db, "hubExams")); return s.docs.map(snap); },
@@ -194,11 +206,18 @@ const fireApi = {
     const b = writeBatch(db);
     b.set(doc(db, "hubExams", id), data);
     classes.forEach((c) => Object.entries(c.assignments || {}).forEach(([cp, a]) => {
-      if (a?.examId === id) b.set(doc(db, "hubClasses", c.id, "papers", cp), paperOf(data, a.open));
+      if (a?.examId === id) b.set(doc(db, "hubClasses", c.id, "papers", cp), withTs(paperOf(data, a.open, a)));
     }));
+    if (data.checkpoint === "trial") b.set(doc(db, "hubTrialPapers", id), trialPaperOf(data)); else b.delete(doc(db, "hubTrialPapers", id));
     await b.commit(); return data;
   },
-  async deleteExam(id) { await deleteDoc(doc(db, "hubExams", id)); return true; },
+  async deleteExam(id) { const b = writeBatch(db); b.delete(doc(db, "hubExams", id)); b.delete(doc(db, "hubTrialPapers", id)); await b.commit(); return true; },
+  async listTrialPapers() { try { const s = await getDocs(collection(db, "hubTrialPapers")); return s.docs.map((d) => d.data()); } catch { return []; } },
+  async getTrialPaper(id) { try { const s = await getDoc(doc(db, "hubTrialPapers", id)); return s.exists() ? s.data() : null; } catch { return null; } },
+  async submitTrial(sub) { await addDoc(collection(db, "hubTrialSubs"), { ...clean(sub), submittedAt: serverTimestamp() }); return true; },
+  async listTrialSubs() { const s = await getDocs(collection(db, "hubTrialSubs")); return s.docs.map((d) => ({ id: d.id, ...d.data(), submittedAt: toMs(d.data().submittedAt) })); },
+  async saveTrialGrade(id, grade) { await setDoc(doc(db, "hubTrialSubs", id), { grade: clean(grade) }, { merge: true }); return true; },
+  async deleteTrialSub(id) { await deleteDoc(doc(db, "hubTrialSubs", id)); return true; },
   async saveResource(r) { const id = r.id || doc(collection(db, "hubResources")).id; await setDoc(doc(db, "hubResources", id), clean({ ...r, id })); return { ...r, id }; },
   async deleteResource(id) { await deleteDoc(doc(db, "hubResources", id)); return true; },
   async listEvents(days = 30) {
@@ -234,6 +253,14 @@ const fireApi = {
 };
 
 function clean(v) { return JSON.parse(JSON.stringify(v)); }
+// Đề mở khi quản trị bật "Mở ngay" hoặc đang trong ngày buổi kiểm tra.
+function paperOpen(p) { if (!p) return false; const t = Date.now(); return !!(p.open || (p.openAt && t >= p.openAt && t < p.closeAt)); }
+const unTs = (p) => ({ ...p, openAt: toMs(p.openAt) || null, closeAt: toMs(p.closeAt) || null });
+const withTs = (p) => ({ ...p, openAt: p.openAt ? Timestamp.fromMillis(p.openAt) : null, closeAt: p.closeAt ? Timestamp.fromMillis(p.closeAt) : null });
+// Bản đề học thử công khai (đã bỏ đáp án và bộ test).
+function trialPaperOf(e) {
+  return { examId: e.id, title: e.title || "", content: stripAnswers(e.content || ""), group: e.group || "", level: e.level || "", difficulty: e.difficulty || "medium", durationMin: Number(e.durationMin) || 0, attachmentUrl: e.attachmentUrl || "", updatedAt: e.updatedAt || now() };
+}
 function sortStudents(list) { return list.sort((a, b) => (a.order || 999) - (b.order || 999) || (a.createdAt || 0) - (b.createdAt || 0)); }
 
 const base = IS_DEMO ? demoApi : fireApi;

@@ -32,6 +32,7 @@ function Nav({ brand }) {
           {links.map(([id, label]) => (
             <button key={id} onClick={() => go(id)} className="hidden rounded-md px-3 py-2 text-sm font-medium text-ink-soft transition hover:text-ink md:block">{label}</button>
           ))}
+          <Link to="/hoc-thu" className={`rounded-md px-3 py-2 text-sm font-medium transition hover:text-ink ${pathname.startsWith("/hoc-thu") ? "text-ink" : "text-ink-soft"}`}>Học thử</Link>
           <button onClick={() => go("classes")} className="btn btn-primary ml-2 py-2 text-sm md:hidden">Tìm lớp</button>
         </div>
       </nav>

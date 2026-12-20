@@ -29,7 +29,7 @@ const SNIPPETS = [
 ];
 
 function ExamEditor({ exam, onClose }) {
-  const { classes, setExams } = useAdmin();
+  const { classes, exams, setExams, reconcileAll } = useAdmin();
   const [f, setF] = useState(exam);
   const [view, setView] = useState("split");
   const [saving, setSaving] = useState(false);
@@ -50,7 +50,8 @@ function ExamEditor({ exam, onClose }) {
     setSaving(true);
     try {
       const saved = await api.saveExam({ ...f, title: f.title.trim(), durationMin: Number(f.durationMin) || 0 }, classes);
-      setExams((l) => (l.some((x) => x.id === saved.id) ? l.map((x) => (x.id === saved.id ? saved : x)) : [...l, saved]));
+      const list = exams.some((x) => x.id === saved.id) ? exams.map((x) => (x.id === saved.id ? saved : x)) : [...exams, saved];
+      setExams(list); reconcileAll(classes, list);
       toast.ok(used.length ? `Đã lưu & cập nhật cho ${used.length} lớp` : "Đã lưu đề"); onClose();
     } catch (e) { toast.err(e.message); }
     setSaving(false);
@@ -70,7 +71,7 @@ function ExamEditor({ exam, onClose }) {
       </div>
       <div className="mt-4 flex flex-wrap gap-5">
         <div><span className="label">Khoá</span><Seg value={f.level} onChange={set("level")} options={LEVELS} /></div>
-        <div><span className="label">Buổi</span><Seg value={f.checkpoint} onChange={set("checkpoint")} options={CHECKPOINTS} /></div>
+        <div><span className="label">Buổi</span><Seg value={f.checkpoint} onChange={set("checkpoint")} options={CHECKPOINTS} />{f.checkpoint === "trial" ? <p className="mt-1 text-xs text-ink-soft">Đề học thử hiện công khai ở mục Học thử, theo môn và khoá. Không gắn với lớp.</p> : <p className="mt-1 text-xs text-ink-soft">Lớp đúng môn, khoá và buổi tự nhận đề có độ khó hợp lực học.</p>}</div>
         <div><span className="label">Độ khó</span><Seg value={f.difficulty} onChange={set("difficulty")} options={DIFFICULTIES} /></div>
       </div>
       <div className="mt-4"><Field label="File đính kèm (tuỳ chọn)" hint="Link Drive tới file mẫu, hình ảnh, project khởi đầu..."><input className="field" placeholder="https://..." value={f.attachmentUrl} onChange={set("attachmentUrl")} /></Field></div>
@@ -102,7 +103,7 @@ function parseExams(text) {
 
 // Nhập đề từ file .json (kéo thả / chọn file) hoặc dán nội dung JSON. Đề trùng id sẽ được cập nhật.
 function ImportBox({ onClose }) {
-  const { classes, exams, setExams } = useAdmin();
+  const { classes, exams, setExams, reconcileAll } = useAdmin();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
@@ -120,7 +121,8 @@ function ImportBox({ onClose }) {
     setBusy(true);
     const saved = [];
     for (const x of list) saved.push(await api.saveExam({ ...BLANK, ...x, id: x.id || undefined }, classes));
-    setExams((l) => { const m = new Map(l.map((e) => [e.id, e])); saved.forEach((e) => m.set(e.id, e)); return [...m.values()]; });
+    const m = new Map(exams.map((e) => [e.id, e])); saved.forEach((e) => m.set(e.id, e)); const list = [...m.values()];
+    setExams(list); reconcileAll(classes, list);
     toast.ok(`Đã nhập ${saved.length} đề`); setBusy(false); onClose();
   };
   return (
@@ -156,7 +158,7 @@ function ImportBox({ onClose }) {
 }
 
 export default function ExamsAdmin() {
-  const { exams, classes, setExams } = useAdmin();
+  const { exams, classes, setExams, reconcileAll } = useAdmin();
   const [edit, setEdit] = useState(null);
   const [importing, setImporting] = useState(false);
   const [q, setQ] = useState("");
@@ -175,9 +177,8 @@ export default function ExamsAdmin() {
     .sort((a, b) => a.group.localeCompare(b.group) || (a.level || "").localeCompare(b.level || "") || a.checkpoint.localeCompare(b.checkpoint) || a.title.localeCompare(b.title));
 
   const del = async (e) => {
-    if (usage[e.id]) return toast.err(`Đề đang giao cho ${usage[e.id]} lớp — gỡ đề ở lớp trước`);
-    if (!(await confirmBox(`Xoá đề “${e.title}”?`))) return;
-    await api.deleteExam(e.id); setExams((l) => l.filter((x) => x.id !== e.id)); toast.ok("Đã xoá đề");
+    if (!(await confirmBox(`Xoá đề “${e.title}”?${usage[e.id] ? ` Đề đang giao cho ${usage[e.id]} lớp, các lớp này sẽ được giao đề khác phù hợp.` : ""}`))) return;
+    await api.deleteExam(e.id); const list = exams.filter((x) => x.id !== e.id); setExams(list); reconcileAll(classes, list); toast.ok("Đã xoá đề");
   };
   const all = (label) => [{ id: "all", label }];
 

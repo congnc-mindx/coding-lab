@@ -32,8 +32,13 @@ const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s %
 
 export default function ExamPage() {
   const params = useParams();
-  const { examId } = params;
+  const { examId, trialId } = params;
   const { data, loading } = useAsync(async () => {
+    if (trialId) {
+      // Học thử: đề công khai, không gắn với lớp nào.
+      const paper = await api.getTrialPaper(trialId);
+      return { cls: { id: "hoc-thu", code: "Học thử", group: paper?.group }, paper, cp: "trial" };
+    }
     if (examId) {
       // Thử đề từ ngân hàng đề (chỉ tài khoản quản trị).
       const exam = await api.getExam(examId);
@@ -41,19 +46,19 @@ export default function ExamPage() {
     }
     const [cls, paper] = await Promise.all([api.getPublicClass(params.id), api.getPaper(params.id, params.cp)]);
     return { cls, paper, cp: params.cp };
-  }, [examId, params.id, params.cp]);
-  const id = examId ? `thu-${examId}` : params.id;
+  }, [examId, trialId, params.id, params.cp]);
+  const id = trialId ? `trial-${trialId}` : examId ? `thu-${examId}` : params.id;
   const cp = data?.cp || params.cp || "s5";
   const meta = checkpointOf(cp);
-  const back = examId ? "/admin/de" : `/lop/${id}`;
+  const back = trialId ? "/hoc-thu" : examId ? "/admin/de" : `/lop/${id}`;
   const startKey = `lm-start:${id}:${cp}`;
   const [started, setStarted] = useState(() => !!sessionStorage.getItem(startKey));
   const [size, setSize] = useState(1);
-  const [student, setStudent] = useState(() => { try { return JSON.parse(localStorage.getItem(`lm-ans:${params.id}:${params.cp}`) || "{}").__name || ""; } catch { return ""; } });
+  const [student, setStudent] = useState(() => { try { return JSON.parse(localStorage.getItem(`lm-ans:${trialId ? `trial-${trialId}` : params.id}:${trialId ? "trial" : params.cp}`) || "{}").__name || ""; } catch { return ""; } });
   const [focus, setFocus] = useState(false);
   const left = useTimer(`lm-end:${id}:${cp}`, data?.paper?.durationMin, started);
 
-  useEffect(() => { if (data?.paper && !examId) track("open_paper", id, cp); }, [data?.paper, id, cp, examId]);
+  useEffect(() => { if (data?.paper && !examId) track(trialId ? "open_trial" : "open_paper", trialId || id, cp); }, [data?.paper, id, cp, examId, trialId]);
   // Số lần rời trang chỉ gửi kèm bài nộp (xem ở Quản trị → Bài nộp & điểm).
   const guard = useExamGuard(`lm-leave:${id}:${cp}`, started && !!data?.paper);
   useEffect(() => {
@@ -65,6 +70,7 @@ export default function ExamPage() {
   if (loading) return <div className="py-24"><Spinner label="Đang mở đề..." /></div>;
   const { cls, paper } = data || {};
   if (!cls || !meta) return <NotFound />;
+  if (!paper && trialId) return <NotFound />;
   if (!paper) return (
     <div className="mx-auto grid max-w-lg place-items-center px-5 py-20 text-center">
       <div className="grid h-16 w-16 place-items-center rounded-full bg-cream text-ink-soft"><Lock size={26} /></div>
@@ -94,10 +100,10 @@ export default function ExamPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-5 pt-6">
-      <Link to={back} className="no-print inline-flex items-center gap-1.5 font-mono text-sm text-ink-soft hover:text-ink"><ArrowLeft size={15} /> {examId ? "ngân hàng đề" : `lớp ${cls.code.toLowerCase()}`}</Link>
+      <Link to={back} className="no-print inline-flex items-center gap-1.5 font-mono text-sm text-ink-soft hover:text-ink"><ArrowLeft size={15} /> {trialId ? "đề học thử" : examId ? "ngân hàng đề" : `lớp ${cls.code.toLowerCase()}`}</Link>
       <div className="mt-2 flex flex-wrap items-end gap-3">
         <div className="flex-1">
-          <p className="kicker">{meta.label} · {cls.code}{paper.durationMin ? ` · ${paper.durationMin} phút` : ""}</p>
+          <p className="kicker">{trialId ? `Học thử · ${paper.group}` : `${meta.label} · ${cls.code}`}{paper.durationMin ? ` · ${paper.durationMin} phút` : ""}</p>
           <h1 className="mt-3 font-display text-3xl font-extrabold leading-tight sm:text-4xl">{paper.title}</h1>
         </div>
       </div>
@@ -124,7 +130,7 @@ export default function ExamPage() {
               </div>
               <div>
                 <h2 className="mb-3 font-display text-lg font-bold">Thông tin học sinh</h2>
-                <StudentPicker classId={params.id || id} cp={cp} save={!examId && cp !== "trial"} value={student} onChange={setStudent} />
+                <StudentPicker classId={params.id || id} cp={cp} save={!examId && !trialId} value={student} onChange={setStudent} />
                 <motion.button whileTap={{ scale: 0.98 }} onClick={start} disabled={!student} className="btn btn-sun mt-5 w-full py-3 text-base">
                   <Rocket size={17} /> Bắt đầu làm bài
                 </motion.button>
@@ -152,7 +158,7 @@ export default function ExamPage() {
             <article onCopy={(e) => e.preventDefault()} onCut={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()} className={`select-none [&_input]:select-text [&_textarea]:select-text ${quiz ? "mt-4" : "chunk mt-4 p-6 sm:p-9"}`} style={{ fontSize: `${size}rem` }}>
               {quiz ? <QuizSheet quiz={quiz} storeKey={`lm-ans:${id}:${cp}`} title={paper.title} classCode={cls.code} fixedName={student} leaves={guard.count}
                 canRun={["Python", "Computer Science"].includes(paper.group || cls.group)}
-                onSubmit={examId ? null : (answers) => api.submitExam(params.id, { studentKey: nameKey(student), name: student, checkpoint: cp, examId: paper.examId || "", answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) })} /> : <Markdown>{paper.content}</Markdown>}
+                onSubmit={examId ? null : trialId ? (answers) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) }) : (answers) => api.submitExam(params.id, { studentKey: nameKey(student), name: student, checkpoint: cp, examId: paper.examId || "", answers, leaves: guard.count, durationSec: Math.round((Date.now() - (Number(sessionStorage.getItem(startKey + ":t")) || Date.now())) / 1000) })} /> : <Markdown>{paper.content}</Markdown>}
               {paper.attachmentUrl && (
                 <a href={paper.attachmentUrl} target="_blank" rel="noreferrer" className="btn btn-mint no-print mt-6"><FileDown size={18} /> Tải file đính kèm</a>
               )}

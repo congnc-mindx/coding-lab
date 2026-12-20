@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { ArrowUpRight, Check, Lock } from "lucide-react";
-import { CHECKPOINTS, groupStyle } from "../lib/constants";
+import { CLASS_CHECKPOINTS, groupStyle } from "../lib/constants";
 import { estimateSession } from "../lib/progress";
 import { GroupEmoji, LevelPill } from "./Badges";
 import { rise } from "./Reveal";
-import { isStarted, isVisible } from "../lib/visibility";
+import { isOpenNow } from "../lib/assign";
 
 const WD = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 export const scheduleText = (c) => [c.weekday != null && c.weekday !== "" ? WD[Number(c.weekday)] : "", c.startTime].filter(Boolean).join(" · ");
@@ -37,9 +37,9 @@ export default function ClassCard({ cls, preview }) {
           <div className="mt-1.5 flex justify-between font-mono text-[11px] text-ink-soft">
             <span>{p.finished ? "đã xong khoá" : `buổi ${p.session}/${p.total}`}</span>
             <span className="flex gap-2">
-              {CHECKPOINTS.filter((c) => c.id !== "trial" || cls.assignments?.trial).map((cp) => {
+              {CLASS_CHECKPOINTS.map((cp) => {
                 const a = cls.assignments?.[cp.id];
-                const open = a?.examId && a.open;
+                const open = isOpenNow(a);
                 return (
                   <span key={cp.id} className={`flex items-center gap-0.5 ${open ? "font-semibold text-mint" : ""}`}>
                     {open ? <Check size={11} /> : <Lock size={10} />}{cp.label.replace("Buổi ", "B").replace("Trial", "T")}

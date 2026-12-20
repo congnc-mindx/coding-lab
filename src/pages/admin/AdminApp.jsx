@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NavLink, Route, Routes, Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
@@ -6,6 +6,8 @@ import { BarChart3, ClipboardCheck, Eye, FileText, Layers, LayoutTemplate, LogOu
 import SubmissionsAdmin from "./SubmissionsAdmin";
 import { Modal } from "../../components/ui";
 import { startPreview } from "../../lib/preview";
+import { planAssignments } from "../../lib/assign";
+import { isActive } from "../../lib/visibility";
 import PresetsAdmin from "./PresetsAdmin";
 import { HAS_SALARY, IS_DEMO, isAdminUser } from "../../lib/firebase";
 import { auth, getSalary } from "../../lib/firebaseAuth";
@@ -107,6 +109,25 @@ function Shell({ user, onLogout }) {
   const [menu, setMenu] = useState(false);
   const [askSalary, setAskSalary] = useState(false);
 
+  // Đồng bộ đề đã giao của một lớp với lực học, ngân hàng đề và lịch buổi học.
+  const examsRef = useRef([]);
+  const reconcile = useCallback(async (cls, ex = examsRef.current) => {
+    const plan = planAssignments(cls, ex);
+    if (!plan.length) return cls;
+    const next = { ...cls, assignments: { ...(cls.assignments || {}) } };
+    for (const p of plan) {
+      await api.setAssignment(cls.id, p.cp, p.exam, p.meta?.open, p.meta || { mode: p.mode });
+      if (p.meta) next.assignments[p.cp] = p.meta; else if (p.mode === "none") next.assignments[p.cp] = { mode: "none" }; else delete next.assignments[p.cp];
+    }
+    return next;
+  }, []);
+  const reconcileAll = useCallback(async (list, ex) => {
+    const out = [];
+    for (const c of list) out.push(isActive(c) ? await reconcile(c, ex) : c);
+    setClasses(out); return out;
+  }, [reconcile]);
+  useEffect(() => { examsRef.current = exams; }, [exams]);
+
   const reload = useCallback(async () => {
     try {
       const [c, e, pr] = await Promise.all([api.listAllClasses(), api.listExams(), api.getPresets()]);
@@ -123,7 +144,9 @@ function Shell({ user, onLogout }) {
       for (const ex of missing) added.push(await api.saveExam(ex, c));
       if (added.length) toast.ok(`Đã cập nhật ${added.length} đề có sẵn trong ngân hàng đề`);
       added.forEach((x) => byId.set(x.id, x));
-      setClasses(c.map((x) => (typeof x.hidden === "boolean" ? x : { ...x, hidden: false }))); setExams([...byId.values()]);
+      const allExams = [...byId.values()];
+      examsRef.current = allExams; setExams(allExams);
+      await reconcileAll(c.map((x) => (typeof x.hidden === "boolean" ? x : { ...x, hidden: false })), allExams);
     } catch (er) { toast.err(er.code === "permission-denied" ? `Firestore lop-minh từ chối — UID trong Rules phải là ${auth?.currentUser?.uid || ""}` : er.message); }
     setLoading(false);
   }, []);
@@ -158,7 +181,7 @@ function Shell({ user, onLogout }) {
     setSyncing(false);
   };
 
-  const ctx = { classes, setClasses, exams, setExams, presets, setPresets, reload, loading, user };
+  const ctx = { classes, setClasses, exams, setExams, presets, setPresets, reload, loading, user, reconcile, reconcileAll };
   return (
     <AdminCtx.Provider value={ctx}>
       <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[250px_1fr]">
