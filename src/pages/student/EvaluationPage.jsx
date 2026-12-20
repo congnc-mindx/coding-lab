@@ -23,6 +23,7 @@ const LEVELS_TEXT = [
   { min: 0, name: "Mức hạn chế", range: "1 – 1,5 điểm", d: "Học viên chưa có nhiều kinh nghiệm trong việc ứng dụng công nghệ, còn thiếu tự tin và chủ động trong giao tiếp và thực hành. Học viên cần môi trường học tập phù hợp, lộ trình rõ ràng và người hướng dẫn để truyền cảm hứng." },
 ];
 const levelFor = (t) => LEVELS_TEXT.find((l) => t >= l.min) || LEVELS_TEXT[LEVELS_TEXT.length - 1];
+const ratio = (s) => { const g = (s?.max || 0) - (s?.summary?.pendingMax || 0); return g > 0 ? s.total / g : 0; };
 const fmt = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
 
 // Gợi ý chấm từ kết quả bài làm: tư duy và giải quyết vấn đề theo điểm, các mục khác mặc định khá, giáo viên chỉnh lại.
@@ -38,7 +39,7 @@ function suggest(p) {
 
 function draftComment(a, total) {
   if (!a) return "";
-  const s = a.score; const p = s.max ? s.total / s.max : 0;
+  const s = a.score; const p = ratio(s);
   const parts = [];
   parts.push(`${a.name} hoàn thành bài kiểm tra ${a.group}${a.title ? ` (${a.title})` : ""} với ${fmt(s.total)}/${s.max} điểm.`);
   const c = s.summary?.choice; const pr = s.summary?.practice;
@@ -57,7 +58,7 @@ export default function EvaluationPage() {
   const [pick, setPick] = useState(attempts[0] ? String(attempts[0].at) : "");
   const attempt = attempts.find((a) => String(a.at) === pick) || null;
   const init = (a) => {
-    const marks = a ? suggest(a.score.max ? a.score.total / a.score.max : 0) : SECTIONS.map((s) => s.items.map(() => false));
+    const marks = a ? suggest(ratio(a.score)) : SECTIONS.map((s) => s.items.map(() => false));
     const t = marks.flat().filter(Boolean).length * 0.25;
     return { name: a?.name || "", age: "", teacher: site.maker?.name || "", subject: a?.group || "", marks, comment: draftComment(a, t) };
   };

@@ -48,14 +48,16 @@ async function gradeWith(key, answers) {
   const sc = scoreSubmission(full, { answers, grade: { auto } });
   // Tóm tắt theo phần để viết nhận xét / phiếu đánh giá.
   const part = (f) => { const qs = full.questions.filter(f); return { got: qs.reduce((t, q) => t + (sc.per[q.id] || 0), 0), max: qs.reduce((t, q) => t + pointsOf(q), 0), n: qs.length, right: qs.filter((q) => (sc.per[q.id] || 0) >= pointsOf(q)).length }; };
-  return { ...sc, auto, summary: { choice: part((q) => q.type === "choice"), practice: part((q) => q.type !== "choice") } };
+  const pendingMax = full.questions.filter((q) => sc.per[q.id] === null).reduce((t, q) => t + pointsOf(q), 0);
+  return { ...sc, auto, summary: { choice: part((q) => q.type === "choice"), practice: part((q) => q.type !== "choice"), pendingMax } };
 }
 
 async function gradeTrial(key, answers, examId) {
   const sc = await gradeWith(key, answers);
   if (!sc) return null;
-  Object.keys(sc.per).forEach((k) => { if (sc.per[k] === null) sc.per[k] = 0; });
-  const pct = sc.max ? sc.total / sc.max : 0;
+  // Câu tự luận không có đáp án để "chờ chấm"; so sánh với các bạn khác theo phần đã chấm được.
+  const graded = sc.max - (sc.summary?.pendingMax || 0);
+  const pct = graded ? sc.total / graded : 0;
   const stats = await api.getTrialStats(examId);
   sc.note = noteFor(pct, stats);
   api.addTrialStat(examId, Math.round(pct * 10));

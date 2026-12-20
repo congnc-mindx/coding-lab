@@ -13,6 +13,16 @@ export function gradeChoice(q, answer) {
 // runPython(code, stdinLines, checks) → { out, error, checks: [bool] }
 export async function runTests(q, code, runPython) {
   if (!q.tests?.length || !String(code || "").trim()) return { passed: 0, total: q.tests?.length || 0, details: [] };
+  // Câu tự luận có đáp án (đoán kết quả): so câu trả lời với đáp án, bỏ qua khoảng trắng và hoa/thường.
+  if (q.type === "text") {
+    const details = q.tests.map((t) => {
+      const reasons = [];
+      t.exact.forEach((o) => { if (loose(code) !== loose(o)) reasons.push(`đáp án là “${o}”`); });
+      t.out.forEach((o) => { if (!loose(code).includes(loose(o))) reasons.push(`thiếu “${o}”`); });
+      return { ok: !reasons.length, reasons, out: "", error: null, input: [] };
+    });
+    return { passed: details.filter((d) => d.ok).length, total: details.length, details };
+  }
   const details = [];
   for (const t of q.tests) {
     const reasons = [];

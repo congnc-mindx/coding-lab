@@ -116,7 +116,7 @@ function Question({ q, value, onChange, canRun }) {
           {canRun && <Runner code={value} />}
         </div>
       )}
-      {q.type === "text" && <textarea value={value || ""} onChange={(e) => onChange(e.target.value)} onPaste={blockPaste} onDrop={(e) => e.preventDefault()} rows={3} className="field mt-3" placeholder="Câu trả lời" />}
+      {q.type === "text" && <textarea value={value || ""} onChange={(e) => onChange(e.target.value)} onPaste={blockPaste} onDrop={(e) => e.preventDefault()} rows={3} className="field mt-3" placeholder={/Đoán kết quả/.test(q.prompt) ? "Ghi đúng kết quả chương trình in ra" : "Câu trả lời"} />}
     </section>
   );
 }
@@ -197,7 +197,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
     </div>
   );
   if (done?.at && done.score) {
-    const sc = done.score; const pct = sc.max ? sc.total / sc.max : 0;
+    const sc = done.score; const gm = sc.max - (sc.summary?.pendingMax || 0); const pct = gm ? sc.total / gm : 0;
     return (
       <div className="chunk overflow-hidden">
         <div className="grid gap-6 p-8 sm:grid-cols-[auto_1fr] sm:items-center">
@@ -209,7 +209,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
             <h2 className="font-display text-2xl font-extrabold">{pct >= 0.8 ? "Rất tốt!" : pct >= 0.5 ? "Làm tốt lắm!" : "Cố lên, bạn làm được mà!"}</h2>
             <p className="mt-1 text-ink-soft">{name} · {new Date(done.at).toLocaleString("vi-VN")}</p>
             {sc.note && <p className="mt-2 font-medium">{sc.note}</p>}
-            {sc.pending > 0 && <p className="mt-2 text-sm text-ink-soft">{sc.pending} câu tự luận sẽ được chấm thêm, điểm có thể thay đổi.</p>}
+            {sc.pending > 0 && <p className="mt-2 text-sm text-ink-soft">{sc.pending} câu tự luận{sc.summary?.pendingMax ? ` (${sc.summary.pendingMax} điểm)` : ""} do giáo viên chấm thêm, điểm sẽ tăng nếu làm đúng.</p>}
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-cream"><div className="h-full rounded-full bg-mint" style={{ width: `${Math.round(pct * 100)}%` }} /></div>
           </div>
         </div>
