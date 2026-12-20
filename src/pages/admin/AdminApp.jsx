@@ -120,7 +120,7 @@ function Shell({ user, onLogout }) {
       for (const ex of missing) added.push(await api.saveExam(ex, []));
       if (added.length) toast.ok(`Đã thêm ${added.length} đề có sẵn vào ngân hàng đề`);
       setClasses(c.map((x) => (typeof x.hidden === "boolean" ? x : { ...x, hidden: false }))); setExams([...e, ...added]);
-    } catch (er) { toast.err(er.code === "permission-denied" ? "Không có quyền — kiểm tra Firestore Rules" : er.message); }
+    } catch (er) { toast.err(er.code === "permission-denied" ? `Firestore lop-minh từ chối — UID trong Rules phải là ${auth?.currentUser?.uid || ""}` : er.message); }
     setLoading(false);
   }, []);
   useEffect(() => { reload(); }, [reload]);
@@ -134,7 +134,7 @@ function Shell({ user, onLogout }) {
     } catch (er) {
       if (er.code === "salary/login") setAskSalary(true);
       else if (er.code === "salary/denied") toast.err("Salary Tracker từ chối đọc lớp — kiểm tra VITE_SALARY_OWNER_UID và Rules bên salary-tracker");
-      else if (er.code === "hub/denied") toast.err("Project lop-minh từ chối ghi — kiểm tra OWNER_UID trong Rules lop-minh");
+      else if (er.code === "hub/denied") toast.err(`Firestore lop-minh từ chối — UID trong Rules phải là ${user.uid}`);
       else toast.err(er.message);
     }
     setSyncing(false);
@@ -164,7 +164,7 @@ function Shell({ user, onLogout }) {
             </button>
             <button onClick={() => { startPreview(); window.open("#/", "_blank"); }} className="btn btn-ghost w-full !text-sm" title="Xem trang học sinh, thấy cả lớp ẩn và đề chưa mở"><Eye size={16} /> Xem thử trang học sinh</button>
             <div className="flex items-center gap-2 px-1 pt-1 text-xs text-ink-soft">
-              <span className="flex-1 truncate">{user.email || "demo"}</span>
+              <span className="min-w-0 flex-1"><span className="block truncate">{user.email || "demo"}</span><button type="button" onClick={() => { navigator.clipboard?.writeText(user.uid); toast.ok("Đã sao chép UID"); }} className="block max-w-full truncate font-mono text-[10px] hover:text-ink" title="Bấm để sao chép UID">UID: {user.uid}</button></span>
               <button onClick={onLogout} className="rounded-lg p-1.5 hover:bg-cream" title="Đăng xuất"><LogOut size={16} /></button>
             </div>
           </div>
