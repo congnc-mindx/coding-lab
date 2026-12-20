@@ -95,10 +95,14 @@ const demoApi = {
   deleteExam: (id) => { delete demo.exams[id]; delete demo.trialPapers?.[id]; saveDemo(); return wait(true); },
   listTrialPapers: () => { demo.trialPapers ||= Object.fromEntries(Object.values(demo.exams).filter((e) => e.checkpoint === "trial").map((e) => [e.id, trialPaperOf(e)])); return wait(Object.values(demo.trialPapers)); },
   getTrialPaper: (id) => { const e = demo.exams[id]; return wait(e && e.checkpoint === "trial" ? trialPaperOf(e) : null); },
-  submitTrial: (sub) => { demo.trialSubs ||= {}; const id = uid(); demo.trialSubs[id] = { ...sub, id, submittedAt: now() }; saveDemo(); return wait(true); },
+  submitTrial: (sub) => { demo.trialSubs ||= {}; const id = uid(); demo.trialSubs[id] = { ...sub, id, submittedAt: now() }; saveDemo(); return wait(id); },
   listTrialSubs: () => wait(Object.values(demo.trialSubs || {})),
   saveTrialGrade: (id, grade) => { if (demo.trialSubs?.[id]) demo.trialSubs[id].grade = grade; saveDemo(); return wait(true); },
   deleteTrialSub: (id) => { delete demo.trialSubs?.[id]; saveDemo(); return wait(true); },
+  addComplaint: (c) => { demo.complaints ||= {}; const id = uid(); demo.complaints[id] = { ...c, id, status: "open", at: now() }; saveDemo(); return wait(id); },
+  getComplaint: (id) => wait(demo.complaints?.[id] || null),
+  listComplaints: () => wait(Object.values(demo.complaints || {}).sort((a, b) => b.at - a.at)),
+  resolveComplaint: (id, patch) => { if (demo.complaints?.[id]) Object.assign(demo.complaints[id], patch, { resolvedAt: now() }); saveDemo(); return wait(true); },
   getTrialStats: (id) => wait(demo.trialStats?.[id] || { n: 0, b: {} }),
   addTrialStat: (id, bucket) => { demo.trialStats ||= {}; const s = (demo.trialStats[id] ||= { n: 0, b: {} }); s.n++; s.b[bucket] = (s.b[bucket] || 0) + 1; saveDemo(); return wait(true); },
   saveResource: (r) => { const id = r.id || uid(); demo.resources[id] = { ...r, id }; saveDemo(); return wait(demo.resources[id]); },
@@ -111,7 +115,7 @@ const demoApi = {
 function paperOf(exam, open, meta = {}) {
   return {
     examId: exam.id, open: !!open, openAt: meta.openAt || null, closeAt: meta.closeAt || null, title: exam.title || "", content: stripAnswers(exam.content || ""),
-    attachmentUrl: exam.attachmentUrl || "", durationMin: Number(exam.durationMin) || 0, key: hideKey(exam.content || ""),
+    attachmentUrl: exam.attachmentUrl || "", durationMin: Number(exam.durationMin) || 0, key: hideKey(exam.content || ""), levels: exam.levels || null,
     group: exam.group || "", level: exam.level || "", checkpoint: exam.checkpoint || "", updatedAt: now(),
   };
 }
@@ -230,10 +234,15 @@ const fireApi = {
   async deleteExam(id) { const b = writeBatch(db); b.delete(doc(db, "hubExams", id)); b.delete(doc(db, "hubTrialPapers", id)); await b.commit(); return true; },
   async listTrialPapers() { try { const s = await getDocs(collection(db, "hubTrialPapers")); return s.docs.map((d) => d.data()); } catch { return []; } },
   async getTrialPaper(id) { try { const s = await getDoc(doc(db, "hubTrialPapers", id)); return s.exists() ? s.data() : null; } catch { return null; } },
-  async submitTrial(sub) { await addDoc(collection(db, "hubTrialSubs"), { ...clean(sub), submittedAt: serverTimestamp() }); return true; },
+  async submitTrial(sub) { const ref = await addDoc(collection(db, "hubTrialSubs"), { ...clean(sub), submittedAt: serverTimestamp() }); return ref.id; },
   async listTrialSubs() { const s = await getDocs(collection(db, "hubTrialSubs")); return s.docs.map((d) => ({ id: d.id, ...d.data(), submittedAt: toMs(d.data().submittedAt) })); },
   async saveTrialGrade(id, grade) { await setDoc(doc(db, "hubTrialSubs", id), { grade: clean(grade) }, { merge: true }); return true; },
   async deleteTrialSub(id) { await deleteDoc(doc(db, "hubTrialSubs", id)); return true; },
+  // Khiếu nại chấm điểm: học sinh gửi, quản trị xử lý; học sinh xem lại trạng thái qua mã khiếu nại.
+  async addComplaint(c) { const ref = await addDoc(collection(db, "hubComplaints"), { ...clean(c), status: "open", at: serverTimestamp() }); return ref.id; },
+  async getComplaint(id) { try { const s = await getDoc(doc(db, "hubComplaints", id)); return s.exists() ? { id, ...s.data(), at: toMs(s.data().at) } : null; } catch { return null; } },
+  async listComplaints() { const s = await getDocs(collection(db, "hubComplaints")); return s.docs.map((d) => ({ id: d.id, ...d.data(), at: toMs(d.data().at) })).sort((a, b) => b.at - a.at); },
+  async resolveComplaint(id, patch) { await setDoc(doc(db, "hubComplaints", id), { ...clean(patch), resolvedAt: Date.now() }, { merge: true }); return true; },
   // Thống kê điểm học thử (công khai, chỉ số lượng theo mức điểm 0–10) để so sánh với các bạn đã làm.
   async getTrialStats(id) { try { const s = await getDoc(doc(db, "hubTrialStats", id)); return s.exists() ? { n: s.data().n || 0, b: s.data().b || {} } : { n: 0, b: {} }; } catch { return { n: 0, b: {} }; } },
   async addTrialStat(id, bucket) { try { await setDoc(doc(db, "hubTrialStats", id), { n: increment(1), b: { [String(bucket)]: increment(1) } }, { merge: true }); } catch { /* không chặn */ } return true; },
@@ -281,7 +290,7 @@ export const hideKey = (s) => btoa(unescape(encodeURIComponent(s))).split("").re
 export const showKey = (s) => { try { return decodeURIComponent(escape(atob(String(s).split("").reverse().join("")))); } catch { return ""; } };
 // Bản đề học thử công khai (đã bỏ đáp án và bộ test).
 function trialPaperOf(e) {
-  return { key: hideKey(e.content || ""), examId: e.id, title: e.title || "", content: stripAnswers(e.content || ""), group: e.group || "", level: e.level || "", difficulty: e.difficulty || "medium", durationMin: Number(e.durationMin) || 0, attachmentUrl: e.attachmentUrl || "", updatedAt: e.updatedAt || now() };
+  return { key: hideKey(e.content || ""), levels: e.levels || null, examId: e.id, title: e.title || "", content: stripAnswers(e.content || ""), group: e.group || "", level: e.level || "", difficulty: e.difficulty || "medium", durationMin: Number(e.durationMin) || 0, attachmentUrl: e.attachmentUrl || "", updatedAt: e.updatedAt || now() };
 }
 function sortStudents(list) { return list.sort((a, b) => (a.order || 999) - (b.order || 999) || (a.createdAt || 0) - (b.createdAt || 0)); }
 

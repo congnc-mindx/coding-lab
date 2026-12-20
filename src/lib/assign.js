@@ -20,7 +20,7 @@ export function windowOf(cls, cp) {
 }
 
 // Tăng khi đổi cấu trúc bản đề gửi học sinh (vd. thêm mã chấm tự động) để các lớp được ghi lại đề.
-export const PAPER_VERSION = 2;
+export const PAPER_VERSION = 3;
 
 export const isOpenNow = (a, now = Date.now()) => !!a?.examId && (a.open || (a.openAt && now >= a.openAt && now < a.closeAt));
 

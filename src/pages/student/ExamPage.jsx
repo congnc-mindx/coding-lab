@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { AlarmClock, ArrowLeft, Expand, FileDown, Lock, Minus, Plus, Printer, Rocket, Shrink } from "lucide-react";
@@ -43,7 +43,7 @@ async function gradeWith(key, answers) {
   const auto = {};
   for (const q of full.questions.filter((x) => x.tests?.length)) {
     const r = await runTests(q, answers[q.id], runPython);
-    auto[q.id] = { passed: r.passed, total: r.total, details: r.details.map((d) => ({ ok: d.ok, reasons: d.reasons, out: String(d.out || "").slice(0, 300), error: d.error || null })) };
+    auto[q.id] = { passed: r.passed, total: r.total, details: r.details.map((d) => ({ ok: d.ok, reasons: d.reasons, out: String(d.out || "").slice(0, 300), error: d.error || null, input: d.input || [] })) };
   }
   const sc = scoreSubmission(full, { answers, grade: { auto } });
   // Tóm tắt theo phần để viết nhận xét / phiếu đánh giá.
@@ -61,7 +61,6 @@ async function gradeTrial(key, answers, examId) {
   const stats = await api.getTrialStats(examId);
   sc.note = noteFor(pct, stats);
   api.addTrialStat(examId, Math.round(pct * 10));
-  delete sc.auto;
   return sc;
 }
 
@@ -97,14 +96,18 @@ export default function ExamPage() {
       const exam = await api.getExam(examId);
       return { cls: { id: "thu-de", code: "Thử đề" }, paper: exam && { ...exam, content: stripAnswers(exam.content) }, cp: exam?.checkpoint || "s5" };
     }
-    const [cls, paper] = await Promise.all([api.getPublicClass(params.id), api.getPaper(params.id, params.cp)]);
-    return { cls, paper, cp: params.cp };
+    const [cls, live] = await Promise.all([api.getPublicClass(params.id), api.getPaper(params.id, params.cp)]);
+    // Đã nộp bài: đề hết giờ mở vẫn xem lại được kết quả và đáp án từ bản lưu trên máy.
+    let paper = live;
+    if (!paper && localStorage.getItem(`lm-ans:${params.id}:${params.cp}:done`)) { try { paper = JSON.parse(localStorage.getItem(`lm-paper:${params.id}:${params.cp}`)); } catch { paper = null; } }
+    return { cls: cls || (paper ? { id: params.id, code: paper.classCode || "Lớp", group: paper.group } : null), paper, cp: params.cp };
   }, [examId, trialId, params.id, params.cp]);
   const id = trialId ? `trial-${trialId}` : examId ? `thu-${examId}` : params.id;
   const cp = trialId ? "trial" : data?.cp || params.cp || "s5";
   // Đề theo nhóm (môn robot, buổi 14): mã dạng s14-<nhóm>, vẫn tính là buổi 14.
   const baseCp = String(cp).split("-")[0];
   const meta = checkpointOf(baseCp);
+  const full = useMemo(() => (data?.paper?.key ? parseQuiz(showKey(data.paper.key)) : null), [data?.paper?.key]);
   const back = trialId ? "/hoc-thu" : examId ? "/admin/de" : `/lop/${id}`;
   const startKey = `lm-start:${id}:${cp}`;
   // Đã bắt đầu (tải lại trang giữa chừng) hoặc đã nộp thì vào thẳng bài làm / kết quả.
@@ -228,11 +231,14 @@ export default function ExamPage() {
                 onFinish={() => setFinished(true)}
                 gradeNow={trialId && paper.key ? async (answers) => { const sc = await gradeTrial(paper.key, answers, trialId); if (sc) saveAttempt({ name: student, examId: trialId, title: paper.title, group: paper.group || "", level: paper.level || "", difficulty: paper.difficulty || "", score: sc }); return sc; } : null}
                 after={trialId ? <Link to="/hoc-thu/danh-gia" className="btn btn-ghost">Viết phiếu đánh giá</Link> : null}
-                gradeFirst={!trialId && !examId && paper.key ? (answers) => gradeWith(paper.key, answers) : null}
-                onSubmit={examId ? null : trialId ? (answers) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: secs() }) : async (answers, sc) => {
+                full={full} levels={paper.levels} reviewAt={!trialId && !paper.open && paper.closeAt ? paper.closeAt : null}
+                complaintCtx={examId ? null : trialId ? { kind: "trial", examId: trialId, title: paper.title } : { kind: "class", classId: params.id, classCode: cls.code, subId: `${nameKey(student)}_${baseCp}`, checkpoint: baseCp, examId: paper.examId || "", title: paper.title }}
+                gradeFirst={!examId && paper.key ? (trialId ? async (answers) => { const sc = await gradeTrial(paper.key, answers, trialId); if (sc) saveAttempt({ name: student, examId: trialId, title: paper.title, group: paper.group || "", level: paper.level || "", difficulty: paper.difficulty || "", score: sc }); return sc; } : (answers) => gradeWith(paper.key, answers)) : null}
+                onSubmit={examId ? null : trialId ? (answers, sc) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: secs(), ...(sc ? { grade: { auto: sc.auto, total: sc.total, max: sc.max, pending: sc.pending, by: "auto" } } : {}) }) : async (answers, sc) => {
                   const key = nameKey(student);
                   const grade = sc ? { auto: sc.auto, total: sc.total, max: sc.max, pending: sc.pending, by: "auto" } : null;
                   await api.submitExam(params.id, { studentKey: key, name: student, checkpoint: baseCp, examId: paper.examId || "", answers, leaves: guard.count, durationSec: secs(), ...(grade ? { grade } : {}) });
+                  try { localStorage.setItem(`lm-paper:${params.id}:${params.cp}`, JSON.stringify({ ...paper, classCode: cls.code })); } catch { /* đầy */ }
                   if (sc?.max) api.setStudentScore(params.id, key, baseCp, Math.round((sc.total / sc.max) * 100) / 10);
                 }} /> : <Markdown>{paper.content}</Markdown>}
               {paper.attachmentUrl && (

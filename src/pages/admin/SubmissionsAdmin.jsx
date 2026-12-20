@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Download, Play, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, Copy, Download, Play, RotateCcw, Trash2, X } from "lucide-react";
+import { buildReport } from "../../lib/report";
 import { api } from "../../lib/store";
 import { CLASS_CHECKPOINTS } from "../../lib/constants";
 import { isActive } from "../../lib/visibility";
@@ -15,7 +16,24 @@ import { Drawer, Seg, Select, confirmBox } from "./ui";
 const LETTERS = "ABCDEFGH";
 const fmt = (n) => (Number.isInteger(n) ? n : Number(n).toFixed(2).replace(/\.?0+$/, ""));
 
-function Detail({ sub, quiz, onClose, onSave }) {
+// Đánh giá theo nhóm năng lực + nhận xét phụ huynh (giống màn hình kết quả của học sinh).
+function ReportBox({ quiz, sub, score, auto, levels, title }) {
+  const rep = buildReport(quiz, sub.answers || {}, { ...score, auto }, levels, { name: sub.name, title });
+  return (
+    <section className="chunk p-4">
+      <div className="flex flex-wrap items-center gap-2"><b>Đánh giá</b><span className="rounded-md bg-ink px-2 py-0.5 text-xs font-semibold text-white">{rep.level.name}</span></div>
+      <div className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        {rep.groups.map((g) => <div key={g.name} className="flex justify-between"><span>{g.name}</span><span className="font-mono text-ink-soft">{g.pct === null ? "chờ chấm" : `${fmt(g.got)}/${fmt(g.max - g.pending)}`}</span></div>)}
+      </div>
+      <div className="mt-3 flex items-start gap-2 rounded-lg bg-paper p-3 text-sm">
+        <p className="flex-1">{rep.parentNote}</p>
+        <button type="button" onClick={() => navigator.clipboard?.writeText(rep.parentNote).then(() => toast.ok("Đã chép nhận xét"))} className="shrink-0 text-xs font-semibold text-ink-soft hover:text-ink"><Copy size={13} /></button>
+      </div>
+    </section>
+  );
+}
+
+function Detail({ sub, quiz, levels, title, onClose, onSave }) {
   const [manual, setManual] = useState(sub.grade?.manual || {});
   const [auto, setAuto] = useState(sub.grade?.auto || {});
   const [busy, setBusy] = useState("");
@@ -30,6 +48,7 @@ function Detail({ sub, quiz, onClose, onSave }) {
     <Drawer open onClose={onClose} width="max-w-3xl" title={<span>{sub.name} <span className="font-mono text-sm font-normal text-ink-soft">· {fmt(score.total)}/{score.max}{score.pending ? ` · ${score.pending} câu chờ chấm` : ""}</span></span>}
       footer={<><span className="text-xs text-ink-soft">Rời trang {sub.leaves || 0} lần · làm trong {Math.round((sub.durationSec || 0) / 60)} phút</span><button onClick={onClose} className="btn btn-ghost ml-auto">Đóng</button><button onClick={() => onSave({ manual, auto, total: score.total, max: score.max, pending: score.pending })} className="btn btn-primary"><Check size={15} /> Lưu điểm</button></>}>
       <div className="space-y-3">
+        <ReportBox quiz={quiz} sub={sub} score={score} auto={auto} levels={levels} title={title} />
         {quiz.questions.map((q) => {
           const v = sub.answers?.[q.id];
           const s = score.per[q.id];
@@ -199,7 +218,7 @@ export default function SubmissionsAdmin() {
           </table>
         )}
       </div>
-      {open && quizOf(open) && <Detail key={open.id} sub={open} quiz={quizOf(open)} onClose={() => setOpen(null)} onSave={(g) => save(open, g)} />}
+      {open && quizOf(open) && <Detail key={open.id} sub={open} quiz={quizOf(open)} levels={examById[open.examId]?.levels} title={examById[open.examId]?.title} onClose={() => setOpen(null)} onSave={(g) => save(open, g)} />}
     </div>
   );
 }

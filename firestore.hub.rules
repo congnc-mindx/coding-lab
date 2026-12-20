@@ -73,7 +73,7 @@ match /hubTrialPapers/{examId} {
 // Bài nộp học thử: ai cũng nộp được, chỉ quản trị xem / chấm / xoá.
 match /hubTrialSubs/{subId} {
   allow read, update, delete: if isHubOwner();
-  allow create: if request.resource.data.keys().hasOnly(["examId", "title", "group", "name", "answers", "leaves", "durationSec", "submittedAt"])
+  allow create: if request.resource.data.keys().hasOnly(["examId", "title", "group", "name", "answers", "leaves", "durationSec", "submittedAt", "grade"])
     && request.resource.data.examId is string && exists(/databases/$(database)/documents/hubTrialPapers/$(request.resource.data.examId))
     && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
     && request.resource.data.answers is map && request.resource.data.answers.size() <= 80
@@ -88,6 +88,18 @@ match /hubTrialStats/{examId} {
     && request.resource.data.n == (resource == null ? 0 : resource.data.n) + 1
     && exists(/databases/$(database)/documents/hubTrialPapers/$(examId));
   allow delete: if isHubOwner();
+}
+
+// Khiếu nại chấm điểm: học sinh gửi (mỗi lần 1 câu), xem lại trạng thái bằng mã khiếu nại; quản trị xử lý.
+match /hubComplaints/{id} {
+  allow get: if true;
+  allow list, update, delete: if isHubOwner();
+  allow create: if request.resource.data.keys().hasOnly(["kind", "examId", "title", "classId", "classCode", "subId", "checkpoint", "qid", "qno", "name", "reason", "answer", "got", "max", "status", "at"])
+    && request.resource.data.kind in ["class", "trial"]
+    && request.resource.data.status == "open" && request.resource.data.at == request.time
+    && request.resource.data.reason is string && request.resource.data.reason.size() <= 500
+    && request.resource.data.answer is string && request.resource.data.answer.size() <= 3000
+    && request.resource.data.name is string && request.resource.data.name.size() <= 40;
 }
 
 match /hubEvents/{eventId} {

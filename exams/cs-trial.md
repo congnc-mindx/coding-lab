@@ -2,28 +2,40 @@
 
 Câu viết code: gõ code Python vào ô màu tối, bấm **Chạy thử** để kiểm tra. Câu đoán kết quả: ghi đúng kết quả chương trình in ra. Làm xong bấm **Nộp bài** để xem điểm.
 
-### Câu 1 (1đ)
+### Câu 1 (1đ) [Nền tảng Python]
 Câu lệnh dùng để in nội dung ra màn hình trong Python là:
 - [ ] `show()`
 - [x] `print()`
 - [ ] `output()`
 - [ ] `write()`
 
-### Câu 2 (1đ)
+```solution
+`print()` là hàm in nội dung ra màn hình.
+```
+
+### Câu 2 (1đ) [Nền tảng Python]
 Câu lệnh nào gán đúng giá trị 15 cho biến `age`?
 - [ ] `age := 15`
 - [x] `age = 15`
 - [ ] `15 = age`
 - [ ] `int age = 15`
 
-### Câu 3 (1đ)
+```solution
+Python gán giá trị bằng một dấu `=`: tên biến bên trái, giá trị bên phải.
+```
+
+### Câu 3 (1đ) [Nền tảng Python]
 Hàm dùng để nhập dữ liệu từ bàn phím là:
 - [ ] `scan()`
 - [ ] `read()`
 - [x] `input()`
 - [ ] `enter()`
 
-### Câu 4 (1đ)
+```solution
+`input()` dừng chương trình để người dùng gõ dữ liệu từ bàn phím.
+```
+
+### Câu 4 (1đ) [Nền tảng Python]
 Kết quả của đoạn code sau là gì?
 
 ```python
@@ -35,14 +47,22 @@ print("Hello " + name)
 - [x] Hello Lan
 - [ ] Báo lỗi
 
-### Câu 5 (2đ) {code}
+```solution
+Phép `+` nối hai chuỗi: `"Hello " + "Lan"` thành `Hello Lan`.
+```
+
+### Câu 5 (2đ) {code} [Nền tảng Python]
 Viết câu lệnh khai báo biến `school` có giá trị `"Marie Curie"`.
 
 ```test
 check: school == "Marie Curie"
 ```
 
-### Câu 6 (2đ) {code}
+```solution
+school = "Marie Curie"
+```
+
+### Câu 6 (2đ) {code} [Nền tảng Python]
 Viết câu lệnh cho phép người dùng nhập tên từ bàn phím và lưu vào biến `name`.
 
 ```test
@@ -51,14 +71,22 @@ check: name == "An"
 has: input(
 ```
 
-### Câu 7 (2đ) {code}
+```solution
+name = input()
+```
+
+### Câu 7 (2đ) {code} [Nền tảng Python]
 Viết câu lệnh in ra màn hình dòng chữ: **Em dang hoc Python**
 
 ```test
 out: Em dang hoc Python
 ```
 
-### Câu 8 (10đ) {code}
+```solution
+print("Em dang hoc Python")
+```
+
+### Câu 8 (10đ) {code} [Nền tảng Python]
 **Bài thực hành nhập/xuất cơ bản.** Viết chương trình:
 
 - yêu cầu người dùng nhập họ tên
@@ -81,7 +109,13 @@ out: Xin chao Lan Anh
 out: hoc sinh truong THCS Gia Lam
 ```
 
-### Câu 9 (2đ) {text}
+```solution
+name = input()
+school = input()
+print("Xin chao " + name + ", hoc sinh truong " + school)
+```
+
+### Câu 9 (2đ) {text} [Đọc hiểu code]
 **Đoán kết quả.** Đoạn code sau in ra gì?
 
 ```python
@@ -94,7 +128,11 @@ print(a + b)
 out= 10
 ```
 
-### Câu 10 (2đ) {text}
+```solution
+**10**. `a + b` là 3 + 7.
+```
+
+### Câu 10 (2đ) {text} [Đọc hiểu code]
 **Đoán kết quả.** Nếu người dùng nhập `An`, đoạn code sau in ra gì?
 
 ```python
@@ -106,7 +144,11 @@ print("Hello " + name)
 out= Hello An
 ```
 
-### Câu 11 (2đ) {text}
+```solution
+**Hello An**. `name` nhận giá trị `An` rồi nối với `"Hello "`.
+```
+
+### Câu 11 (2đ) {text} [Đọc hiểu code]
 **Đoán kết quả.** Đoạn code sau in ra gì?
 
 ```python
@@ -121,7 +163,11 @@ else:
 out= LE
 ```
 
-### Câu 12 (2đ) {text}
+```solution
+**LE**. 5 chia 2 dư 1, điều kiện `x % 2 == 0` sai nên chạy nhánh `else`.
+```
+
+### Câu 12 (2đ) {text} [Đọc hiểu code]
 **Đoán kết quả.** Đoạn code sau in ra gì?
 
 ```python
@@ -135,7 +181,11 @@ print(total)
 out= 6
 ```
 
-### Câu 13 (4đ) {code}
+```solution
+**6**. Vòng lặp chạy với i = 1, 2, 3 nên total = 1 + 2 + 3.
+```
+
+### Câu 13 (4đ) {code} [Đọc hiểu code]
 **Tìm lỗi và viết lại cho đúng.**
 
 ```python
@@ -149,7 +199,12 @@ out: Tuoi cua ban la 12
 not: ==
 ```
 
-### Câu 14 (4đ) {code}
+```solution
+age = input()
+print("Tuoi cua ban la " + age)
+```
+
+### Câu 14 (4đ) {code} [Đọc hiểu code]
 **Tìm lỗi và viết lại cho đúng.**
 
 ```python
@@ -162,7 +217,12 @@ out= Dung
 has: if
 ```
 
-### Câu 15 (4đ) {code}
+```solution
+if 5 > 3:
+    print("Dung")
+```
+
+### Câu 15 (4đ) {code} [Đọc hiểu code]
 **Tìm lỗi và viết lại cho đúng.**
 
 ```python
@@ -175,7 +235,12 @@ in: An
 out: Xin chao An
 ```
 
-### Câu 16 (8đ) {code}
+```solution
+name = input()
+print("Xin chao", name)
+```
+
+### Câu 16 (8đ) {code} [Logic & giải bài toán]
 **Kiểm tra số chẵn/lẻ.** Viết chương trình nhập một số nguyên `n`:
 
 - nếu `n` là số chẵn, in `CHAN`
@@ -195,7 +260,15 @@ in: 13
 out: LE
 ```
 
-### Câu 17 (10đ) {code}
+```solution
+n = int(input())
+if n % 2 == 0:
+    print("CHAN")
+else:
+    print("LE")
+```
+
+### Câu 17 (10đ) {code} [Logic & giải bài toán]
 **Xếp loại học lực.** Viết chương trình nhập điểm trung bình `score`:
 
 - nếu `score >= 8` in `Gioi`
@@ -220,7 +293,20 @@ in: 3
 out: Can co gang
 ```
 
-### Câu 18 (10đ) {code}
+```solution
+score = float(input())
+
+if score >= 8:
+    print("Gioi")
+elif score >= 6.5:
+    print("Kha")
+elif score >= 5:
+    print("Trung binh")
+else:
+    print("Can co gang")
+```
+
+### Câu 18 (10đ) {code} [Logic & giải bài toán]
 **Tính tổng từ 1 đến n.** Viết chương trình nhập số nguyên dương `n`, tính tổng các số từ 1 đến `n`.
 
 ```
@@ -239,7 +325,17 @@ in: 100
 out: 5050
 ```
 
-### Câu 19 (12đ) {code}
+```solution
+n = int(input())
+total = 0
+
+for i in range(1, n + 1):
+    total += i
+
+print(total)
+```
+
+### Câu 19 (12đ) {code} [Logic & giải bài toán]
 **Bài toán danh sách cơ bản.** Cho người dùng nhập 5 số nguyên (mỗi lần nhập 1 số), lưu vào một danh sách. Viết chương trình:
 
 - in ra số lớn nhất trong 5 số đó
@@ -259,12 +355,51 @@ out: -1
 out: 3
 ```
 
-### Câu 20 (10đ) {text}
+```solution
+nums = []
+for i in range(5):
+    x = int(input())
+    nums.append(x)
+
+max_num = nums[0]
+count_even = 0
+
+for num in nums:
+    if num > max_num:
+        max_num = num
+    if num % 2 == 0:
+        count_even += 1
+
+print(max_num)
+print(count_even)
+```
+
+### Câu 20 (10đ) {text} [Tư duy thuật toán]
 **Mô tả cách giải bài toán (không cần viết code).** Hãy mô tả các bước để giải bài toán: *“Nhập 3 số a, b, c. Tìm số lớn nhất trong 3 số đó.”*
 
 Yêu cầu: trình bày theo từng bước, viết rõ cách so sánh.
 
-### Câu 21 (10đ) {text}
+```solution
+Ý đúng cần có:
+
+- Nhập 3 số a, b, c
+- Giả sử a là số lớn nhất ban đầu
+- So sánh b với giá trị lớn nhất hiện tại, nếu b lớn hơn thì cập nhật
+- So sánh tiếp c theo cách tương tự
+- In ra kết quả cuối cùng
+```
+
+### Câu 21 (10đ) {text} [Tư duy thuật toán]
 **Giải thích tư duy làm bài.** Một bạn học sinh nói: *“Để đếm có bao nhiêu số chẵn trong 5 số đã nhập, em sẽ nhìn từng số, nếu số đó chia hết cho 2 thì tăng biến đếm lên 1.”*
 
 Theo em: (1) Cách làm này có đúng không? (2) Vì sao? (3) Hãy mô tả lại bằng lời hoặc giả mã ngắn gọn.
+
+```solution
+Ý đúng cần có:
+
+- Cách làm này là đúng
+- Vì cần duyệt từng số và kiểm tra điều kiện chia hết cho 2
+- Mỗi lần gặp số chẵn thì tăng biến đếm lên 1
+- Sau khi duyệt hết thì in biến đếm
+```
+

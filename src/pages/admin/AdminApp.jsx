@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { NavLink, Route, Routes, Link } from "react-router-dom";
+import { NavLink, Route, Routes, Link, useLocation } from "react-router-dom";
 import { motion } from "motion/react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { BarChart3, ClipboardCheck, Eye, FileText, Layers, LayoutTemplate, LogOut, RefreshCw, School, Menu, X } from "lucide-react";
+import { BarChart3, ClipboardCheck, Eye, FileText, Flag, Layers, LayoutTemplate, LogOut, RefreshCw, School, Menu, X } from "lucide-react";
 import SubmissionsAdmin from "./SubmissionsAdmin";
+import ComplaintsAdmin from "./ComplaintsAdmin";
 import { Modal } from "../../components/ui";
 import { startPreview } from "../../lib/preview";
 import { planAssignments } from "../../lib/assign";
@@ -69,6 +70,7 @@ const NAV = [
   ["/admin", "Báo cáo", BarChart3],
   ["/admin/lop", "Lớp học & giao đề", School],
   ["/admin/bai-nop", "Bài nộp & điểm", ClipboardCheck],
+  ["/admin/khieu-nai", "Khiếu nại", Flag],
   ["/admin/de", "Ngân hàng đề", FileText],
   ["/admin/mau", "Mẫu theo mã lớp", Layers],
   ["/admin/giao-dien", "Giao diện trang", LayoutTemplate],
@@ -107,6 +109,9 @@ function Shell({ user, onLogout }) {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [openComplaints, setOpenComplaints] = useState(0);
+  const { pathname: adminPath } = useLocation();
+  useEffect(() => { if (user) api.listComplaints().then((l) => setOpenComplaints(l.filter((c) => c.status === "open").length)).catch(() => {}); }, [user, adminPath]);
   const [askSalary, setAskSalary] = useState(false);
 
   // Đồng bộ đề đã giao của một lớp với lực học, ngân hàng đề và lịch buổi học.
@@ -194,7 +199,7 @@ function Shell({ user, onLogout }) {
               <NavLink key={to} to={to} end onClick={() => setMenu(false)} className={({ isActive }) => `relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${isActive ? "text-ink" : "text-ink-soft hover:bg-cream"}`}>
                 {({ isActive }) => (<>
                   {isActive && <motion.span layoutId="adm-nav" className="absolute inset-0 rounded-lg bg-paper ring-1 ring-line" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
-                  <Icon size={18} className="relative" /><span className="relative">{label}</span>
+                  <Icon size={18} className="relative" /><span className="relative">{label}</span>{to === "/admin/khieu-nai" && openComplaints > 0 && <span className="relative ml-auto rounded-full bg-coral px-1.5 font-mono text-[11px] font-bold text-white">{openComplaints}</span>}
                 </>)}
               </NavLink>
             ))}
@@ -232,6 +237,7 @@ function Shell({ user, onLogout }) {
                 <Route path="giao-dien" element={<BuilderAdmin />} />
                 <Route path="mau" element={<PresetsAdmin />} />
                 <Route path="bai-nop" element={<SubmissionsAdmin />} />
+                <Route path="khieu-nai" element={<ComplaintsAdmin />} />
               </Routes>
             </div>
           )}

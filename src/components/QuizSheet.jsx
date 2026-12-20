@@ -4,7 +4,8 @@ import { ArrowRight, Check, Download, Loader2, Play, Send } from "lucide-react";
 import Markdown from "./Markdown";
 import { toast } from "./Toaster";
 import { Modal } from "./ui";
-import { runPython, warmUp } from "../lib/pyRunner";
+import Runner from "./CodeRunner";
+import ResultView from "./ResultView";
 import { pointsOf } from "../lib/grading";
 
 const fmtN = (n) => (Number.isInteger(n) ? String(n) : Number(n).toFixed(2).replace(/\.?0+$/, ""));
@@ -39,50 +40,6 @@ function CodeBox({ value, onChange, placeholder }) {
 }
 
 // Chạy thử code Python ngay trên trang (không cần cài gì).
-// Cửa sổ chạy thử kiểu terminal: gặp input() thì hiện ô nhập ngay tại dòng đó, Enter để chạy tiếp.
-function Runner({ code }) {
-  const [res, setRes] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [typed, setTyped] = useState("");
-  const inputs = useRef([]); const seed = useRef(1); const box = useRef(null); const field = useRef(null);
-  useEffect(() => { warmUp(); }, []);
-  const exec = async () => {
-    setBusy(true);
-    const r = await runPython(code, inputs.current, [], 6000, { interactive: true, seed: seed.current });
-    setRes(r); setBusy(false);
-    setTimeout(() => { field.current?.focus(); if (box.current) box.current.scrollTop = box.current.scrollHeight; }, 30);
-  };
-  const run = () => {
-    if (!filled(code)) return toast.err("Viết code trước rồi chạy thử");
-    inputs.current = []; seed.current = Math.floor(Math.random() * 1e6) + 1; setTyped(""); setRes(null); exec();
-  };
-  const send = (e) => { e.preventDefault(); inputs.current = [...inputs.current, typed]; setTyped(""); exec(); };
-  const stop = () => { setRes((r) => r && { ...r, needInput: false, stopped: true }); };
-  const waiting = res?.needInput && !busy;
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
-        <button type="button" onClick={run} disabled={busy} className="btn btn-primary flex-1">{busy && !res ? <><Loader2 size={15} className="animate-spin" /> Đang chạy...</> : <><Play size={15} /> {res ? "Chạy lại" : "Chạy thử"}</>}</button>
-        {waiting && <button type="button" onClick={stop} className="btn btn-ghost">Dừng</button>}
-      </div>
-      <div ref={box} onClick={() => field.current?.focus()} className="min-h-[160px] max-h-80 flex-1 overflow-auto rounded-lg bg-[#16181d] p-3 font-mono text-[13px] leading-relaxed text-[#e6e6e6]">
-        {!res && !busy && <span className="text-white/40">// bấm Chạy thử. Gặp lệnh input() thì gõ ngay tại đây rồi Enter (lần đầu cần vài giây để tải Python)</span>}
-        {!res && busy && <span className="text-white/40">Đang tải Python...</span>}
-        {res && (
-          <pre className="whitespace-pre-wrap break-words">{res.out}{waiting && (
-            <form onSubmit={send} className="inline">
-              <input ref={field} value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus spellCheck={false} aria-label="Nhập dữ liệu"
-                className="inline-block min-w-[6ch] bg-transparent text-[#7ee2b8] caret-[#7ee2b8] outline-none" style={{ width: `${Math.max(6, typed.length + 1)}ch` }} />
-            </form>
-          )}{busy && <Loader2 size={12} className="inline animate-spin text-white/50" />}</pre>
-        )}
-        {res?.error && <pre className="mt-1 whitespace-pre-wrap break-words font-semibold text-[#ff8a80]">{res.error}</pre>}
-        {res && !res.needInput && !busy && !res.error && <p className="mt-2 text-white/40">{res.stopped ? "— đã dừng —" : res.out ? "— chương trình kết thúc —" : "(chương trình không in gì)"}</p>}
-        {waiting && <p className="mt-2 text-[11px] text-white/35">đang chờ nhập · gõ rồi bấm Enter</p>}
-      </div>
-    </div>
-  );
-}
 
 function Question({ q, value, onChange, canRun }) {
   const answered = filled(value);
@@ -125,7 +82,7 @@ function Question({ q, value, onChange, canRun }) {
  * Bài làm: tách Phần 1 (trắc nghiệm) và Phần 2 (thực hành) thành 2 trang, nộp trực tiếp lên hệ thống.
  * onSubmit(answers) → Promise; không truyền onSubmit (thử đề) thì không nộp.
  */
-export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit, gradeNow, gradeFirst, onFinish, after }) {
+export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName, leaves = 0, canRun, onSubmit, gradeNow, gradeFirst, onFinish, after, full, levels, reviewAt, complaintCtx }) {
   const [ans, setAns] = useState(() => load(storeKey));
   const [done, setDone] = useState(() => load(`${storeKey}:done`));
   const [confirm, setConfirm] = useState(false);
@@ -178,9 +135,9 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
       let score = null;
       // Bài kiểm tra của lớp: chấm ngay trên máy rồi nộp kèm điểm (quản trị vẫn chấm lại được).
       if (gradeFirst) { setConfirm(false); setGrading(true); try { score = await gradeFirst(a); } catch { score = null; } }
-      try { await onSubmit(a, score); } finally { if (gradeFirst) setGrading(false); }
-      if (gradeNow) { setConfirm(false); setGrading(true); try { score = await gradeNow(a); } catch { /* chấm sau */ } setGrading(false); }
-      const d = { at: Date.now(), score }; setDone(d); localStorage.setItem(`${storeKey}:done`, JSON.stringify(d));
+      let res; try { res = await onSubmit(a, score); } finally { if (gradeFirst) setGrading(false); }
+      if (gradeNow && !score) { setConfirm(false); setGrading(true); try { score = await gradeNow(a); } catch { /* chấm sau */ } setGrading(false); }
+      const d = { at: Date.now(), score, subId: typeof res === "string" ? res : undefined }; setDone(d); localStorage.setItem(`${storeKey}:done`, JSON.stringify(d));
       toast.ok("Đã nộp bài");
     } catch (e) {
       if (e.code === "submit/exists") { const d = { at: Date.now(), dup: true }; setDone(d); localStorage.setItem(`${storeKey}:done`, JSON.stringify(d)); }
@@ -196,6 +153,15 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
       <p className="mt-1 text-sm text-ink-soft">Máy đang chạy thử code của từng câu, đợi vài giây.</p>
     </div>
   );
+  if (done?.at && done.score && full) {
+    const sc = done.score;
+    return (
+      <ResultView full={full} answers={answers()} score={sc} levels={levels} name={name} title={title} at={done.at}
+        reviewAt={reviewAt} canRun={canRun} storeKey={storeKey} note={sc.note}
+        complaintCtx={complaintCtx ? { ...complaintCtx, ...(done.subId ? { subId: done.subId } : {}) } : null}
+        actions={<><button onClick={download} className="btn btn-ghost"><Download size={15} /> Tải bản sao bài làm</button>{after}{gradeNow && <button onClick={retry} className="btn btn-ghost">Làm lại đề</button>}</>} />
+    );
+  }
   if (done?.at && done.score) {
     const sc = done.score; const gm = sc.max - (sc.summary?.pendingMax || 0); const pct = gm ? sc.total / gm : 0;
     return (
