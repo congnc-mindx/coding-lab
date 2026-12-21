@@ -4,7 +4,7 @@ import { ArrowRight, Check, Download, Loader2, Play, Send } from "lucide-react";
 import Markdown from "./Markdown";
 import { toast } from "./Toaster";
 import { Modal } from "./ui";
-import Runner from "./CodeRunner";
+import CodeIDE from "./CodeIDE";
 import ResultView from "./ResultView";
 import { pointsOf } from "../lib/grading";
 
@@ -15,29 +15,6 @@ const LETTERS = "ABCDEFGH";
 const blockPaste = (e) => { e.preventDefault(); toast.err("Không dán được vào ô trả lời, hãy tự gõ"); };
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const filled = (v) => String(v ?? "").trim() !== "";
-
-function CodeBox({ value, onChange, placeholder }) {
-  const lines = Math.max(10, (value || "").split("\n").length + 1);
-  const onKey = (e) => {
-    if (e.key !== "Tab") return;
-    e.preventDefault();
-    const el = e.currentTarget; const s = el.selectionStart;
-    onChange(value.slice(0, s) + "    " + value.slice(el.selectionEnd));
-    requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = s + 4; });
-  };
-  return (
-    <div className="overflow-hidden rounded-lg bg-ink">
-      <div className="border-b border-white/10 px-3 py-1.5 font-mono text-[11px] text-white/50">bai_lam.py · Tab = 4 dấu cách</div>
-      <div className="flex max-h-[520px] overflow-auto">
-        <div aria-hidden className="select-none py-3 pl-3 pr-2 text-right font-mono text-sm leading-6 text-white/25">
-          {Array.from({ length: lines }, (_, i) => <div key={i}>{i + 1}</div>)}
-        </div>
-        <textarea value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} onPaste={blockPaste} onDrop={(e) => e.preventDefault()} spellCheck={false} autoComplete="off" rows={lines}
-          placeholder={placeholder} className="flex-1 resize-none bg-transparent py-3 pr-3 font-mono text-sm leading-6 text-white caret-sun outline-none placeholder:text-white/30" />
-      </div>
-    </div>
-  );
-}
 
 // Chạy thử code Python ngay trên trang (không cần cài gì).
 
@@ -68,10 +45,7 @@ function Question({ q, value, onChange, canRun }) {
         </div>
       )}
       {q.type === "code" && (
-        <div className={`mt-3 grid gap-3 ${canRun ? "lg:grid-cols-[1.5fr_1fr]" : ""}`}>
-          <CodeBox value={value || ""} onChange={onChange} placeholder="# Viết code ở đây" />
-          {canRun && <Runner code={value} />}
-        </div>
+        <div className="mt-3"><CodeIDE value={value || ""} onChange={onChange} canRun={canRun} onPaste={blockPaste} /></div>
       )}
       {q.type === "text" && <textarea value={value || ""} onChange={(e) => onChange(e.target.value)} onPaste={blockPaste} onDrop={(e) => e.preventDefault()} rows={3} className="field mt-3" placeholder={/Đoán kết quả/.test(q.prompt) ? "Ghi đúng kết quả chương trình in ra" : "Câu trả lời"} />}
     </section>
@@ -241,7 +215,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
       {cur.qs.map((q) => <Question key={q.id} q={q} value={ans[q.id]} onChange={(v) => set(q.id, v)} canRun={canRun} />)}
 
       <div className="chunk no-print flex flex-wrap items-center gap-3 p-4">
-        <p className="min-w-[220px] flex-1 text-sm text-ink-soft"><b className="text-ink">Bài làm tự lưu trên máy này.</b> {missing.length ? `Còn ${missing.length} câu chưa làm.` : "Đã làm hết các câu."}</p>
+        <p className="min-w-[220px] flex-1 text-sm text-ink-soft"><b className="text-ink">Bài làm tự lưu trên máy này.</b></p>
         {cur !== parts[parts.length - 1]
           ? <button onClick={() => go(parts[parts.length - 1].id)} className="btn btn-primary">Sang {parts[parts.length - 1].label.split("·")[1].trim().toLowerCase()} <ArrowRight size={15} /></button>
           : <button onClick={() => setConfirm(true)} className="btn btn-sun"><Send size={15} /> Nộp bài</button>}

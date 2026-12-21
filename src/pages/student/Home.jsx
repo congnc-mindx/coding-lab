@@ -115,13 +115,13 @@ function TrialSection({ n }) {
       {!papers ? <Spinner /> : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {groups.map(([g, lv]) => (
-            <Link key={g} to={`/hoc-thu?mon=${encodeURIComponent(g)}`} className="chunk group flex items-center gap-3 p-4 transition hover:-translate-y-0.5 hover:border-ink/40">
+            <Link key={g} to={`/hoc-thu?mon=${encodeURIComponent(g)}`} className="chunk group flex items-center gap-2.5 p-3.5 transition hover:-translate-y-0.5 hover:border-ink/40">
               <GroupEmoji group={g} size={36} />
               <div className="min-w-0 flex-1">
-                <p className="font-display text-lg font-bold group-hover:text-accent">{g}</p>
+                <p className="truncate whitespace-nowrap font-display text-base font-bold tracking-tight group-hover:text-accent">{g}</p>
                 <p className="truncate text-xs text-ink-soft">{LEVELS.filter((l) => lv.has(l.id)).map((l) => l.label).join(" · ") || "Mọi khoá"}</p>
               </div>
-              <ArrowRight size={16} className="text-ink-soft group-hover:text-accent" />
+              <ArrowRight size={16} className="shrink-0 text-ink-soft group-hover:text-accent" />
             </Link>
           ))}
         </div>

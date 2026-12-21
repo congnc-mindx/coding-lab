@@ -35,7 +35,7 @@ export default function Lobby({ cls, meta, info, back, classId, baseCp, student,
           <div>
             <h2 className="font-display text-lg font-bold">Cách làm bài</h2>
             <ul className="mt-3 space-y-2 text-[15px]">
-              {["Chọn hoặc ghi tên rồi bấm Vào phòng chờ.", "Đề chỉ hiện khi giáo viên bấm Bắt đầu, không cần tải lại trang.", "Đồng hồ chạy từ lúc bắt đầu, cả lớp hết giờ cùng lúc.", "Bài làm mở toàn màn hình. Mỗi lần rời trang đều được ghi lại và gửi kèm bài làm."].map((t, i) => (
+              {["Chọn hoặc ghi tên rồi bấm Vào phòng chờ.", "Đề chỉ hiện khi giáo viên bấm Bắt đầu, không cần tải lại trang.", "Đồng hồ chạy từ lúc bắt đầu, cả lớp hết giờ cùng lúc.", <>Bài làm mở toàn màn hình: <b className="text-coral">mỗi lần rời trang đều được ghi lại.</b></>].map((t, i) => (
                 <li key={i} className="flex gap-3"><span className="w-6 shrink-0 pt-0.5 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</span><span>{t}</span></li>
               ))}
             </ul>

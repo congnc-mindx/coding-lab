@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, BookOpenCheck, Check, ChevronDown, Clock, Copy, Flag, X } from "lucide-react";
+import { motion } from "motion/react";
+import { ArrowLeft, ArrowRight, BookOpenCheck, Check, Clock, Compass, Flag, Lightbulb, Target, Trophy, X } from "lucide-react";
 import Markdown from "./Markdown";
-import Runner from "./CodeRunner";
+import CodeIDE from "./CodeIDE";
 import { Modal } from "./ui";
 import { toast } from "./Toaster";
-import { buildReport } from "../lib/report";
-import { pointsOf } from "../lib/grading";
+import { buildReport, cleanError } from "../lib/report";
 import { api } from "../lib/store";
 
 const LETTERS = "ABCDEFGH";
 const fmt = (n) => (Number.isInteger(n) ? String(n) : Number(n).toFixed(2).replace(/\.?0+$/, ""));
 const blank = (v) => v === undefined || v === null || String(v).trim() === "";
-const code = (s) => "```python\n" + String(s || "").replace(/\s+$/, "") + "\n```";
 
 function Status({ got, max }) {
   if (got === null || got === undefined) return <span className="rounded-md bg-sun/25 px-2 py-0.5 font-mono text-xs font-semibold">chờ chấm</span>;
@@ -20,61 +19,145 @@ function Status({ got, max }) {
 }
 
 // Phần đáp án & hướng dẫn giải của một câu, kèm nút khiếu nại.
-function ReviewItem({ r, answer, complaint, onComplain, canRun }) {
+function ReviewItem({ r, answer, complaint, onComplain, canRun, auto }) {
   const { q } = r;
   const right = q.options?.findIndex((o) => o.correct);
-  const expected = (q.tests || []).filter((t) => t.out.length || t.exact.length);
+  const det = auto?.details || [];
+  const firstErr = det.find((d) => d.error)?.error;
+  const ok = r.got !== null && r.got !== undefined && r.got >= r.max;
   return (
-    <section className="chunk p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-2">
+    <section id={`rv-${q.id}`} className="chunk scroll-mt-28 overflow-hidden">
+      <div className={`flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5 ${ok ? "bg-mint/5" : r.got === null || r.got === undefined ? "bg-sun/5" : "bg-coral/5"}`}>
         <span className="font-display text-lg font-bold">Câu {q.no}</span>
         <Status got={r.got} max={r.max} />
         <span className="ml-auto font-mono text-[11px] uppercase tracking-wide text-ink-soft">{r.skill}</span>
       </div>
-      <div className="mt-2 text-[15px]"><Markdown>{q.prompt}</Markdown></div>
-      <p className={`mt-2 text-sm font-medium ${r.got >= r.max ? "text-[#167a5c]" : "text-ink-soft"}`}>{r.note}</p>
+      <div className="p-4 sm:p-5">
+        <div className="text-[15px]"><Markdown>{q.prompt}</Markdown></div>
+        <p className={`mt-2 text-sm font-semibold ${ok ? "text-[#167a5c]" : "text-ink-soft"}`}>{r.note}</p>
 
-      <div className="mt-3 grid gap-3 lg:grid-cols-2">
-        <div className="min-w-0 rounded-lg border border-line bg-paper p-3">
-          <p className="mb-2 font-mono text-[11px] uppercase tracking-wide text-ink-soft">Bài làm của em</p>
-          {q.type === "choice"
-            ? <p className="text-sm">{blank(answer) ? "Bỏ trống" : <><b>{LETTERS[answer]}.</b> <span className="[&_p]:inline"><Markdown>{q.options[answer]?.text || ""}</Markdown></span></>}</p>
-            : blank(answer) ? <p className="text-sm text-ink-soft">Chưa làm</p>
-            : q.type === "code" ? <div className="text-sm"><Markdown>{code(answer)}</Markdown>{canRun && <div className="mt-2"><Runner code={answer} label="Chạy code của em" /></div>}</div>
-            : <p className="whitespace-pre-wrap text-sm">{answer}</p>}
-        </div>
-        <div className="min-w-0 rounded-lg border border-mint/40 bg-mint/5 p-3">
-          <p className="mb-2 font-mono text-[11px] uppercase tracking-wide text-[#167a5c]">Đáp án & hướng dẫn</p>
-          {q.type === "choice" && <p className="text-sm"><b>{LETTERS[right]}.</b> <span className="[&_p]:inline"><Markdown>{q.options[right]?.text || ""}</Markdown></span></p>}
-          {q.type === "code" && q.solution && <div className="text-sm"><Markdown>{code(q.solution)}</Markdown>{canRun && <div className="mt-2"><Runner code={q.solution} label="Chạy code mẫu" /></div>}</div>}
-          {q.type !== "code" && q.solution && <div className={`text-sm ${q.type === "choice" ? "mt-2 text-ink-soft" : ""}`}><Markdown>{q.solution}</Markdown></div>}
-          {q.type === "text" && !q.solution && expected.length > 0 && <p className="text-sm font-semibold">{expected[0].exact[0] || expected[0].out[0]}</p>}
-          {q.type === "code" && expected.length > 0 && (
-            <div className="mt-2 space-y-1 text-xs">
-              <p className="font-semibold text-ink-soft">Kết quả mong đợi khi chạy thử</p>
-              {expected.slice(0, 4).map((t, i) => (
-                <p key={i} className="font-mono">{t.input.length ? `nhập ${t.input.join(", ")} → ` : ""}in ra {[...t.exact, ...t.out].join(" … ")}</p>
-              ))}
+        {q.type === "choice" && (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {q.options.map((o, i) => {
+              const mine = answer === i; const correct = i === right;
+              return (
+                <div key={i} className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 ${correct ? "border-mint bg-mint/10" : mine ? "border-coral bg-coral/10" : "border-line"}`}>
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-md font-mono text-sm font-semibold ${correct ? "bg-mint text-white" : mine ? "bg-coral text-white" : "bg-cream"}`}>{correct ? <Check size={15} /> : mine ? <X size={15} /> : LETTERS[i]}</span>
+                  <span className="min-w-0 flex-1 text-sm [&_p]:!m-0"><Markdown>{o.text}</Markdown></span>
+                  {mine && <span className="shrink-0 font-mono text-[10px] uppercase text-ink-soft">bạn chọn</span>}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {q.type === "choice" && q.solution && <Explain>{q.solution}</Explain>}
+
+        {q.type === "code" && (
+          <div className="mt-4 space-y-3">
+            {det.length > 0 && <Cases q={q} det={det} />}
+            <CodeIDE canRun={canRun} tabs={[
+              { id: "mine", label: "bai_lam.py · của bạn", code: blank(answer) ? "" : String(answer), error: firstErr },
+              ...(q.solution ? [{ id: "sol", label: "code_mau.py" }].map((t) => ({ ...t, code: q.solution })) : []),
+            ]} />
+          </div>
+        )}
+
+        {q.type === "text" && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border border-line p-3">
+              <p className="mb-1 font-mono text-[11px] uppercase tracking-wide text-ink-soft">Bạn trả lời</p>
+              {blank(answer) ? <p className="text-sm text-ink-soft">Chưa làm</p> : /^https?:\/\//.test(String(answer).trim()) ? <a href={String(answer).trim()} target="_blank" rel="noreferrer" className="break-all text-sm font-semibold underline">{answer}</a> : <p className="whitespace-pre-wrap text-sm">{answer}</p>}
             </div>
-          )}
-          {!q.solution && q.type !== "choice" && !expected.length && <p className="text-sm text-ink-soft">Giáo viên sẽ nhận xét câu này.</p>}
-        </div>
-      </div>
+            <div className="rounded-lg border border-mint/50 bg-mint/5 p-3">
+              <p className="mb-1 font-mono text-[11px] uppercase tracking-wide text-[#167a5c]">Đáp án</p>
+              {(q.tests || [])[0] && ((q.tests[0].exact[0] || q.tests[0].out[0]) ? <p className="text-sm font-semibold">{q.tests[0].exact[0] || q.tests[0].out[0]}</p> : null)}
+              {!q.tests?.length && !q.solution && <p className="text-sm text-ink-soft">Giáo viên sẽ chấm và nhận xét câu này.</p>}
+            </div>
+          </div>
+        )}
+        {q.type === "text" && q.solution && <Explain>{q.solution}</Explain>}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {complaint ? (
-          <span className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ${complaint.status === "accepted" ? "bg-mint/20 text-[#167a5c]" : complaint.status === "rejected" ? "bg-cream text-ink-soft" : "bg-sun/25"}`}>
-            {complaint.status === "accepted" ? <Check size={13} /> : complaint.status === "rejected" ? <X size={13} /> : <Clock size={13} />}
-            {complaint.status === "accepted" ? `Khiếu nại được chấp nhận${typeof complaint.score === "number" ? ` · ${fmt(complaint.score)}/${fmt(r.max)} điểm` : ""}` : complaint.status === "rejected" ? "Khiếu nại chưa được chấp nhận" : "Đã gửi khiếu nại, đang chờ giáo viên"}
-            {complaint.reply ? ` · ${complaint.reply}` : ""}
-          </span>
-        ) : onComplain && !blank(answer) && r.got !== null && r.got !== undefined && r.got < r.max ? (
-          <button type="button" onClick={() => onComplain(r)} className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft hover:text-coral"><Flag size={13} /> Khiếu nại câu này</button>
-        ) : null}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {complaint ? (
+            <span className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ${complaint.status === "accepted" ? "bg-mint/20 text-[#167a5c]" : complaint.status === "rejected" ? "bg-cream text-ink-soft" : "bg-sun/25"}`}>
+              {complaint.status === "accepted" ? <Check size={13} /> : complaint.status === "rejected" ? <X size={13} /> : <Clock size={13} />}
+              {complaint.status === "accepted" ? `Khiếu nại được chấp nhận${typeof complaint.score === "number" ? ` · ${fmt(complaint.score)}/${fmt(r.max)} điểm` : ""}` : complaint.status === "rejected" ? "Khiếu nại chưa được chấp nhận" : "Đã gửi khiếu nại, đang chờ giáo viên"}
+              {complaint.reply ? ` · ${complaint.reply}` : ""}
+            </span>
+          ) : onComplain && !blank(answer) && r.got !== null && r.got !== undefined && r.got < r.max ? (
+            <button type="button" onClick={() => onComplain(r)} className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft hover:text-coral"><Flag size={13} /> Khiếu nại câu này</button>
+          ) : null}
+        </div>
       </div>
     </section>
   );
 }
+
+function Explain({ children }) {
+  return (
+    <div className="mt-3 rounded-lg bg-paper p-3 text-sm">
+      <p className="mb-1 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wide text-ink-soft"><Lightbulb size={13} /> Hướng dẫn giải</p>
+      <Markdown>{children}</Markdown>
+    </div>
+  );
+}
+
+// Bảng các trường hợp thử: nhập gì, cần in ra gì, code của bạn in ra gì.
+function Cases({ q, det }) {
+  const rows = det.map((d, i) => ({ d, t: q.tests[i] || {} })).filter(({ t }) => (t.out?.length || t.exact?.length || t.input?.length));
+  if (!rows.length) return null;
+  const show = (v) => String(v ?? "").trim().split("\n").slice(-3).join(" ⏎ ") || "(không in gì)";
+  return (
+    <div className="overflow-x-auto rounded-lg border border-line">
+      <table className="w-full min-w-[520px] text-sm">
+        <thead className="bg-paper text-left font-mono text-[11px] uppercase tracking-wide text-ink-soft">
+          <tr><th className="w-10 px-3 py-2" /><th className="px-3 py-2">Nhập vào</th><th className="px-3 py-2">Cần in ra</th><th className="px-3 py-2">Code của bạn in ra</th></tr>
+        </thead>
+        <tbody className="divide-y divide-line font-mono text-[13px]">
+          {rows.map(({ d, t }, i) => (
+            <tr key={i} className={d.ok ? "" : "bg-coral/5"}>
+              <td className="px-3 py-2">{d.ok ? <Check size={15} className="text-mint" /> : <X size={15} className="text-coral" />}</td>
+              <td className="px-3 py-2">{t.input?.length ? t.input.join(", ") : "—"}</td>
+              <td className="px-3 py-2">{[...(t.exact || []), ...(t.out || [])].join(" … ") || "—"}</td>
+              <td className={`px-3 py-2 ${d.ok ? "" : "text-coral"}`}>{d.error ? cleanError(d.error) : show(d.out)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// Trang xem đáp án: thay cho trang kết quả (không tải lại trang), nút Quay lại / nút back của trình duyệt đều về kết quả.
+function ReviewPage({ report, answers, auto, status, onComplain, canRun, onBack }) {
+  return (
+    <motion.div initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+      <div className="sticky top-2 z-20 rounded-xl border border-line bg-white/95 p-3 shadow-sm backdrop-blur">
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={onBack} className="btn btn-ghost !px-3 !py-2 text-sm"><ArrowLeft size={15} /> Kết quả</button>
+          <h2 className="min-w-0 flex-1 truncate font-display text-lg font-bold">Đáp án & hướng dẫn giải</h2>
+        </div>
+        <div className="mt-2.5 flex gap-1.5 overflow-x-auto scrollbar-none">
+          {report.per.map((r) => {
+            const ok = r.got !== null && r.got !== undefined && r.got >= r.max; const wait = r.got === null || r.got === undefined;
+            return (
+              <button key={r.q.id} type="button" onClick={() => document.getElementById(`rv-${r.q.id}`)?.scrollIntoView({ behavior: "smooth" })}
+                className={`grid h-8 min-w-8 shrink-0 place-items-center rounded-md px-1.5 font-mono text-xs font-semibold text-white ${ok ? "bg-mint" : wait ? "bg-sun !text-ink" : "bg-coral"}`}>{r.q.no}</button>
+            );
+          })}
+        </div>
+      </div>
+      {report.per.map((r) => <ReviewItem key={r.q.id} r={r} answer={answers?.[r.q.id]} auto={auto?.[r.q.id]} complaint={status[r.q.id]} onComplain={onComplain} canRun={canRun} />)}
+      <div className="flex justify-center pb-4"><button type="button" onClick={onBack} className="btn btn-primary"><ArrowLeft size={16} /> Về trang kết quả</button></div>
+    </motion.div>
+  );
+}
+
+const TIP_STYLE = {
+  good: { icon: Trophy, ring: "bg-mint/15 text-[#167a5c]" },
+  fix: { icon: Target, ring: "bg-coral/15 text-coral" },
+  next: { icon: Compass, ring: "bg-[#2F7DE1]/15 text-[#2F7DE1]" },
+};
 
 /**
  * Kết quả sau khi nộp: điểm, đánh giá theo nhóm năng lực, lời nhắn phụ huynh, đáp án & hướng dẫn giải, khiếu nại.
@@ -82,7 +165,13 @@ function ReviewItem({ r, answer, complaint, onComplain, canRun }) {
  */
 export default function ResultView({ full, answers, score, levels, name, title, at, reviewAt, canRun, complaintCtx, storeKey, headline, note, actions }) {
   const report = useMemo(() => buildReport(full, answers, score, levels, { name, title }), [full, answers, score, levels, name, title]);
-  const [open, setOpen] = useState(false);
+  const [view, setView] = useState("result");
+  useEffect(() => {
+    const onPop = () => setView((v) => (v === "review" ? "result" : v));
+    window.addEventListener("popstate", onPop); return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const openReview = () => { window.history.pushState({ lmReview: 1 }, ""); setView("review"); window.scrollTo({ top: 0 }); };
+  const closeReview = () => { if (window.history.state?.lmReview) window.history.back(); else setView("result"); window.scrollTo({ top: 0 }); };
   const [ask, setAsk] = useState(null);
   const [reason, setReason] = useState("");
   const [sending, setSending] = useState(false);
@@ -107,7 +196,20 @@ export default function ResultView({ full, answers, score, levels, name, title, 
     } catch { toast.err("Chưa gửi được, thử lại sau"); }
     setSending(false);
   };
-  const copy = () => { navigator.clipboard?.writeText(report.parentNote).then(() => toast.ok("Đã chép nhận xét")); };
+  const modal = (
+      <Modal open={!!ask} onClose={() => setAsk(null)} kicker={ask ? `Câu ${ask.q.no} · ${fmt(ask.got || 0)}/${fmt(ask.max)} điểm` : ""} title="Khiếu nại chấm điểm" width="max-w-md"
+        actions={<><button onClick={() => setAsk(null)} className="btn btn-ghost">Huỷ</button><button onClick={send} disabled={sending} className="btn btn-primary">{sending ? "Đang gửi..." : "Gửi khiếu nại"}</button></>}>
+        <p className="text-sm text-ink-soft">Ghi rõ vì sao bạn nghĩ câu này đúng (ví dụ: code chạy đúng với dữ liệu nào). Giáo viên sẽ xem lại.</p>
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={4} maxLength={500} className="field mt-3" placeholder="Lý do khiếu nại…" />
+      </Modal>
+  );
+
+  if (view === "review" && released) return (
+    <>
+      <ReviewPage report={report} answers={answers} auto={score.auto} status={status} onComplain={complaintCtx ? setAsk : null} canRun={canRun} onBack={closeReview} />
+      {modal}
+    </>
+  );
 
   return (
     <div className="space-y-4">
@@ -139,9 +241,22 @@ export default function ResultView({ full, answers, score, levels, name, title, 
               </div>
             ))}
           </div>
-          <div className="mt-5 rounded-lg bg-paper p-4">
-            <div className="flex items-center gap-2"><p className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">Nhận xét gửi phụ huynh</p><button type="button" onClick={copy} className="ml-auto flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-ink"><Copy size={13} /> Chép</button></div>
-            <p className="mt-2 text-[15px] leading-relaxed">{report.parentNote}</p>
+        </div>
+
+        {/* Lời khuyên cho học sinh */}
+        <div className="border-t border-line p-6 sm:p-8">
+          <h3 className="font-display text-lg font-bold">Lời khuyên cho bạn</h3>
+          <div className="mt-4 grid gap-3 md:grid-cols-3">
+            {report.tips.map((t, i) => {
+              const st = TIP_STYLE[t.kind]; const Icon = st.icon;
+              return (
+                <motion.div key={t.kind} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 * i }} className="rounded-xl border border-line bg-white p-4">
+                  <span className={`grid h-9 w-9 place-items-center rounded-lg ${st.ring}`}><Icon size={18} /></span>
+                  <p className="mt-3 font-display text-base font-bold">{t.title}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">{t.text}</p>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
 
@@ -158,24 +273,13 @@ export default function ResultView({ full, answers, score, levels, name, title, 
 
         <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line p-5">
           {released
-            ? <button onClick={() => setOpen(!open)} className="btn btn-primary"><BookOpenCheck size={16} /> {open ? "Ẩn đáp án" : "Xem đáp án & hướng dẫn giải"} <ChevronDown size={15} className={open ? "rotate-180" : ""} /></button>
+            ? <button onClick={openReview} className="btn btn-primary"><BookOpenCheck size={16} /> Xem đáp án & hướng dẫn giải <ArrowRight size={15} /></button>
             : <p className="flex items-center gap-1.5 text-sm text-ink-soft"><Clock size={15} /> Đáp án hiện sau khi kết thúc buổi kiểm tra ({new Date(reviewAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}).</p>}
           {actions}
         </div>
       </div>
 
-      {open && released && (
-        <div className="space-y-3">
-          <p className="flex items-start gap-2 text-sm text-ink-soft"><AlertCircle size={16} className="mt-0.5 shrink-0" /> Đối chiếu bài làm với đáp án. Câu thực hành có thể chạy cả code của em và code mẫu để so sánh. Nếu thấy chấm chưa đúng, bấm “Khiếu nại câu này”.</p>
-          {report.per.map((r) => <ReviewItem key={r.q.id} r={r} answer={answers?.[r.q.id]} complaint={status[r.q.id]} onComplain={complaintCtx ? setAsk : null} canRun={canRun} />)}
-        </div>
-      )}
-
-      <Modal open={!!ask} onClose={() => setAsk(null)} kicker={ask ? `Câu ${ask.q.no} · ${fmt(ask.got || 0)}/${fmt(ask.max)} điểm` : ""} title="Khiếu nại chấm điểm" width="max-w-md"
-        actions={<><button onClick={() => setAsk(null)} className="btn btn-ghost">Huỷ</button><button onClick={send} disabled={sending} className="btn btn-primary">{sending ? "Đang gửi..." : "Gửi khiếu nại"}</button></>}>
-        <p className="text-sm text-ink-soft">Ghi rõ vì sao em nghĩ câu này đúng (ví dụ: code chạy đúng với dữ liệu nào). Giáo viên sẽ xem lại.</p>
-        <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={4} maxLength={500} className="field mt-3" placeholder="Lý do khiếu nại…" />
-      </Modal>
+      {modal}
     </div>
   );
 }

@@ -25,7 +25,11 @@ onmessage = async (e) => {
   } catch (err) {
     const msg = String(err && err.message || err).trim().split("\n");
     if (interactive && /__LMNeed/.test(String(err && err.message || err))) needInput = true;
-    else error = msg.slice(-1)[0];
+    else {
+      // Kèm số dòng bị lỗi (trong code học sinh) để tô đỏ đúng dòng.
+      const lines = [...String(err && err.message || err).matchAll(/File "<exec>", line (\d+)/g)];
+      error = msg.slice(-1)[0] + (lines.length ? ` (line ${lines[lines.length - 1][1]})` : "");
+    }
   }
   try { py.runPython("import sys\nsys.stdout.flush()\nsys.stderr.flush()"); } catch (e) { /* bỏ qua */ }
   const res = [];

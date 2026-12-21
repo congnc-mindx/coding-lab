@@ -216,7 +216,7 @@ function Shell({ user, onLogout }) {
             {HAS_SALARY && salaryOk !== null && (
               <button type="button" onClick={() => !salaryOk && setAskSalary(true)} className="flex w-full items-center gap-2 px-1 text-left font-mono text-[11px] text-ink-soft">
                 <span className={`h-1.5 w-1.5 rounded-full ${salaryOk ? "bg-mint" : "bg-coral"}`} />
-                {salaryOk ? "Salary Tracker: đã kết nối" : "Salary Tracker: bấm để đăng nhập"}
+                {salaryOk ? "Salary Tracker: đã kết nối" : "Salary Tracker: chưa kết nối"}
               </button>
             )}
             <button onClick={() => sync()} disabled={syncing} className="btn btn-sun w-full !text-sm">
