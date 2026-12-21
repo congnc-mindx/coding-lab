@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { Code2, Copy, Download, FileUp, Heading2, Image, List, ListOrdered, Pencil, Plus, Quote, Search, Table, Trash2 } from "lucide-react";
 import { api } from "../../lib/store";
 import { CHECKPOINTS, DIFFICULTIES, LEVELS, SUBJECT_GROUPS, checkpointOf, difficultyOf, levelOf } from "../../lib/constants";
@@ -9,9 +8,9 @@ import { pointsOf } from "../../lib/grading";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
 import Markdown from "../../components/Markdown";
 import { toast } from "../../components/Toaster";
-import { rise, stagger } from "../../components/Reveal";
 import { useAdmin } from "./AdminApp";
 import { SearchInput } from "../../components/ui";
+import SubjectChips from "../../components/SubjectChips";
 import { Drawer, Field, Seg, Select, confirmBox } from "./ui";
 
 const BLANK = { title: "", group: "Python", level: "basic", checkpoint: "s5", difficulty: "medium", durationMin: 45, attachmentUrl: "", content: "## Đề bài\n\n\n## Yêu cầu\n1. \n2. \n\n## Nộp bài\n" };
@@ -35,7 +34,13 @@ function ExamEditor({ exam, onClose }) {
   const [view, setView] = useState("split");
   const [saving, setSaving] = useState(false);
   const ta = useRef(null);
-  const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
+  // Test đầu vào: tên mặc định "Test đầu vào + tên môn" (đổi môn thì tên đổi theo, trừ khi đã đặt tên riêng).
+  const set = (k) => (v) => setF((x) => {
+    const next = { ...x, [k]: v?.target ? v.target.value : v };
+    const auto = !x.title.trim() || x.title === trialTitle(x.group);
+    if ((k === "group" || k === "checkpoint") && next.checkpoint === "trial" && auto) next.title = trialTitle(next.group);
+    return next;
+  });
   const used = classes.filter((c) => Object.values(c.assignments || {}).some((a) => a.examId === exam.id));
 
   const insert = (text) => {
@@ -103,43 +108,31 @@ function parseExams(text) {
 }
 
 // Nhập đề từ file .json (kéo thả / chọn file) hoặc dán nội dung JSON. Đề trùng id sẽ được cập nhật.
-// Tóm tắt đề trên thẻ: số câu, điểm từng phần, câu nào máy tự chấm được.
+// Cấu trúc đề gọn trong 1 ô: thanh tỉ lệ điểm + số câu từng phần.
 const PARTS = [
-  { id: "choice", label: "Trắc nghiệm", color: "#2F7DE1" },
-  { id: "code", label: "Viết code", color: "#E0522B" },
-  { id: "text", label: "Tự luận / sản phẩm", color: "#7A4FE0" },
+  { id: "choice", label: "TN", full: "Trắc nghiệm", color: "#2F7DE1" },
+  { id: "code", label: "code", full: "Viết code", color: "#E0522B" },
+  { id: "text", label: "tự luận", full: "Tự luận / sản phẩm", color: "#7A4FE0" },
 ];
-function ExamSummary({ content }) {
-  const info = useMemo(() => {
+const fmt = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
+function useInfo(content) {
+  return useMemo(() => {
     const qs = parseQuiz(content || "")?.questions || [];
-    const parts = PARTS.map((p) => { const list = qs.filter((q) => q.type === p.id); return { ...p, n: list.length, pts: list.reduce((s, q) => s + pointsOf(q), 0) }; }).filter((p) => p.n);
-    const total = parts.reduce((s, p) => s + p.pts, 0);
-    const auto = qs.filter((q) => q.type === "choice" ? q.options?.some((o) => o.correct) : q.tests?.length).length;
-    const skills = [...new Set(qs.map((q) => q.skill).filter(Boolean))];
-    return { qs, parts, total, auto, skills };
+    const parts = PARTS.map((p) => { const list = qs.filter((q) => q.type === p.id); return { ...p, n: list.length, pts: list.reduce((t, q) => t + pointsOf(q), 0) }; }).filter((p) => p.n);
+    const total = parts.reduce((t, p) => t + p.pts, 0);
+    const auto = qs.filter((q) => (q.type === "choice" ? q.options?.some((o) => o.correct) : q.tests?.length)).length;
+    return { n: qs.length, parts, total, auto };
   }, [content]);
-  const fmt = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
-  if (!info.qs.length) return <p className="mt-3 flex-1 rounded-lg border border-dashed border-line px-3 py-2.5 text-sm text-ink-soft">Đề dạng văn bản, không có câu hỏi chấm tự động.</p>;
+}
+function Structure({ content }) {
+  const info = useInfo(content);
+  if (!info.n) return <span className="text-xs text-ink-soft">Đề văn bản</span>;
   return (
-    <div className="mt-3 flex-1 space-y-2.5">
-      <div className="flex h-2.5 overflow-hidden rounded-full bg-cream">
-        {info.parts.map((p) => <div key={p.id} style={{ width: `${(p.pts / (info.total || 1)) * 100}%`, background: p.color }} title={`${p.label}: ${fmt(p.pts)}đ`} />)}
+    <div className="min-w-0" title={`${info.parts.map((p) => `${p.full}: ${p.n} câu · ${fmt(p.pts)}đ`).join("\n")}\nMáy chấm ${info.auto}/${info.n} câu`}>
+      <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-cream">
+        {info.parts.map((p) => <div key={p.id} style={{ width: `${(p.pts / (info.total || 1)) * 100}%`, background: p.color }} />)}
       </div>
-      <ul className="space-y-1 text-sm">
-        {info.parts.map((p) => (
-          <li key={p.id} className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: p.color }} />
-            <span className="flex-1">{p.label}</span>
-            <span className="text-ink-soft">{p.n} câu</span>
-            <b className="w-12 text-right">{fmt(p.pts)}đ</b>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap gap-1.5 text-xs">
-        <span className="rounded-full bg-cream px-2 py-0.5 font-semibold">{info.qs.length} câu · {fmt(info.total)} điểm</span>
-        <span className="rounded-full bg-cream px-2 py-0.5 font-semibold">Máy chấm {info.auto}/{info.qs.length} câu</span>
-        {info.skills.length > 0 && <span className="rounded-full bg-cream px-2 py-0.5 font-semibold">{info.skills.length} nhóm kỹ năng</span>}
-      </div>
+      <p className="mt-1 truncate text-xs text-ink-soft">{info.parts.map((p) => `${p.n} ${p.label}`).join(" · ")} · <b className="text-ink">{fmt(info.total)}đ</b></p>
     </div>
   );
 }
@@ -199,10 +192,39 @@ function ImportBox({ onClose }) {
   );
 }
 
+const trialTitle = (group) => `Test đầu vào ${group}`;
+
+// Một dòng đề trong danh sách.
+function ExamRow({ e, trial, uses, onEdit, onCopy, onDelete }) {
+  const d = difficultyOf(e.difficulty); const cp = checkpointOf(e.checkpoint);
+  return (
+    <div className="group grid items-center gap-x-4 gap-y-2 px-4 py-3 transition hover:bg-paper md:grid-cols-[minmax(0,1.6fr)_auto_minmax(150px,1fr)_110px_auto]">
+      <button type="button" onClick={onEdit} className="min-w-0 text-left">
+        <p className="truncate font-semibold group-hover:text-accent">{e.title}</p>
+        <p className="mt-0.5 font-mono text-[11px] text-ink-soft">{e.durationMin ? `${e.durationMin} phút` : "không giới hạn giờ"}</p>
+      </button>
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <LevelPill level={e.level} />
+        {!trial && <span className="flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 font-semibold"><i className="h-2 w-2 rounded-full" style={{ background: cp?.color }} />{cp?.label}</span>}
+        <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: d.color }}>{d.label}</span>
+      </div>
+      <Structure content={e.content} />
+      <span className={`text-xs font-semibold ${uses ? "text-[#167a5c]" : "text-ink-soft"}`}>{trial ? "Công khai" : uses ? `Đang giao ${uses} lớp` : "Chưa giao"}</span>
+      <div className="flex items-center gap-1 justify-self-end">
+        <a href={`#/thu-de/${e.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost !px-2.5 !py-1 !text-xs" title="Làm thử đề như học sinh">Thử đề</a>
+        <button onClick={onEdit} className="btn btn-ghost !px-2.5 !py-1 !text-xs"><Pencil size={13} /> Sửa</button>
+        <button onClick={onCopy} className="rounded-lg p-1.5 text-ink-soft hover:bg-cream hover:text-ink" title="Nhân bản"><Copy size={15} /></button>
+        <button onClick={onDelete} className="rounded-lg p-1.5 text-ink-soft hover:bg-cream hover:text-coral" title="Xoá"><Trash2 size={15} /></button>
+      </div>
+    </div>
+  );
+}
+
 export default function ExamsAdmin() {
   const { exams, classes, setExams, reconcileAll } = useAdmin();
   const [edit, setEdit] = useState(null);
   const [importing, setImporting] = useState(false);
+  const [tab, setTab] = useState("class");
   const [q, setQ] = useState("");
   const [group, setGroup] = useState("all");
   const [level, setLevel] = useState("all");
@@ -213,67 +235,73 @@ export default function ExamsAdmin() {
     classes.forEach((c) => Object.values(c.assignments || {}).forEach((a) => { if (a.examId) m[a.examId] = (m[a.examId] || 0) + 1; }));
     return m;
   }, [classes]);
-  const list = exams
-    .filter((e) => (group === "all" || e.group === group) && (level === "all" || e.level === level) && (cp === "all" || e.checkpoint === cp) && (diff === "all" || e.difficulty === diff))
+  const trial = tab === "trial";
+  const inTab = exams.filter((e) => (e.checkpoint === "trial") === trial);
+  const counts = { class: exams.filter((e) => e.checkpoint !== "trial").length, trial: exams.filter((e) => e.checkpoint === "trial").length };
+  const groups = SUBJECT_GROUPS.filter((g) => inTab.some((e) => e.group === g));
+  const list = inTab
+    .filter((e) => (group === "all" || e.group === group) && (level === "all" || e.level === level) && (trial || cp === "all" || e.checkpoint === cp) && (diff === "all" || e.difficulty === diff))
     .filter((e) => !q || normalize(`${e.title} ${e.content}`).includes(normalize(q)))
-    .sort((a, b) => a.group.localeCompare(b.group) || (a.level || "").localeCompare(b.level || "") || a.checkpoint.localeCompare(b.checkpoint) || a.title.localeCompare(b.title));
+    .sort((a, b) => LEVELS.findIndex((l) => l.id === a.level) - LEVELS.findIndex((l) => l.id === b.level) || a.checkpoint.localeCompare(b.checkpoint) || a.title.localeCompare(b.title));
+  const byGroup = SUBJECT_GROUPS.map((g) => [g, list.filter((e) => e.group === g)]).filter(([, l]) => l.length);
 
   const del = async (e) => {
     if (!(await confirmBox(`Xoá đề “${e.title}”?${usage[e.id] ? ` Đề đang giao cho ${usage[e.id]} lớp, các lớp này sẽ được giao đề khác phù hợp.` : ""}`))) return;
-    await api.deleteExam(e.id); const list = exams.filter((x) => x.id !== e.id); setExams(list); reconcileAll(classes, list); toast.ok("Đã xoá đề");
+    await api.deleteExam(e.id); const next = exams.filter((x) => x.id !== e.id); setExams(next); reconcileAll(classes, next); toast.ok("Đã xoá đề");
   };
   const all = (label) => [{ id: "all", label }];
+  const fresh = () => {
+    const g = group === "all" ? "Python" : group;
+    return trial ? { ...BLANK, group: g, level: level === "all" ? "basic" : level, checkpoint: "trial", durationMin: 15, title: trialTitle(g) }
+      : { ...BLANK, group: g, level: level === "all" ? "basic" : level, checkpoint: cp === "all" ? "s5" : cp, difficulty: diff === "all" ? "medium" : diff };
+  };
+  const switchTab = (t) => { setTab(t); setGroup("all"); setLevel("all"); setCp("all"); setDiff("all"); };
 
   return (
     <div>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Ngân hàng đề</h1><p className="text-sm text-ink-soft">Chỉ tài khoản quản trị xem được. Học sinh chỉ thấy đề khi đề đã được giao và mở cho lớp.</p></div>
+        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Ngân hàng đề</h1><p className="text-sm text-ink-soft">Chỉ tài khoản quản trị xem được. Đề kiểm tra lớp tự giao theo môn, khoá, buổi; test đầu vào hiện công khai ở mục Học thử.</p></div>
         <button onClick={() => { const blob = new Blob([JSON.stringify(exams, null, 2)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `ngan-hang-de-${new Date().toLocaleDateString("sv-SE")}.json`; a.click(); }} disabled={!exams.length} className="btn btn-ghost" title="Tải toàn bộ đề về máy để lưu trữ"><Download size={16} /> Xuất JSON</button>
         <button onClick={() => setImporting(true)} className="btn btn-ghost"><FileUp size={16} /> Nhập JSON</button>
-        <button onClick={() => setEdit({ ...BLANK })} className="btn btn-primary"><Plus size={16} /> Đề mới</button>
+        <button onClick={() => setEdit(fresh())} className="btn btn-primary"><Plus size={16} /> {trial ? "Test đầu vào mới" : "Đề mới"}</button>
       </div>
-      <div className="chunk mt-5 space-y-3 p-3">
+
+      <div className="mt-5 flex gap-1 border-b border-line">
+        {[["class", "Đề kiểm tra lớp"], ["trial", "Test đầu vào"]].map(([id, label]) => (
+          <button key={id} type="button" onClick={() => switchTab(id)} className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 font-display text-base font-bold transition ${tab === id ? "border-accent text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}>
+            {label}<span className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${tab === id ? "bg-accent text-white" : "bg-cream"}`}>{counts[id]}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 space-y-3">
+        <SubjectChips value={group} onChange={setGroup} options={groups} all="Mọi môn" />
         <div className="flex flex-wrap items-center gap-3">
           <SearchInput className="min-w-[220px] flex-1" placeholder="Tìm theo tên hoặc nội dung đề..." value={q} onChange={setQ} />
-          <div className="w-52"><Select value={group} onChange={setGroup} options={[{ value: "all", label: "Mọi môn" }, ...SUBJECT_GROUPS.map((g) => ({ value: g, label: g }))]} /></div>
-        </div>
-        <div className="flex flex-wrap gap-3">
           <Seg value={level} onChange={setLevel} options={[...all("Mọi khoá"), ...LEVELS]} />
-          <Seg value={cp} onChange={setCp} options={[...all("Mọi buổi"), ...CHECKPOINTS]} />
+          {!trial && <Seg value={cp} onChange={setCp} options={[...all("Mọi buổi"), ...CHECKPOINTS.filter((c) => c.id !== "trial")]} />}
           <Seg value={diff} onChange={setDiff} options={[...all("Mọi độ khó"), ...DIFFICULTIES]} />
         </div>
       </div>
 
-      <motion.div key={`${group}${level}${cp}${diff}`} variants={stagger} initial="hidden" animate="show" className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <AnimatePresence>
-          {list.map((e) => {
-            const d = difficultyOf(e.difficulty);
-            return (
-              <motion.div layout key={e.id} variants={rise} exit={{ opacity: 0, scale: 0.9 }} className="chunk group flex flex-col p-4">
-                <div className="flex items-start gap-3">
-                  <GroupEmoji group={e.group} size={38} />
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-display text-xl font-bold leading-tight">{e.title}</h3>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-                      <LevelPill level={e.level} /><span className="rounded-full border border-ink/15 px-2 py-0.5 font-bold">{checkpointOf(e.checkpoint)?.label}</span>
-                      <span className="rounded-full border border-line px-2 py-0.5 font-bold" style={{ background: d.color }}>{d.label}</span>
-                    </div>
-                  </div>
-                </div>
-                <ExamSummary content={e.content} />
-                <div className="mt-3 flex items-center gap-1 border-t border-ink/5 pt-3 text-xs text-ink-soft">
-                  <span>{usage[e.id] ? `Đang giao ${usage[e.id]} lớp` : "Chưa giao"}{e.durationMin ? ` · ${e.durationMin}′` : ""}</span>
-                  <button onClick={() => setEdit({ ...e, id: undefined, title: `${e.title} (bản sao)` })} className="ml-auto rounded-lg p-1.5 hover:bg-cream" title="Nhân bản"><Copy size={15} /></button>
-                  <button onClick={() => del(e)} className="rounded-lg p-1.5 hover:bg-cream" title="Xoá"><Trash2 size={15} /></button>
-                  <a href={`#/thu-de/${e.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost !px-2.5 !py-1 !text-xs" title="Làm thử đề như học sinh">Thử đề</a>
-                  <button onClick={() => setEdit(e)} className="btn btn-ghost !px-2.5 !py-1 !text-xs"><Pencil size={13} /> Sửa</button>
-                </div>
-              </motion.div>
-            );
-          })}
-        </AnimatePresence>
-        {!list.length && <div className="chunk col-span-full p-10 text-center"><p className="mt-2 font-display text-2xl font-bold">Chưa có đề nào ở mục này</p><button onClick={() => setEdit({ ...BLANK, group: group === "all" ? "Python" : group, level: level === "all" ? "basic" : level, checkpoint: cp === "all" ? "s5" : cp, difficulty: diff === "all" ? "medium" : diff })} className="btn btn-primary mt-4"><Plus size={16} /> Tạo đề</button></div>}
-      </motion.div>
+      <div className="mt-5 space-y-4">
+        {byGroup.map(([g, items]) => (
+          <section key={g} className="chunk overflow-hidden">
+            <div className="flex items-center gap-2.5 border-b border-line bg-paper/60 px-4 py-2.5">
+              <GroupEmoji group={g} size={28} />
+              <h2 className="font-display text-lg font-bold">{g}</h2>
+              <span className="font-mono text-xs text-ink-soft">{items.length} đề</span>
+            </div>
+            <div className="divide-y divide-line">
+              {items.map((e) => (
+                <ExamRow key={e.id} e={e} trial={trial} uses={usage[e.id]} onEdit={() => setEdit(e)} onDelete={() => del(e)}
+                  onCopy={() => setEdit({ ...e, id: undefined, title: `${e.title} (bản sao)` })} />
+              ))}
+            </div>
+          </section>
+        ))}
+        {!list.length && <div className="chunk p-10 text-center"><p className="font-display text-2xl font-bold">Chưa có đề nào ở mục này</p><button onClick={() => setEdit(fresh())} className="btn btn-primary mt-4"><Plus size={16} /> Tạo đề</button></div>}
+      </div>
       {edit && <ExamEditor key={edit.id || "new"} exam={edit} onClose={() => setEdit(null)} />}
       {importing && <ImportBox onClose={() => setImporting(false)} />}
     </div>

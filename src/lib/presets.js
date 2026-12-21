@@ -8,11 +8,10 @@ export function withPreset(cls, presets) {
   return out;
 }
 
-// Môn không thuyết trình cuối khoá (mặc định Python, Computer Science) → dẫn tới Coding Showdown.
+// Môn nào cũng thuyết trình cuối khoá, trừ PTB và CSB (thi điểm, xếp hạng → dẫn tới Coding Showdown).
 export const SHOWDOWN_URL = "https://coding-showdown-arena.vercel.app/";
+export const NO_PRESENTATION = ["PTB", "CSB"];
+// eslint-disable-next-line no-unused-vars
 export function hasPresentation(cls, presets) {
-  const key = presetKey(cls);
-  const v = presets?.[key]?.presentation;
-  if (typeof v === "boolean") return v;
-  return !(key.startsWith("PT") || key.startsWith("CS"));
+  return !NO_PRESENTATION.includes(presetKey(cls));
 }

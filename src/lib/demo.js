@@ -35,7 +35,7 @@ export const DEMO_EXAMS = [
     content: "## Đề bài\nMáy nghĩ một số từ 1 đến 100. Người chơi đoán đến khi đúng.\n\n- Mỗi lần đoán, in **To quá** / **Nhỏ quá**.\n- Đếm số lần đoán.\n- Giới hạn 7 lượt, hết lượt thì thua.\n\n| Mức | Yêu cầu |\n|---|---|\n| Cơ bản | Đoán đúng là thắng |\n| Thêm điểm | Hỏi chơi lại |",
   },
   {
-    id: "e4", title: "Scratch – Học thử: chú mèo nhảy múa", group: "Scratch", level: "basic", checkpoint: "trial", difficulty: "easy", durationMin: 30, attachmentUrl: "",
+    id: "e4", title: "Test đầu vào Scratch", group: "Scratch", level: "basic", checkpoint: "trial", difficulty: "easy", durationMin: 30, attachmentUrl: "",
     content: "### Câu 1 (1đ)\nKhối lệnh nào dùng để bắt đầu chương trình khi bấm lá cờ xanh?\n- [x] Khi bấm vào lá cờ xanh\n- [ ] Khi bấm phím cách\n- [ ] Lặp lại mãi mãi\n\n### Câu 2 (1đ)\nKhối “di chuyển 10 bước” nằm ở nhóm lệnh nào?\n- [ ] Hiển thị\n- [x] Chuyển động\n- [ ] Âm thanh",
   },
   {
