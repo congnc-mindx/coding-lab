@@ -115,14 +115,7 @@ function TrialSection({ n }) {
       {!papers ? <Spinner /> : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {groups.map(([g, lv]) => (
-            <Link key={g} to={`/hoc-thu?mon=${encodeURIComponent(g)}`} className="chunk group flex items-center gap-2.5 p-3.5 transition hover:-translate-y-0.5 hover:border-ink/40">
-              <GroupEmoji group={g} size={36} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate whitespace-nowrap font-display text-base font-bold tracking-tight group-hover:text-accent">{g}</p>
-                <p className="truncate text-xs text-ink-soft">{LEVELS.filter((l) => lv.has(l.id)).map((l) => l.label).join(" · ") || "Mọi khoá"}</p>
-              </div>
-              <ArrowRight size={16} className="shrink-0 text-ink-soft group-hover:text-accent" />
-            </Link>
+            <SubjectCard key={g} group={g} levels={lv} to={`/hoc-thu?mon=${encodeURIComponent(g)}`} />
           ))}
         </div>
       )}
@@ -165,6 +158,25 @@ function JourneySection({ n }) {
   );
 }
 
+// Thẻ môn học: tên môn 1 dòng, 3 khoá Basic / Advanced / Intensive nằm cùng 1 hàng.
+function SubjectCard({ group, levels, to }) {
+  return (
+    <Link to={to} className="chunk group flex flex-col gap-3 p-4 transition hover:-translate-y-0.5 hover:border-ink/40">
+      <div className="flex items-center gap-2.5">
+        <GroupEmoji group={group} size={34} />
+        <p className="min-w-0 flex-1 truncate font-display text-[17px] font-bold tracking-tight group-hover:text-accent">{group}</p>
+        <ArrowRight size={15} className="-ml-1 shrink-0 text-ink-soft transition group-hover:translate-x-0.5 group-hover:text-accent" />
+      </div>
+      <div className="flex gap-1">
+        {LEVELS.map((l) => {
+          const on = !levels || levels.has(l.id);
+          return <span key={l.id} className={`min-w-0 flex-1 truncate rounded-md px-1 py-1 text-center text-[11px] font-semibold ${on ? "bg-cream text-ink" : "bg-paper text-ink-soft/40"}`}>{l.label}</span>;
+        })}
+      </div>
+    </Link>
+  );
+}
+
 // Lối tắt tới Thư viện tài liệu: sách bài học, sản phẩm tham khảo, tài nguyên theo từng môn và khoá.
 function ResourcesSection({ n }) {
   return (
@@ -172,11 +184,7 @@ function ResourcesSection({ n }) {
       <SectionTitle n={n} kicker="Tài liệu" title="Thư viện theo môn" desc="Sách bài học, sản phẩm tham khảo và tài nguyên của từng khoá." />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {SUBJECT_GROUPS.map((g) => (
-          <Link key={g} to={`/tai-lieu?mon=${encodeURIComponent(g)}`} className="chunk group flex items-center gap-3 p-4 transition hover:-translate-y-0.5 hover:border-ink/40">
-            <GroupEmoji group={g} size={36} />
-            <div className="min-w-0 flex-1"><p className="truncate font-display text-lg font-bold group-hover:text-accent">{g}</p><p className="text-xs text-ink-soft">Basic · Advanced · Intensive</p></div>
-            <ArrowRight size={16} className="text-ink-soft group-hover:text-accent" />
-          </Link>
+          <SubjectCard key={g} group={g} to={`/tai-lieu?mon=${encodeURIComponent(g)}`} />
         ))}
       </div>
     </section>

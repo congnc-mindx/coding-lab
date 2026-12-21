@@ -5,7 +5,7 @@ import Markdown from "./Markdown";
 import CodeIDE from "./CodeIDE";
 import { Modal } from "./ui";
 import { toast } from "./Toaster";
-import { buildReport, cleanError } from "../lib/report";
+import { buildReport } from "../lib/report";
 import { api } from "../lib/store";
 
 const LETTERS = "ABCDEFGH";
@@ -54,11 +54,12 @@ function ReviewItem({ r, answer, complaint, onComplain, canRun, auto }) {
 
         {q.type === "code" && (
           <div className="mt-4 space-y-3">
-            {det.length > 0 && <Cases q={q} det={det} />}
-            <CodeIDE canRun={canRun} tabs={[
-              { id: "mine", label: "bai_lam.py · của bạn", code: blank(answer) ? "" : String(answer), error: firstErr },
-              ...(q.solution ? [{ id: "sol", label: "code_mau.py" }].map((t) => ({ ...t, code: q.solution })) : []),
-            ]} />
+            <CodeIDE canRun={canRun}
+              tabs={[
+                { id: "mine", label: "Code của bạn", file: "bai_lam.py", code: blank(answer) ? "" : String(answer), error: firstErr, state: ok ? "ok" : "bad" },
+                ...(q.solution ? [{ id: "sol", label: "Code mẫu", file: "code_mau.py", code: q.solution, state: "sample" }] : []),
+              ]}
+              cases={(q.tests || []).map((t, i) => ({ input: t.input || [], expect: [...(t.exact || []), ...(t.out || [])], label: `thử ${i + 1}${t.input?.length ? `: nhập ${t.input.join(", ")}` : ""}`, ok: det[i] ? det[i].ok : undefined })).filter((c) => c.input.length || c.expect.length)} />
           </div>
         )}
 
@@ -102,37 +103,11 @@ function Explain({ children }) {
   );
 }
 
-// Bảng các trường hợp thử: nhập gì, cần in ra gì, code của bạn in ra gì.
-function Cases({ q, det }) {
-  const rows = det.map((d, i) => ({ d, t: q.tests[i] || {} })).filter(({ t }) => (t.out?.length || t.exact?.length || t.input?.length));
-  if (!rows.length) return null;
-  const show = (v) => String(v ?? "").trim().split("\n").slice(-3).join(" ⏎ ") || "(không in gì)";
-  return (
-    <div className="overflow-x-auto rounded-lg border border-line">
-      <table className="w-full min-w-[520px] text-sm">
-        <thead className="bg-paper text-left font-mono text-[11px] uppercase tracking-wide text-ink-soft">
-          <tr><th className="w-10 px-3 py-2" /><th className="px-3 py-2">Nhập vào</th><th className="px-3 py-2">Cần in ra</th><th className="px-3 py-2">Code của bạn in ra</th></tr>
-        </thead>
-        <tbody className="divide-y divide-line font-mono text-[13px]">
-          {rows.map(({ d, t }, i) => (
-            <tr key={i} className={d.ok ? "" : "bg-coral/5"}>
-              <td className="px-3 py-2">{d.ok ? <Check size={15} className="text-mint" /> : <X size={15} className="text-coral" />}</td>
-              <td className="px-3 py-2">{t.input?.length ? t.input.join(", ") : "—"}</td>
-              <td className="px-3 py-2">{[...(t.exact || []), ...(t.out || [])].join(" … ") || "—"}</td>
-              <td className={`px-3 py-2 ${d.ok ? "" : "text-coral"}`}>{d.error ? cleanError(d.error) : show(d.out)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 // Trang xem đáp án: thay cho trang kết quả (không tải lại trang), nút Quay lại / nút back của trình duyệt đều về kết quả.
 function ReviewPage({ report, answers, auto, status, onComplain, canRun, onBack }) {
   return (
     <motion.div initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
-      <div className="sticky top-2 z-20 rounded-xl border border-line bg-white/95 p-3 shadow-sm backdrop-blur">
+      <div className="rounded-xl border border-line bg-white p-3">
         <div className="flex items-center gap-3">
           <button type="button" onClick={onBack} className="btn btn-ghost !px-3 !py-2 text-sm"><ArrowLeft size={15} /> Kết quả</button>
           <h2 className="min-w-0 flex-1 truncate font-display text-lg font-bold">Đáp án & hướng dẫn giải</h2>
@@ -150,6 +125,26 @@ function ReviewPage({ report, answers, auto, status, onComplain, canRun, onBack 
       {report.per.map((r) => <ReviewItem key={r.q.id} r={r} answer={answers?.[r.q.id]} auto={auto?.[r.q.id]} complaint={status[r.q.id]} onComplain={onComplain} canRun={canRun} />)}
       <div className="flex justify-center pb-4"><button type="button" onClick={onBack} className="btn btn-primary"><ArrowLeft size={16} /> Về trang kết quả</button></div>
     </motion.div>
+  );
+}
+
+// Đánh giá nhanh ở góc phải: mức xếp loại + số câu đúng, điểm từng phần.
+function QuickSummary({ report, className = "" }) {
+  const per = report.per;
+  const part = (f) => { const l = per.filter(f); const max = l.reduce((t, r) => t + r.max, 0); const got = l.reduce((t, r) => t + (r.got || 0), 0); const wait = l.some((r) => r.got === null || r.got === undefined); return l.length ? { got, max, wait } : null; };
+  const rows = [
+    ["Câu đúng", `${per.filter((r) => r.got >= r.max && r.max > 0).length}/${per.length}`],
+    ...[["Trắc nghiệm", part((r) => r.q.type === "choice")], ["Thực hành", part((r) => r.q.type !== "choice")]].filter(([, v]) => v).map(([k, v]) => [k, `${fmt(v.got)}/${fmt(v.max)}${v.wait ? " · chờ chấm" : ""}`]),
+  ];
+  const tone = report.pct >= 0.85 ? "bg-mint text-white" : report.pct >= 0.65 ? "bg-[#2F7DE1] text-white" : report.pct >= 0.4 ? "bg-sun text-ink" : "bg-coral text-white";
+  return (
+    <div className={`rounded-xl border border-line bg-paper p-4 ${className}`}>
+      <p className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">Đánh giá nhanh</p>
+      <p className={`mt-1.5 inline-block rounded-md px-2.5 py-1 text-sm font-bold ${tone}`}>{report.level.name}</p>
+      <dl className="mt-3 space-y-1.5 text-sm">
+        {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-ink-soft">{k}</dt><dd className="font-mono font-semibold">{v}</dd></div>)}
+      </dl>
+    </div>
   );
 }
 
@@ -214,7 +209,7 @@ export default function ResultView({ full, answers, score, levels, name, title, 
   return (
     <div className="space-y-4">
       <div className="chunk overflow-hidden">
-        <div className="grid gap-6 p-6 sm:grid-cols-[auto_1fr] sm:items-center sm:p-8">
+        <div className="grid gap-6 p-6 sm:grid-cols-[auto_1fr] sm:items-center sm:p-8 lg:grid-cols-[auto_1fr_260px]">
           <div className="text-center sm:text-left">
             <p className="font-mono text-xs uppercase tracking-wide text-ink-soft">Điểm của bạn</p>
             <p className="mt-1 font-display text-6xl font-extrabold leading-none">{fmt(score.total)}<span className="text-2xl text-ink-soft">/{fmt(score.max)}</span></p>
@@ -223,16 +218,14 @@ export default function ResultView({ full, answers, score, levels, name, title, 
             <h2 className="font-display text-2xl font-extrabold">{headline || (pct >= 0.8 ? "Rất tốt!" : pct >= 0.5 ? "Làm tốt lắm!" : "Cố lên, bạn làm được mà!")}</h2>
             <p className="mt-1 text-ink-soft">{name} · {new Date(at).toLocaleString("vi-VN")}</p>
             {note && <p className="mt-2 font-medium">{note}</p>}
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-cream"><div className="h-full rounded-full bg-mint" style={{ width: `${Math.round(pct * 100)}%` }} /></div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-cream"><motion.div initial={{ width: 0 }} animate={{ width: `${Math.round(pct * 100)}%` }} transition={{ duration: 0.8 }} className="h-full rounded-full bg-mint" /></div>
           </div>
+          <QuickSummary report={report} className="sm:col-span-2 lg:col-span-1" />
         </div>
 
         {/* Đánh giá theo nhóm năng lực */}
         <div className="border-t border-line p-6 sm:p-8">
-          <div className="flex flex-wrap items-baseline gap-3">
-            <h3 className="font-display text-lg font-bold">Đánh giá</h3>
-            <span className="rounded-md bg-ink px-2.5 py-0.5 text-sm font-semibold text-white">{report.level.name}</span>
-          </div>
+          <h3 className="font-display text-lg font-bold">Theo nhóm kỹ năng</h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {report.groups.map((g) => (
               <div key={g.name}>
@@ -251,9 +244,11 @@ export default function ResultView({ full, answers, score, levels, name, title, 
               const st = TIP_STYLE[t.kind]; const Icon = st.icon;
               return (
                 <motion.div key={t.kind} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 * i }} className="rounded-xl border border-line bg-white p-4">
-                  <span className={`grid h-9 w-9 place-items-center rounded-lg ${st.ring}`}><Icon size={18} /></span>
-                  <p className="mt-3 font-display text-base font-bold">{t.title}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">{t.text}</p>
+                  <div className="flex items-center gap-2.5">
+                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${st.ring}`}><Icon size={16} /></span>
+                    <p className="font-display text-base font-bold">{t.title}</p>
+                  </div>
+                  <p title={t.text} className="mt-2.5 line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-ink-soft">{t.text}</p>
                 </motion.div>
               );
             })}

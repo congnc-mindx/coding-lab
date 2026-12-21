@@ -35,12 +35,17 @@ export const DEFAULT_SITE = {
       { id: "vnoj", title: "VNOJ", tag: "Chấm bài", desc: "Kho bài tập, nộp code là có điểm.", url: "https://oj.vnoi.info/" },
     ],
   },
+  faqVersion: 2,
   faq: [
-    { id: "f1", q: "Không thấy lớp của mình?", a: "Gõ đúng mã lớp đã được gửi trong nhóm (ví dụ PTB17). Vẫn chưa thấy thì nhắn vào nhóm lớp." },
-    { id: "f2", q: "Sao đề đang bị khoá?", a: "Đề chỉ mở trong buổi kiểm tra. Trước đó hãy xem lại sách bài học và làm lại bài cũ." },
-    { id: "f3", q: "Làm xong nộp bài ở đâu?", a: "Bấm “Nộp bài” ngay trong trang làm bài, bài được gửi thẳng lên hệ thống." },
-    { id: "f5", q: "Chưa có lớp, muốn làm thử?", a: "Vào mục Học thử, chọn môn và khoá rồi làm bài, không cần mã lớp." },
-    { id: "f4", q: "Chữ trong đề nhỏ quá?", a: "Trong trang làm bài có nút A− / A+ để chỉnh cỡ chữ cho dễ đọc." },
+    { id: "f1", q: "Không thấy lớp của mình?", a: "Gõ đúng mã lớp đã được gửi trong nhóm (ví dụ PTB17) vào ô Vào lớp. Vẫn chưa thấy thì nhắn vào nhóm lớp." },
+    { id: "f2", q: "Khi nào làm được bài kiểm tra?", a: "Vào buổi 5, 9 và 14. Phòng làm bài mở trước giờ học 1 tiếng: chọn tên, vào phòng chờ, giáo viên bấm Bắt đầu thì đề hiện ngay, không cần tải lại trang." },
+    { id: "f3", q: "Nộp bài xong khi nào có điểm?", a: "Có ngay sau khi bấm Nộp bài: máy tự chấm trắc nghiệm và chạy thử code. Câu tự luận hoặc sản phẩm thì giáo viên chấm sau." },
+    { id: "f6", q: "Xem đáp án ở đâu?", a: "Trong trang kết quả, bấm Xem đáp án & hướng dẫn giải. Với bài kiểm tra của lớp, đáp án hiện khi buổi kiểm tra kết thúc." },
+    { id: "f7", q: "Thấy bài bị chấm sai?", a: "Trong trang đáp án, bấm Khiếu nại câu này và ghi lý do. Giáo viên xem lại và cập nhật điểm nếu đúng." },
+    { id: "f8", q: "Lỡ thoát khỏi trang làm bài?", a: "Bấm Tiếp tục làm bài để quay lại, bài làm vẫn còn nguyên. Mỗi lần rời trang đều được ghi lại." },
+    { id: "f9", q: "Chạy code Python ngay trên web được không?", a: "Được. Bấm Chạy (hoặc Ctrl + Enter), gặp input() thì gõ ngay trong cửa sổ terminal rồi Enter. Code lỗi thì dòng sai được tô đỏ." },
+    { id: "f5", q: "Chưa có lớp, muốn làm thử?", a: "Vào Học thử, chọn môn và khoá rồi làm bài, không cần mã lớp. Làm xong có điểm và phiếu đánh giá tải về PDF." },
+    { id: "f10", q: "Tìm sách bài học và tài liệu ở đâu?", a: "Vào mục Tài liệu, chọn môn và khoá để xem sách bài học, sản phẩm tham khảo và tài nguyên tự học." },
   ],
   footerNote: "Đề kiểm tra và tài liệu học của các lớp.",
   maker: {
@@ -79,6 +84,8 @@ export function mergeSite(saved) {
     s.faq = s.faq.map((f) => (f.id === "f3" && /Lưu bài làm/.test(f.a) ? DEFAULT_SITE.faq.find((x) => x.id === "f3") : f));
     if (!s.faq.some((f) => f.id === "f5")) s.faq = [...s.faq, DEFAULT_SITE.faq.find((x) => x.id === "f5")];
   }
+  // Bộ câu hỏi mới theo các tính năng hiện có (phòng chờ, chấm ngay, đáp án, khiếu nại, chạy code).
+  if ((s.faqVersion || 1) < DEFAULT_SITE.faqVersion) { s.faq = DEFAULT_SITE.faq.map((f) => ({ ...f })); s.faqVersion = DEFAULT_SITE.faqVersion; }
   s.contentVersion = CONTENT_VERSION;
   return s;
 }
