@@ -10,6 +10,7 @@ import Reveal from "../../components/Reveal";
 import Spinner from "../../components/Spinner";
 import { GroupEmoji } from "../../components/Badges";
 import Tilt from "../../components/Tilt";
+import { JourneySection, ResourcesSection, SectionTitle, TrialSection } from "./HomeSections";
 
 /* ------------------------------- Đầu trang ------------------------------- */
 
@@ -106,110 +107,11 @@ function Hero({ site, classes, preview }) {
 }
 
 /* --------------------------------- Các mục --------------------------------- */
-function SectionTitle({ n, kicker, title, desc }) {
-  return (
-    <Reveal className="mb-8 flex flex-wrap items-end justify-between gap-x-10 gap-y-2 border-b border-line pb-4">
-      <div>
-        <p className="kicker">{n} — {kicker}</p>
-        <h2 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">{title}</h2>
-      </div>
-      {desc && <p className="text-ink-soft lg:whitespace-nowrap">{desc}</p>}
-    </Reveal>
-  );
-}
-
-
-function TrialSection({ n }) {
-  const [papers, setPapers] = useState(null);
-  useEffect(() => { let on = true; api.listTrialPapers().then((l) => on && setPapers(l)).catch(() => on && setPapers([])); return () => { on = false; }; }, []);
-  if (papers && !papers.length) return null;
-  const groups = Object.entries((papers || []).reduce((m, p) => ((m[p.group] ||= new Set()).add(p.difficulty || "medium"), m), {})).sort(([a], [b]) => a.localeCompare(b));
-  return (
-    <section id="trial" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle n={n} kicker="Học thử" title="Đề học thử theo môn" desc="Không cần mã lớp. Chọn môn, chọn mức Dễ, Vừa hoặc Khó rồi làm bài." />
-      {!papers ? <Spinner /> : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {groups.map(([g, lv]) => (
-            <SubjectCard key={g} group={g} chips={DIFFICULTIES.map((d) => ({ id: d.id, label: d.label, on: lv.has(d.id), color: d.color }))} to={`/hoc-thu?mon=${encodeURIComponent(g)}`} />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function JourneySection({ n }) {
-  const cp = Object.fromEntries(CLASS_CHECKPOINTS.map((c) => [c.id, c.color]));
-  const steps = [
-    { n: "1–4", t: "Làm quen", d: "Học kiến thức nền" },
-    { n: "5", t: "Checkpoint 1", d: "Kiểm tra đầu khoá", color: cp.s5 },
-    { n: "6–8", t: "Học tiếp", d: "Thêm kiến thức mới" },
-    { n: "9", t: "Checkpoint 2", d: "Kiểm tra giữa khoá", color: cp.s9 },
-    { n: "10–13", t: "Làm dự án", d: "Xây sản phẩm cuối khoá" },
-    { n: "14", t: "Checkpoint cuối", d: "Trình bày sản phẩm", color: cp.s14 },
-  ];
-  return (
-    <section id="journey" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle n={n} kicker="Một khoá học" title="Lộ trình checkpoint" desc="14 buổi, 3 mốc kiểm tra. Đề tự mở đúng ngày kiểm tra." />
-      <div className="relative">
-        {/* đường thời gian: ngang trên máy tính, dọc trên điện thoại */}
-        <div className="absolute left-[21px] top-2 bottom-2 w-px bg-line md:left-0 md:right-0 md:top-[21px] md:bottom-auto md:h-px md:w-auto" />
-        <ol className="relative grid gap-6 md:grid-cols-6 md:gap-4">
-          {steps.map((s) => (
-            <li key={s.n} className="flex items-center gap-4 md:block">
-              <span className={`relative z-10 grid h-11 w-11 shrink-0 place-items-center rounded-full border font-mono text-[11px] font-semibold ${s.color ? "border-transparent text-white" : "border-line bg-paper text-ink-soft"}`}
-                style={s.color ? { background: s.color } : undefined}>
-                B{s.n}
-              </span>
-              <div className="min-w-0 md:mt-4">
-                <h3 className="truncate font-display text-base font-bold" style={s.color ? { color: s.color } : undefined}>{s.t}</h3>
-                <p className="truncate text-sm text-ink-soft">{s.d}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
-// Thẻ môn học: tên môn 1 dòng, 3 khoá Basic / Advanced / Intensive nằm cùng 1 hàng.
-function SubjectCard({ group, chips, to }) {
-  const list = chips || LEVELS.map((l) => ({ id: l.id, label: l.label, on: true }));
-  return (
-    <Tilt max={8} glare={false} className="rounded-xl"><Link to={to} className="chunk group flex h-full flex-col gap-3 p-4 transition hover:border-ink/40 hover:shadow-chunk-lg">
-      <div className="flex items-center gap-2.5">
-        <GroupEmoji group={group} size={34} />
-        <p className="min-w-0 flex-1 truncate font-display text-[17px] font-bold tracking-tight group-hover:text-accent">{group}</p>
-        <ArrowRight size={15} className="-ml-1 shrink-0 text-ink-soft transition group-hover:translate-x-0.5 group-hover:text-accent" />
-      </div>
-      <div className="flex gap-1">
-        {list.map((l) => (
-          <span key={l.id} className={`min-w-0 flex-1 truncate rounded-md px-1 py-1 text-center text-[11px] font-semibold ${l.on ? "bg-cream text-ink" : "bg-paper text-ink-soft/40"}`}
-            style={l.on && l.color ? { background: `${l.color}33` } : undefined}>{l.label}</span>
-        ))}
-      </div>
-    </Link></Tilt>
-  );
-}
-
-// Lối tắt tới Thư viện tài liệu: sách bài học, sản phẩm tham khảo, tài nguyên theo từng môn và khoá.
-function ResourcesSection({ n }) {
-  return (
-    <section id="resources" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle n={n} kicker="Tài liệu" title="Thư viện theo môn" desc="Sách bài học, sản phẩm tham khảo và tài nguyên của từng khoá." />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {SUBJECT_GROUPS.map((g) => (
-          <SubjectCard key={g} group={g} to={`/tai-lieu?mon=${encodeURIComponent(g)}`} />
-        ))}
-      </div>
-    </section>
-  );
-}
+// Tài nguyên môn học, Lộ trình, Học thử: xem HomeSections.jsx
 
 function SelfStudySection({ data, n }) {
   return (
-    <section id="selfstudy" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
+    <section id="selfstudy" className="mx-auto mt-20 sm:mt-24 max-w-6xl scroll-mt-24 px-5">
       <SectionTitle n={n} kicker="Ngoài giờ học" title={data.title} desc={data.subtitle} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {data.items.map((it, i) => (
@@ -234,7 +136,7 @@ function FaqSection({ faq, n }) {
   const [open, setOpen] = useState(null);
   if (!faq?.length) return null;
   return (
-    <section id="faq" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
+    <section id="faq" className="mx-auto mt-20 sm:mt-24 max-w-6xl scroll-mt-24 px-5">
       <SectionTitle n={n} kicker="Thắc mắc" title="Hỏi nhanh – đáp gọn" desc="Một vài câu hỏi thường gặp." />
       <div className="grid gap-x-10 md:grid-cols-2">
         {faq.map((f) => (

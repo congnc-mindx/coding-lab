@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowUpRight, BookOpen, FolderOpen, Rocket } from "lucide-react";
 import { useSite } from "../../hooks/useSite";
@@ -21,18 +22,21 @@ function Row({ href, icon: Icon, title, desc }) {
   );
 }
 
-// Thư viện công khai: tài liệu của từng môn, mỗi môn 3 khoá Basic / Advanced / Intensive.
+// Tài nguyên môn học (công khai): tài liệu của từng môn, mỗi môn 3 khoá Basic / Advanced / Intensive.
 export default function LibraryPage() {
   const { presets, resources } = useSite();
   const [params, setParams] = useSearchParams();
   const group = SUBJECT_GROUPS.includes(params.get("mon")) ? params.get("mon") : SUBJECT_GROUPS[0];
   const robot = isRobotics({ code: SUBJECT_PREFIX[group] });
+  const khoa = params.get("khoa");
+  // Đi từ thẻ khoá ở trang chủ: cuộn tới đúng khoá và làm nổi khối đó.
+  useEffect(() => { if (khoa) setTimeout(() => document.getElementById(`khoa-${khoa}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 150); }, [khoa, group]);
   return (
     <div className="mx-auto max-w-6xl px-5 pt-8 sm:pt-10">
       <div className="mb-8 border-b border-line pb-5">
-        <p className="kicker">Tài liệu</p>
-        <h1 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">Thư viện theo môn</h1>
-        <p className="mt-2 max-w-2xl text-ink-soft">Chọn môn để lấy sách bài học, sản phẩm tham khảo và tài nguyên của từng khoá.</p>
+        <p className="kicker">Tài nguyên</p>
+        <h1 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">Tài nguyên môn học</h1>
+        <p className="mt-2 max-w-2xl text-ink-soft">Chọn môn để lấy sách bài học, sản phẩm tham khảo, hình ảnh và file làm bài của từng khoá.</p>
       </div>
       <div className="mb-6"><SubjectChips value={group} onChange={(v) => setParams({ mon: v }, { replace: true })} options={SUBJECT_GROUPS} /></div>
       <div className="grid gap-4 md:grid-cols-3">
@@ -41,7 +45,7 @@ export default function LibraryPage() {
           const p = presets?.[code] || (group === "ARM" ? presets?.ARM : null) || {};
           const extra = (resources || []).filter((r) => r.group === group && (!r.level || r.level === l.id));
           return (
-            <section key={l.id} className="chunk overflow-hidden">
+            <section key={l.id} id={`khoa-${l.id}`} className={`chunk overflow-hidden scroll-mt-24 transition ${khoa === l.id ? "ring-2 ring-offset-2 ring-offset-paper" : ""}`} style={khoa === l.id ? { "--tw-ring-color": l.hex } : undefined}>
               <div className="flex items-baseline justify-between border-b border-line px-4 py-3" style={{ borderTop: `4px solid ${l.hex}` }}>
                 <h2 className="font-display text-xl font-bold">{l.label}</h2>
                 <span className="font-mono text-xs text-ink-soft">{code}</span>

@@ -1,6 +1,6 @@
 export const SECTION_META = {
   journey: { label: "Lộ trình checkpoint" },
-  resources: { label: "Thư viện tài liệu" },
+  resources: { label: "Tài nguyên môn học" },
   selfstudy: { label: "Tự học thêm" },
   faq: { label: "Hỏi nhanh – đáp gọn" },
   trial: { label: "Học thử" },
@@ -16,10 +16,12 @@ export const DEFAULT_SITE = {
   heroTitle: "Đề kiểm tra và tài liệu của từng lớp",
   heroSubtitle: "Đề checkpoint, sách bài học và tài nguyên của từng lớp. Gõ mã lớp để vào xem.",
   announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra.", tone: "sun" },
+  // Thứ tự mục trang chủ: tài nguyên ngay dưới ô tìm lớp, rồi lộ trình, học thử (thanh trượt).
+  layoutVersion: 2,
   sections: [
-    { id: "trial", visible: true },
-    { id: "journey", visible: true },
     { id: "resources", visible: true },
+    { id: "journey", visible: true },
+    { id: "trial", visible: true },
     { id: "selfstudy", visible: true },
     { id: "faq", visible: true },
   ],
@@ -72,6 +74,11 @@ export function mergeSite(saved) {
   const list = (s.sections || []).filter((x) => SECTION_META[x.id]);
   DEFAULT_SITE.sections.forEach((x, i) => { if (known.has(x.id)) return; const prev = DEFAULT_SITE.sections[i - 1]; const at = prev ? list.findIndex((y) => y.id === prev.id) + 1 : 0; list.splice(at, 0, { ...x }); });
   s.sections = list;
+  if ((s.layoutVersion || 1) < DEFAULT_SITE.layoutVersion) {
+    const order = DEFAULT_SITE.sections.map((x) => x.id);
+    s.sections = [...list].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    s.layoutVersion = DEFAULT_SITE.layoutVersion;
+  }
   // Đổi tên thương hiệu cũ.
   if (s.brand === "Công Academy") s.brand = DEFAULT_SITE.brand;
   if (s.heroBadge === "Góc học tập · lớp thầy Công") s.heroBadge = DEFAULT_SITE.heroBadge;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useOutlet } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Menu, X } from "lucide-react";
 import { motion, useScroll } from "motion/react";
 import { SiteContext } from "../../hooks/useSite";
 import { api } from "../../lib/store";
@@ -82,7 +82,7 @@ function Nav({ brand }) {
           {links.map(([id, label]) => (
             <button key={id} onClick={() => go(id)} className="hidden rounded-md px-3 py-2 text-sm font-medium text-ink-soft transition hover:text-ink lg:block">{label}</button>
           ))}
-          {route("/tai-lieu", "Tài liệu")}
+          {route("/tai-lieu", "Tài nguyên")}
           {route("/hoc-thu", "Học thử")}
           <ThemeToggle className="ml-1 !py-2.5 max-sm:hidden" />
           <button onClick={enter} className="btn btn-primary ml-2 py-2 text-sm">Vào lớp</button>
@@ -91,7 +91,7 @@ function Nav({ brand }) {
       </nav>
       {menu && (
         <div className="border-t border-line bg-paper px-5 pb-4 pt-2 lg:hidden" onClick={() => setMenu(false)}>
-          {[["/", "Trang chủ"], ["/hoc-thu", "Học thử"], ["/tai-lieu", "Tài liệu"], ["/hoc-thu/danh-gia", "Phiếu đánh giá trải nghiệm"]].map(([to, label]) => (
+          {[["/", "Trang chủ"], ["/hoc-thu", "Học thử"], ["/tai-lieu", "Tài nguyên môn học"], ["/hoc-thu/danh-gia", "Phiếu đánh giá trải nghiệm"]].map(([to, label]) => (
             <Link key={to} to={to} className={`block rounded-lg px-3 py-3 font-semibold ${pathname === to ? "bg-white text-ink" : "text-ink-soft"}`}>{label}</Link>
           ))}
           {links.map(([id, label]) => <button key={id} onClick={() => go(id)} className="block w-full rounded-lg px-3 py-3 text-left font-semibold text-ink-soft">{label}</button>)}
@@ -102,25 +102,65 @@ function Nav({ brand }) {
   );
 }
 
+// Chân trang: thương hiệu + 3 cột liên kết + dòng ghi công. Trên điện thoại xếp 2 cột gọn.
 function Footer({ site }) {
+  const nav = useNavigate();
+  const { pathname } = useLocation();
+  const go = (id) => { if (pathname !== "/") { nav("/"); setTimeout(() => scrollToId(id), 80); } else scrollToId(id); };
+  const explore = [
+    ["Tài nguyên môn học", () => nav("/tai-lieu")],
+    ["Lộ trình checkpoint", () => go("journey")],
+    ["Làm bài học thử", () => nav("/hoc-thu")],
+    ["Phiếu đánh giá trải nghiệm", () => nav("/hoc-thu/danh-gia")],
+    ["Hỏi nhanh – đáp gọn", () => go("faq")],
+  ];
+  const contact = (site.maker?.links || []).filter((l) => l.url);
+  const Col = ({ title, children }) => (
+    <div className="min-w-0">
+      <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-soft">{title}</p>
+      <ul className="mt-3 space-y-2 text-[15px]">{children}</ul>
+    </div>
+  );
+  const item = "group inline-flex max-w-full items-center gap-1.5 text-ink/80 transition hover:text-accent";
   return (
-    <footer className="no-print mt-28 border-t border-line">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-start justify-between gap-8 px-5 py-10">
-        <div className="max-w-sm">
-          <div className="flex items-center gap-2.5"><Logo size={28} /><span className="font-display text-lg font-extrabold">{site.brand}</span></div>
-          <p className="mt-3 text-sm leading-relaxed text-ink-soft">{site.footerNote}</p>
+    <footer className="no-print relative mt-24 overflow-hidden border-t border-line bg-white sm:mt-28">
+      {/* vệt sáng chạy dọc mép trên */}
+      <motion.div aria-hidden className="absolute inset-x-0 top-0 h-px" style={{ background: "linear-gradient(90deg, transparent, #2F7DE1, #7A4FE0, #E8590C, transparent)", backgroundSize: "200% 100%" }}
+        animate={{ backgroundPositionX: ["0%", "200%"] }} transition={{ repeat: Infinity, duration: 6, ease: "linear" }} />
+      <div aria-hidden className="grid-bg pointer-events-none absolute inset-0 opacity-50 [mask-image:linear-gradient(to_top,black,transparent_70%)]" />
+      <div className="relative mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-9 px-5 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:gap-10">
+        <div className="col-span-2 md:col-span-1">
+          <div className="flex items-center gap-2.5"><Logo size={32} /><span className="font-display text-xl font-extrabold">{site.brand}</span></div>
+          <p className="mt-3 max-w-sm text-sm leading-relaxed text-ink-soft">{site.footerNote}</p>
+          <div className="mt-4 inline-flex items-center gap-2 rounded-lg border border-line bg-paper px-3 py-2 font-mono text-xs text-ink-soft">
+            <span className="text-mint">$</span> echo <span className="text-ink">"học thật, làm thật"</span><span className="h-3.5 w-1.5 animate-pulse bg-accent" />
+          </div>
+          <div className="mt-4 flex items-center gap-2">
+            <ThemeToggle label />
+            <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Lên đầu trang"
+              className="grid h-[38px] w-[38px] place-items-center rounded-lg border border-line bg-white text-ink-soft transition hover:-translate-y-0.5 hover:border-ink hover:text-ink"><ArrowUp size={16} /></button>
+          </div>
         </div>
-        <div>
-          <p className="kicker !text-ink-soft">Tự học thêm</p>
-          <ul className="mt-3 grid grid-cols-2 gap-x-8 gap-y-1.5 text-sm">
-            {site.selfStudy.items.map((i) => (
-              <li key={i.id}><a href={i.url} target="_blank" rel="noreferrer" className="text-ink-soft hover:text-accent">{i.title}</a></li>
-            ))}
-          </ul>
-        </div>
+        <Col title="Khám phá">
+          {explore.map(([t, f]) => <li key={t}><button type="button" onClick={f} className={`${item} text-left`}>{t}</button></li>)}
+        </Col>
+        <Col title="Tự học thêm">
+          {site.selfStudy.items.map((i) => (
+            <li key={i.id}><a href={i.url} target="_blank" rel="noreferrer" className={item}><span className="truncate">{i.title}</span><ArrowUpRight size={13} className="shrink-0 opacity-0 transition group-hover:opacity-100" /></a></li>
+          ))}
+        </Col>
+        <Col title="Liên hệ">
+          {contact.map((l) => (
+            <li key={l.url}><a href={l.url} target={l.url.startsWith("mailto:") ? undefined : "_blank"} rel="noreferrer" className={item}><span className="truncate">{l.label}</span><ArrowUpRight size={13} className="shrink-0 opacity-0 transition group-hover:opacity-100" /></a></li>
+          ))}
+          <li><button type="button" onClick={() => document.getElementById("class-code") ? document.getElementById("class-code").focus() : nav("/")} className={`${item} text-left`}>Vào lớp bằng mã lớp</button></li>
+        </Col>
       </div>
-      <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 border-t border-line px-5 py-4 font-mono text-xs text-ink-soft">
-        <span>© {new Date().getFullYear()} {site.brand}</span><span>Một sản phẩm phù phép bởi <a href="https://congnc-mindx.github.io/ong-ban-chi-code/" target="_blank" rel="noreferrer" className="text-ink hover:text-accent">Chí Công</a></span>
+      <div className="relative border-t border-line">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-4 font-mono text-xs text-ink-soft sm:flex-row sm:items-center sm:justify-between">
+          <span>© {new Date().getFullYear()} {site.brand} · dự án hỗ trợ học tập, không thương mại</span>
+          <span>Một sản phẩm phù phép bởi <a href="https://congnc-mindx.github.io/ong-ban-chi-code/" target="_blank" rel="noreferrer" className="font-semibold text-ink hover:text-accent">Chí Công</a></span>
+        </div>
       </div>
     </footer>
   );
