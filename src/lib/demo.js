@@ -18,6 +18,9 @@ export const DEMO_COURSES = [
   { id: "c4", code: "JSI03", subject: "JSI", campus: "Nguyễn Văn Cừ", startDate: iso(1), startTime: "19:30", weekday: 4, totalSessions: 14 },
   { id: "c5", code: "CSB11", subject: "CSB", campus: "Minh Khai", startDate: iso(16), startTime: "17:30", weekday: 3, totalSessions: 14 },
   { id: "c7", code: "ARM02", subject: "ARM", campus: "Ocean Park", startDate: iso(11), startTime: "15:00", weekday: 0, totalSessions: 14 },
+  // Lớp lên khoá: JSB02 đã xong, lên JSA02 (Salary Tracker ghi previousCourseId).
+  { id: "c8", code: "JSB02", subject: "JSB", campus: "Minh Khai", startDate: iso(18), startTime: "19:30", weekday: 5, totalSessions: 14 },
+  { id: "c9", code: "JSA02", subject: "JSA", campus: "Minh Khai", startDate: iso(2), startTime: "19:30", weekday: 5, totalSessions: 14, previousCourseId: "c8" },
   { id: "c6", code: "PREB05", subject: "PREB", campus: "Long Biên", startDate: iso(-1), startTime: "08:00", weekday: 6, totalSessions: 14 },
 ];
 

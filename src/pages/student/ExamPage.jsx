@@ -91,7 +91,7 @@ export default function ExamPage() {
       // Học thử: đề công khai, không gắn với lớp nào.
       const [paper, all] = await Promise.all([api.getTrialPaper(trialId), api.listTrialPapers()]);
       // Các mức Dễ / Vừa / Khó của cùng môn, cùng khoá để học sinh chọn trước khi làm.
-      const siblings = (all || []).filter((p) => paper && p.group === paper.group && (p.level || "") === (paper.level || ""));
+      const siblings = (all || []).filter((p) => paper && p.group === paper.group);
       return { cls: { id: "hoc-thu", code: "Học thử", group: paper?.group }, paper, cp: "trial", siblings };
     }
     if (examId) {

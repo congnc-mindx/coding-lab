@@ -15,7 +15,7 @@ export const DEFAULT_SITE = {
   heroBadge: "Góc học tập lập trình",
   heroTitle: "Đề kiểm tra và tài liệu của từng lớp",
   heroSubtitle: "Đề checkpoint, sách bài học và tài nguyên của từng lớp. Gõ mã lớp để vào xem.",
-  announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra. Tự làm bài, sai thì sửa — cách làm cũng được tính điểm.", tone: "sun" },
+  announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra.", tone: "sun" },
   sections: [
     { id: "trial", visible: true },
     { id: "journey", visible: true },
@@ -64,6 +64,7 @@ export function mergeSite(saved) {
   const fresh = saved && (saved.contentVersion || 1) >= CONTENT_VERSION ? saved : null;
   const s = { ...DEFAULT_SITE, ...(fresh || {}) };
   s.announcement = { ...DEFAULT_SITE.announcement, ...(fresh?.announcement || {}) };
+  if (s.announcement.text === "Đề checkpoint chỉ mở trong buổi kiểm tra. Tự làm bài, sai thì sửa — cách làm cũng được tính điểm.") s.announcement.text = DEFAULT_SITE.announcement.text;
   s.selfStudy = { ...DEFAULT_SITE.selfStudy, ...(fresh?.selfStudy || {}) };
   s.maker = { ...DEFAULT_SITE.maker, ...(fresh?.maker || {}) };
   const known = new Set((s.sections || []).map((x) => x.id));

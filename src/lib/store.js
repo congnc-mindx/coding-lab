@@ -33,7 +33,9 @@ const demoApi = {
   saveSite: (site) => { demo.site = site; saveDemo(); return wait(true); },
   listPublicClasses: () => wait(Object.values(demo.classes).map(fixClass).filter(isVisible)),
   getPublicClass: (id) => wait(isVisible(demo.classes[id]) ? demo.classes[id] : null),
-  findClassByCode: (code) => wait(Object.values(demo.classes).map(fixClass).find((c) => c.code === code && isVisible(c)) || null),
+  resolveClass: (id) => followNext(demo.classes[id] ? fixClass(demo.classes[id]) : null, (x) => (demo.classes[x] ? fixClass(demo.classes[x]) : null)).then(wait),
+  findClassByCode: (code) => wait(Object.values(demo.classes).map(fixClass).filter((c) => c.code === code && !c.hidden).sort((a, b) => isVisible(b) - isVisible(a))[0] || null)
+    .then((c) => followNext(c, (x) => (demo.classes[x] ? fixClass(demo.classes[x]) : null))),
   setStudentScore: (classId, key, cp, score) => { const s = demo.students?.[classId]?.[key]; if (s) { s.scores = { ...(s.scores || {}), [cp]: score }; saveDemo(); } return wait(true); },
   setTeamPapers: (classId, list) => { list.forEach(({ teamId, exam, meta }) => { if (exam) demo.papers[`${classId}/s14-${teamId}`] = paperOf(exam, false, meta); else delete demo.papers[`${classId}/s14-${teamId}`]; }); saveDemo(); return wait(true); },
   getPaper: (classId, cp) => { demo = loadDemo(); const p = demo.papers[`${classId}/${cp}`]; return wait(p && roomLive(demo.rooms?.[`${classId}/${baseOf(cp)}`]) ? p : null); },
@@ -115,7 +117,12 @@ const demoApi = {
   saveResource: (r) => { const id = r.id || uid(); demo.resources[id] = { ...r, id }; saveDemo(); return wait(demo.resources[id]); },
   deleteResource: (id) => { delete demo.resources[id]; saveDemo(); return wait(true); },
   listEvents: (days = 30) => { const from = now() - days * 86400000; return wait(demo.events.filter((e) => e.at >= from)); },
-  syncFromSalary: () => mergeCourses(DEMO_COURSES, null, Object.values(demo.classes), (id, data) => { demo.classes[id] = { ...(demo.classes[id] || {}), ...data, id }; }).then((r) => { saveDemo(); return r; }),
+  syncFromSalary: () => mergeCourses(DEMO_COURSES, null, Object.values(demo.classes), (id, data) => { demo.classes[id] = { ...(demo.classes[id] || {}), ...data, id }; })
+    .then((r) => {
+      // Lớp lên khoá: lớp mới chưa có học sinh thì chép danh sách học sinh của lớp cũ sang.
+      r.promoted.forEach(({ from, to }) => { demo.students ||= {}; if (!Object.keys(demo.students[to] || {}).length && demo.students[from]) demo.students[to] = Object.fromEntries(Object.entries(demo.students[from]).map(([k, v]) => [k, { id: k, name: v.name, nameKey: v.nameKey, order: v.order, createdAt: v.createdAt }])); });
+      saveDemo(); return r;
+    }),
   resetDemo: () => { localStorage.removeItem(KEY); demo = loadDemo(); return wait(true); },
 };
 
@@ -145,7 +152,17 @@ async function mergeCourses(courses, catalog, existing, write, holidays = []) {
     if (byId.has(id)) { updated++; await write(id, mapped, false); }
     else { added++; await write(id, { ...ADMIN_DEFAULTS, ...mapped, createdAt: now() }, true); }
   }
-  return { added, updated, total: courses.length };
+  // Nối lớp cũ → lớp lên khoá, để link/dấu trang lớp cũ tự chuyển sang lớp mới.
+  const ids = new Set([...byId.keys(), ...courses.filter((c) => c?.id).map((c) => encodeURIComponent(c.id))]);
+  const promoted = [];
+  for (const course of courses) {
+    if (!course?.id || !course.previousCourseId) continue;
+    const to = encodeURIComponent(course.id); const from = encodeURIComponent(course.previousCourseId);
+    if (!ids.has(from)) continue;
+    promoted.push({ from, to });
+    if (byId.get(from)?.nextId !== to) await write(from, { nextId: to }, false);
+  }
+  return { added, updated, total: courses.length, promoted };
 }
 
 /* --------------------------------- Firestore --------------------------------- */
@@ -160,9 +177,18 @@ const fireApi = {
   async getPublicClass(id) {
     try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() && isVisible(snap(s)) ? snap(s) : null; } catch { return null; }
   },
+  // Như getPublicClass nhưng lớp đã kết thúc và có lớp lên khoá thì trả về lớp mới.
+  async resolveClass(id) {
+    const raw = async (x) => { try { const s = await getDoc(doc(db, "hubClasses", x)); return s.exists() ? snap(s) : null; } catch { return null; } };
+    return followNext(await raw(id), raw);
+  },
   // Tìm lớp theo đúng mã (không liệt kê các lớp khác).
   async findClassByCode(code) {
-    try { const s = await getDocs(query(collection(db, "hubClasses"), where("hidden", "==", false), where("code", "==", code), limit(1))); const c = s.docs[0] ? snap(s.docs[0]) : null; return c && isVisible(c) ? c : null; } catch { return null; }
+    try {
+      const s = await getDocs(query(collection(db, "hubClasses"), where("hidden", "==", false), where("code", "==", code), limit(1)));
+      const c = s.docs[0] ? snap(s.docs[0]) : null;
+      return followNext(c, async (x) => { try { const d = await getDoc(doc(db, "hubClasses", x)); return d.exists() ? snap(d) : null; } catch { return null; } });
+    } catch { return null; }
   },
   // Điểm (thang 10) hiện ở bảng xếp hạng trang lớp.
   async setStudentScore(classId, key, cp, score) { try { await setDoc(doc(db, "hubClasses", classId, "students", key), { scores: { [cp]: score } }, { merge: true }); } catch { /* quản trị đồng bộ sau */ } return true; },
@@ -308,12 +334,31 @@ const fireApi = {
       writes.slice(i, i + 400).forEach(([id, data]) => b.set(doc(db, "hubClasses", id), clean(data), { merge: true }));
       await b.commit().catch(tag("hub"));
     }
+    // Lớp lên khoá: lớp mới chưa có học sinh thì chép danh sách học sinh của lớp cũ (không chép điểm).
+    for (const { from, to } of result.promoted) {
+      const [src, dst] = await Promise.all([this.listStudents(from), this.listStudents(to)]);
+      if (!src.length || dst.length) continue;
+      const b = writeBatch(db);
+      src.forEach((st) => b.set(doc(db, "hubClasses", to, "students", st.id), { name: st.name, nameKey: st.nameKey || st.id, order: st.order ?? 0, createdAt: serverTimestamp() }));
+      await b.commit().catch(() => {});
+    }
     return result;
   },
   resetDemo: async () => true,
 };
 
 function clean(v) { return JSON.parse(JSON.stringify(v)); }
+// Lớp đã kết thúc (hoặc đang ẩn vì hết khoá) mà có lớp lên khoá → đi theo nextId tới lớp mới nhất.
+async function followNext(c, get) {
+  let cur = c; let hops = 0;
+  while (cur && cur.nextId && !isVisible(cur) && hops < 6) {
+    const n = await get(cur.nextId); if (!n || n.hidden) break;
+    cur = n; hops++;
+  }
+  if (!cur || cur.hidden) return null;
+  // Lớp gốc phải đang mở; lớp tới qua lên khoá thì cho xem cả khi chưa khai giảng.
+  return hops || isVisible(cur) ? cur : null;
+}
 const baseOf = (cp) => String(cp).split("-")[0];
 // Phòng làm bài mở đọc đề trong thời gian làm bài + 60 phút (tối thiểu 3 tiếng) kể từ lúc bấm Bắt đầu.
 const roomMinutes = (m) => Math.max(180, (Number(m) || 0) + 60);

@@ -142,7 +142,7 @@ export default function BuilderAdmin() {
               <Field label="Dòng chân trang"><textarea className="field min-h-20" value={site.footerNote} onChange={(e) => set("footerNote", e.target.value)} /></Field>
             </>}
             {tab === "notice" && <>
-              <Toggle checked={site.announcement.enabled} onChange={(v) => setIn("announcement", "enabled", v)} label="Hiện thanh thông báo" />
+              <Toggle checked={site.announcement.enabled} onChange={(v) => setIn("announcement", "enabled", v)} label="Hiện lưu ý dưới ô tìm lớp" />
               <Field label="Nội dung"><textarea className="field min-h-24" value={site.announcement.text} onChange={(e) => setIn("announcement", "text", e.target.value)} /></Field>
               <div><span className="label">Màu</span><Seg value={site.announcement.tone} onChange={(v) => setIn("announcement", "tone", v)} options={[{ id: "sun", label: "Vàng", color: "#FFC83D" }, { id: "mint", label: "Xanh lá", color: "#2BD9A6" }, { id: "sky", label: "Xanh dương", color: "#3DB4FF" }, { id: "coral", label: "Đỏ", color: "#FF6B6B" }]} /></div>
             </>}

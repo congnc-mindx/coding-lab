@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, FolderOpen, Lock, BookOpen, Rocket, Trophy } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
@@ -12,6 +12,7 @@ import { GroupEmoji, LevelPill } from "../../components/Badges";
 import { scheduleText } from "../../components/ClassCard";
 import Reveal, { rise, stagger } from "../../components/Reveal";
 import Spinner from "../../components/Spinner";
+import { toast } from "../../components/Toaster";
 import { scrollToId } from "../../components/SmoothScroll";
 import NotFound from "./NotFound";
 import { isOpenNow, LOBBY_BEFORE } from "../../lib/assign";
@@ -197,8 +198,13 @@ export default function ClassPage() {
   const { id } = useParams();
   const { resources, classes, presets } = useSite();
   const cached = classes.find((c) => c.id === id);
-  const { data: fetched, loading } = useAsync(() => (cached ? Promise.resolve(cached) : api.getPublicClass(id)), [id, !!cached]);
-  const raw = cached || fetched;
+  const { data: fetched, loading } = useAsync(() => (cached ? Promise.resolve(cached) : api.resolveClass(id)), [id, !!cached]);
+  const nav = useNavigate();
+  // Dấu trang lớp cũ: lớp đã lên khoá thì chuyển sang lớp mới.
+  useEffect(() => {
+    if (fetched && fetched.id !== id) { pushRecent(fetched, id); toast.info(`Lớp đã lên khoá mới: ${fetched.code}`); nav(`/lop/${fetched.id}`, { replace: true }); }
+  }, [fetched, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const raw = cached || (fetched?.id === id ? fetched : null);
   const cls = raw ? withPreset(raw, presets) : null;
   const { data: students } = useAsync(() => api.listStudents(id), [id]);
   useEffect(() => { if (cls) { pushRecent(cls); track("view_class", cls.id); document.title = `Lớp ${cls.code}`; } }, [cls?.id]); // eslint-disable-line react-hooks/exhaustive-deps

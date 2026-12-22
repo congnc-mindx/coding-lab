@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Download, Play, RotateCcw, Trash2, X } from "lucide-react";
 import { buildReport } from "../../lib/report";
 import { api } from "../../lib/store";
-import { CLASS_CHECKPOINTS } from "../../lib/constants";
+import { checkpointOf } from "../../lib/constants";
 import { isActive } from "../../lib/visibility";
 import { parseQuiz } from "../../lib/quiz";
 import { gradeChoice, pointsOf, runTests, scoreSubmission } from "../../lib/grading";
@@ -94,78 +94,123 @@ function Detail({ sub, quiz, levels, title, onClose, onSave }) {
   );
 }
 
+// Bài nộp của mọi lớp: gom theo lớp + buổi, nhóm mới nộp lên đầu (không cần chọn lớp, chọn buổi).
 export default function SubmissionsAdmin() {
   const { classes, exams } = useAdmin();
-  const active = useMemo(() => classes.filter(isActive).sort((a, b) => a.code.localeCompare(b.code)), [classes]);
-  const [classId, setClassId] = useState(active[0]?.id || "");
-  const [cp, setCp] = useState("s5");
+  const withExams = useMemo(() => classes.filter((c) => Object.values(c.assignments || {}).some((a) => a?.examId) || isActive(c)), [classes]);
+  const [classId, setClassId] = useState("all");
   const [src, setSrc] = useState("class");
   const [trialExam, setTrialExam] = useState("all");
+  const [q, setQ] = useState("");
   const trial = src === "trial";
   const [subs, setSubs] = useState(null);
   const [open, setOpen] = useState(null);
   const [auto, setAuto] = useState("");
-  const cls = classes.find((c) => c.id === classId);
+  const byClass = useMemo(() => Object.fromEntries(classes.map((c) => [c.id, c])), [classes]);
   const examById = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, e])), [exams]);
 
   const loadSubs = () => {
-    if (!trial && !classId) return;
     setSubs(null);
-    (trial ? api.listTrialSubs() : api.listSubmissions(classId)).then(setSubs).catch((e) => { toast.err(e.message); setSubs([]); });
+    if (trial) { api.listTrialSubs().then(setSubs).catch((e) => { toast.err(e.message); setSubs([]); }); return; }
+    Promise.all(withExams.map((c) => api.listSubmissions(c.id).then((l) => l.map((x) => ({ ...x, classId: c.id }))).catch(() => [])))
+      .then((all) => setSubs(all.flat())).catch((e) => { toast.err(e.message); setSubs([]); });
   };
-  useEffect(loadSubs, [classId, trial]); // eslint-disable-line react-hooks/exhaustive-deps
-  const saveG = async (id, g) => {
-    if (trial) return api.saveTrialGrade(id, g);
-    await api.saveGrade(classId, id, g);
+  useEffect(loadSubs, [trial, withExams.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveG = async (s, g) => {
+    if (trial) return api.saveTrialGrade(s.id, g);
+    await api.saveGrade(s.classId, s.id, g);
     // Cập nhật điểm (thang 10) ở bảng xếp hạng trang lớp.
-    const s = (subs || []).find((x) => x.id === id);
-    if (s && g.max) await api.setStudentScore(classId, s.studentKey, s.checkpoint, Math.round((g.total / g.max) * 100) / 10);
+    if (g.max) await api.setStudentScore(s.classId, s.studentKey, s.checkpoint, Math.round((g.total / g.max) * 100) / 10);
     return true;
   };
 
-  const list = (subs || []).filter((s) => (trial ? trialExam === "all" || s.examId === trialExam : s.checkpoint === cp))
+  const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const list = (subs || [])
+    .filter((s) => (trial ? trialExam === "all" || s.examId === trialExam : classId === "all" || s.classId === classId))
+    .filter((s) => !q || norm(s.name).includes(norm(q)))
     .sort((a, b) => (trial ? (b.submittedAt || 0) - (a.submittedAt || 0) : a.name.localeCompare(b.name, "vi")));
-  const quizOf = (s) => { const e = examById[s.examId || cls?.assignments?.[s.checkpoint]?.examId]; return e ? parseQuiz(e.content) : null; };
-  const counts = Object.fromEntries(CLASS_CHECKPOINTS.map((c) => [c.id, (subs || []).filter((s) => s.checkpoint === c.id).length]));
+  const quizOf = (s) => { const e = examById[s.examId || byClass[s.classId]?.assignments?.[s.checkpoint]?.examId]; return e ? parseQuiz(e.content) : null; };
   const trialExams = exams.filter((e) => e.checkpoint === "trial").sort((a, b) => a.title.localeCompare(b.title));
+  // Nhóm theo lớp + buổi kiểm tra, nhóm có bài mới nhất lên trước.
+  const groups = useMemo(() => {
+    if (trial) return [{ key: "trial", list }];
+    const m = new Map();
+    list.forEach((s) => { const k = `${s.classId}|${s.checkpoint}`; if (!m.has(k)) m.set(k, { key: k, cls: byClass[s.classId], cp: checkpointOf(s.checkpoint), examId: s.examId, list: [] }); m.get(k).list.push(s); });
+    return [...m.values()].sort((a, b) => Math.max(...b.list.map((x) => x.submittedAt || 0)) - Math.max(...a.list.map((x) => x.submittedAt || 0)));
+  }, [list, trial, byClass]);
+  const classOptions = useMemo(() => {
+    const ids = [...new Set((subs || []).map((s) => s.classId).filter(Boolean))];
+    return ids.map((id) => byClass[id]).filter(Boolean).sort((a, b) => a.code.localeCompare(b.code));
+  }, [subs, byClass]);
 
   const save = async (s, grade) => {
-    await saveG(s.id, { ...grade, gradedAt: Date.now() });
-    setSubs((l) => l.map((x) => (x.id === s.id ? { ...x, grade } : x))); toast.ok("Đã lưu điểm"); setOpen(null);
+    await saveG(s, { ...grade, gradedAt: Date.now() });
+    setSubs((l) => l.map((x) => (x.id === s.id && x.classId === s.classId ? { ...x, grade } : x))); toast.ok("Đã lưu điểm"); setOpen(null);
   };
   const autoAll = async () => {
-    const todo = list.filter((s) => { const q = quizOf(s); return q && q.questions.some((x) => x.tests?.length && !s.grade?.auto?.[x.id]); });
+    const todo = list.filter((s) => { const qz = quizOf(s); return qz && qz.questions.some((x) => x.tests?.length && !s.grade?.auto?.[x.id]); });
     if (!todo.length) return toast.info("Không còn bài nào cần chấm code");
     for (let i = 0; i < todo.length; i++) {
       const s = todo[i]; const quiz = quizOf(s); setAuto(`${i + 1}/${todo.length}`);
       const autoG = { ...(s.grade?.auto || {}) };
-      for (const q of quiz.questions.filter((x) => x.tests?.length && !autoG[x.id])) {
-        const r = await runTests(q, s.answers?.[q.id], runPython);
-        autoG[q.id] = { passed: r.passed, total: r.total, details: r.details.map((d) => ({ ok: d.ok, reasons: d.reasons, out: d.out.slice(0, 500), error: d.error })) };
+      for (const qq of quiz.questions.filter((x) => x.tests?.length && !autoG[x.id])) {
+        const r = await runTests(qq, s.answers?.[qq.id], runPython);
+        autoG[qq.id] = { passed: r.passed, total: r.total, details: r.details.map((d) => ({ ok: d.ok, reasons: d.reasons, out: d.out.slice(0, 500), error: d.error })) };
       }
       const grade = { ...(s.grade || {}), auto: autoG };
       const sc = scoreSubmission(quiz, { ...s, grade });
       Object.assign(grade, { total: sc.total, max: sc.max, pending: sc.pending, gradedAt: Date.now() });
-      await saveG(s.id, grade);
-      setSubs((l) => l.map((x) => (x.id === s.id ? { ...x, grade } : x)));
+      await saveG(s, grade);
+      setSubs((l) => l.map((x) => (x.id === s.id && x.classId === s.classId ? { ...x, grade } : x)));
     }
     setAuto(""); toast.ok(`Đã chấm code ${todo.length} bài`);
   };
   const exportCsv = () => {
-    const rows = [["Học sinh", ...(trial ? ["Đề"] : []), "Nộp lúc", "Rời trang", "Trắc nghiệm", "Thực hành", "Tổng", "Tối đa", "Chờ chấm tay"]];
+    const rows = [["Học sinh", ...(trial ? ["Đề"] : ["Lớp", "Buổi"]), "Nộp lúc", "Rời trang", "Trắc nghiệm", "Thực hành", "Tổng", "Tối đa", "Chờ chấm tay"]];
     list.forEach((s) => {
       const quiz = quizOf(s); if (!quiz) return;
       const sc = scoreSubmission(quiz, s);
-      const mc = quiz.questions.filter((q) => q.type === "choice").reduce((t, q) => t + (sc.per[q.id] || 0), 0);
-      rows.push([s.name, ...(trial ? [examById[s.examId]?.title || s.title || ""] : []), new Date(s.submittedAt).toLocaleString("vi-VN"), s.leaves || 0, fmt(mc), fmt(sc.total - mc), fmt(sc.total), sc.max, sc.pending]);
+      const mc = quiz.questions.filter((x) => x.type === "choice").reduce((t, x) => t + (sc.per[x.id] || 0), 0);
+      rows.push([s.name, ...(trial ? [examById[s.examId]?.title || s.title || ""] : [byClass[s.classId]?.code || "", checkpointOf(s.checkpoint)?.label || s.checkpoint]), new Date(s.submittedAt).toLocaleString("vi-VN"), s.leaves || 0, fmt(mc), fmt(sc.total - mc), fmt(sc.total), sc.max, sc.pending]);
     });
     const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = trial ? "diem-hoc-thu.csv" : `diem-${cls?.code}-${cp}.csv`; a.click();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = trial ? "diem-hoc-thu.csv" : classId === "all" ? "diem-cac-lop.csv" : `diem-${byClass[classId]?.code}.csv`; a.click();
   };
   const remove = async (s) => {
     if (!(await confirmBox(`Xoá bài nộp của ${s.name}?${trial ? "" : " Học sinh sẽ được làm lại."}`))) return;
-    await (trial ? api.deleteTrialSub(s.id) : api.deleteSubmission(classId, s.id)); setSubs((l) => l.filter((x) => x.id !== s.id)); toast.ok("Đã xoá bài nộp");
+    await (trial ? api.deleteTrialSub(s.id) : api.deleteSubmission(s.classId, s.id)); setSubs((l) => l.filter((x) => !(x.id === s.id && x.classId === s.classId))); toast.ok("Đã xoá bài nộp");
   };
+
+  const Table = ({ rows }) => (
+    <table className="w-full min-w-[720px] text-left text-sm">
+      <thead className="border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft">
+        <tr><th className="px-4 py-2.5">Học sinh</th>{trial && <th className="px-4 py-2.5">Đề</th>}<th className="px-4 py-2.5">Nộp lúc</th><th className="px-4 py-2.5">Rời trang</th><th className="px-4 py-2.5">Trắc nghiệm</th><th className="px-4 py-2.5">Thực hành</th><th className="px-4 py-2.5">Tổng</th><th className="w-20" /></tr>
+      </thead>
+      <tbody>
+        {rows.map((s) => {
+          const quiz = quizOf(s);
+          if (!quiz) return <tr key={s.classId + s.id} className="border-t border-line"><td className="px-4 py-3 font-semibold">{s.name}</td><td colSpan={trial ? 7 : 6} className="px-4 py-3 text-coral">Không tìm thấy đề của bài nộp</td></tr>;
+          const sc = scoreSubmission(quiz, s);
+          const mcQ = quiz.questions.filter((x) => x.type === "choice");
+          const mc = mcQ.reduce((t, x) => t + (sc.per[x.id] || 0), 0);
+          const prQ = quiz.questions.filter((x) => x.type !== "choice");
+          const prPending = prQ.filter((x) => sc.per[x.id] === null).length;
+          return (
+            <tr key={s.classId + s.id} className="cursor-pointer border-t border-line hover:bg-paper" onClick={() => setOpen(s)}>
+              <td className="px-4 py-3 font-semibold">{s.name}</td>
+              {trial && <td className="max-w-[220px] truncate px-4 py-3 text-ink-soft">{examById[s.examId]?.title || s.title}</td>}
+              <td className="px-4 py-3 font-mono text-xs text-ink-soft">{new Date(s.submittedAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</td>
+              <td className={`px-4 py-3 font-mono ${s.leaves >= 3 ? "font-semibold text-coral" : ""}`}>{s.leaves || 0}</td>
+              <td className="px-4 py-3 font-mono">{fmt(mc)}/{mcQ.reduce((t, x) => t + pointsOf(x), 0)}</td>
+              <td className="px-4 py-3 font-mono">{prPending ? <span className="text-ink-soft">chờ chấm</span> : `${fmt(sc.total - mc)}/${prQ.reduce((t, x) => t + pointsOf(x), 0)}`}</td>
+              <td className="px-4 py-3 font-mono font-semibold">{fmt(sc.total)}/{sc.max}</td>
+              <td className="px-2 text-right" onClick={(e) => e.stopPropagation()}><button onClick={() => remove(s)} className="rounded p-1.5 text-ink-soft hover:bg-cream" title={trial ? "Xoá bài nộp" : "Xoá để học sinh làm lại"}><Trash2 size={15} /></button></td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 
   return (
     <div>
@@ -175,50 +220,38 @@ export default function SubmissionsAdmin() {
         <button onClick={autoAll} disabled={!!auto || !list.length} className="btn btn-primary"><Play size={16} /> {auto ? `Đang chấm ${auto}` : "Chấm code tự động"}</button>
       </div>
       <div className="chunk mt-5 flex flex-wrap items-center gap-3 p-3">
-        <Seg value={src} onChange={setSrc} options={[{ id: "class", label: "Lớp học" }, { id: "trial", label: "Học thử" }]} />
+        <Seg value={src} onChange={(v) => { setSrc(v); setQ(""); }} options={[{ id: "class", label: "Lớp học" }, { id: "trial", label: "Học thử" }]} />
         {trial ? (
           <div className="w-72"><Select value={trialExam} onChange={setTrialExam} options={[{ value: "all", label: "Mọi đề học thử", hint: subs ? `${subs.length} bài` : "" }, ...trialExams.map((e) => ({ value: e.id, label: e.title, hint: `${e.group} · ${(subs || []).filter((s) => s.examId === e.id).length} bài` }))]} /></div>
         ) : (
-          <>
-            <div className="w-48"><Select mono value={classId} onChange={setClassId} placeholder="Chọn lớp" options={active.map((c) => ({ value: c.id, label: c.code, hint: c.group }))} /></div>
-            <Seg value={cp} onChange={setCp} options={CLASS_CHECKPOINTS.map((c) => ({ id: c.id, label: `${c.label}${counts[c.id] ? ` (${counts[c.id]})` : ""}` }))} />
-          </>
+          <div className="w-52"><Select mono value={classId} onChange={setClassId} options={[{ value: "all", label: "Mọi lớp", hint: subs ? `${subs.length} bài` : "" }, ...classOptions.map((c) => ({ value: c.id, label: c.code, hint: `${(subs || []).filter((s) => s.classId === c.id).length} bài` }))]} /></div>
         )}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm học sinh..." className="field !w-56 !py-2" />
         <button onClick={loadSubs} className="btn btn-ghost !px-3 !py-2 ml-auto" title="Tải lại"><RotateCcw size={15} /></button>
       </div>
-      <div className="chunk mt-4 overflow-x-auto">
-        {subs === null ? <Spinner /> : !list.length ? <p className="p-10 text-center text-sm text-ink-soft">Chưa có bài nộp nào.</p> : (
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft">
-              <tr><th className="px-4 py-2.5">Học sinh</th>{trial && <th className="px-4 py-2.5">Đề</th>}<th className="px-4 py-2.5">Nộp lúc</th><th className="px-4 py-2.5">Rời trang</th><th className="px-4 py-2.5">Trắc nghiệm</th><th className="px-4 py-2.5">Thực hành</th><th className="px-4 py-2.5">Tổng</th><th className="w-20" /></tr>
-            </thead>
-            <tbody>
-              {list.map((s) => {
-                const quiz = quizOf(s);
-                if (!quiz) return <tr key={s.id} className="border-t border-line"><td className="px-4 py-3 font-semibold">{s.name}</td><td colSpan={trial ? 7 : 6} className="px-4 py-3 text-coral">Không tìm thấy đề của bài nộp</td></tr>;
-                const sc = scoreSubmission(quiz, s);
-                const mcQ = quiz.questions.filter((q) => q.type === "choice");
-                const mc = mcQ.reduce((t, q) => t + (sc.per[q.id] || 0), 0);
-                const prQ = quiz.questions.filter((q) => q.type !== "choice");
-                const prPending = prQ.filter((q) => sc.per[q.id] === null).length;
+      {subs === null ? <div className="chunk mt-4"><Spinner /></div> : !list.length ? <div className="chunk mt-4"><p className="p-10 text-center text-sm text-ink-soft">Chưa có bài nộp nào.</p></div> : (
+        <div className="mt-4 space-y-4">
+          {groups.map((g) => (
+            <section key={g.key} className="chunk overflow-hidden">
+              {!trial && (() => {
+                const done = g.list.map((s) => { const qz = quizOf(s); return qz ? scoreSubmission(qz, s) : null; }).filter(Boolean);
+                const avg = done.length ? done.reduce((t, x) => t + x.total / (x.max || 1), 0) / done.length * 10 : 0;
+                const exam = examById[g.examId || g.cls?.assignments?.[g.cp?.id]?.examId];
                 return (
-                  <tr key={s.id} className="cursor-pointer border-t border-line hover:bg-paper" onClick={() => setOpen(s)}>
-                    <td className="px-4 py-3 font-semibold">{s.name}</td>
-                    {trial && <td className="max-w-[220px] truncate px-4 py-3 text-ink-soft">{examById[s.examId]?.title || s.title}</td>}
-                    <td className="px-4 py-3 font-mono text-xs text-ink-soft">{new Date(s.submittedAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</td>
-                    <td className={`px-4 py-3 font-mono ${s.leaves >= 3 ? "font-semibold text-coral" : ""}`}>{s.leaves || 0}</td>
-                    <td className="px-4 py-3 font-mono">{fmt(mc)}/{mcQ.reduce((t, q) => t + pointsOf(q), 0)}</td>
-                    <td className="px-4 py-3 font-mono">{prPending ? <span className="text-ink-soft">chờ chấm</span> : `${fmt(sc.total - mc)}/${prQ.reduce((t, q) => t + pointsOf(q), 0)}`}</td>
-                    <td className="px-4 py-3 font-mono font-semibold">{fmt(sc.total)}/{sc.max}</td>
-                    <td className="px-2 text-right" onClick={(e) => e.stopPropagation()}><button onClick={() => remove(s)} className="rounded p-1.5 text-ink-soft hover:bg-cream" title={trial ? "Xoá bài nộp" : "Xoá để học sinh làm lại"}><Trash2 size={15} /></button></td>
-                  </tr>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-paper/60 px-4 py-2.5">
+                    <b className="font-mono text-base">{g.cls?.code || "Lớp đã xoá"}</b>
+                    {g.cp && <span className="flex items-center gap-1.5 rounded-full border border-line bg-white px-2 py-0.5 text-xs font-semibold"><i className="h-2 w-2 rounded-full" style={{ background: g.cp.color }} />{g.cp.label}</span>}
+                    <span className="min-w-0 flex-1 truncate text-sm text-ink-soft">{exam?.title || ""}</span>
+                    <span className="font-mono text-xs text-ink-soft">{g.list.length} bài · TB {fmt(Math.round(avg * 10) / 10)}/10</span>
+                  </div>
                 );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
-      {open && quizOf(open) && <Detail key={open.id} sub={open} quiz={quizOf(open)} levels={examById[open.examId]?.levels} title={examById[open.examId]?.title} onClose={() => setOpen(null)} onSave={(g) => save(open, g)} />}
+              })()}
+              <div className="overflow-x-auto"><Table rows={g.list} /></div>
+            </section>
+          ))}
+        </div>
+      )}
+      {open && quizOf(open) && <Detail key={open.classId + open.id} sub={open} quiz={quizOf(open)} levels={examById[open.examId]?.levels} title={examById[open.examId]?.title} onClose={() => setOpen(null)} onSave={(g) => save(open, g)} />}
     </div>
   );
 }

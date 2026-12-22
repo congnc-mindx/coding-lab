@@ -79,3 +79,14 @@ body { @apply bg-paper text-ink font-sans antialiased; font-feature-settings: "s
   .no-print { display: none !important; }
   body { background: white; }
 }
+
+/* Tailwind v4 bỏ con trỏ tay mặc định của nút: bật lại cho mọi thứ bấm được. */
+button:not(:disabled), [role="button"], a[href], summary, label[for], select, input[type="checkbox"], input[type="radio"] { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+/* Khối 3D xoay ở hero */
+.cube-scene { perspective: 900px; }
+.cube { transform-style: preserve-3d; animation: cube-spin 22s linear infinite; }
+.cube > div { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 14px; backface-visibility: visible; }
+@keyframes cube-spin { from { transform: rotateX(-24deg) rotateY(0deg); } to { transform: rotateX(-24deg) rotateY(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cube { animation: none; } }

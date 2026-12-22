@@ -10,8 +10,8 @@ export function useBigText() {
 }
 
 export function getRecent() { return read("lm-recent", []); }
-export function pushRecent(cls) {
-  const list = getRecent().filter((c) => c.id !== cls.id);
+export function pushRecent(cls, replaceId) {
+  const list = getRecent().filter((c) => c.id !== cls.id && c.id !== replaceId);
   list.unshift({ id: cls.id, code: cls.code, group: cls.group, level: cls.level });
   write("lm-recent", list.slice(0, 4));
 }

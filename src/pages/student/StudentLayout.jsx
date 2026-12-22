@@ -7,7 +7,7 @@ import { api } from "../../lib/store";
 import { DEFAULT_SITE } from "../../lib/defaults";
 import { INTENTS } from "../../lib/constants";
 import { isPreview, stopPreview } from "../../lib/preview";
-import { scrollToId } from "../../components/SmoothScroll";
+import { scrollToId, useSmoothScroll } from "../../components/SmoothScroll";
 import Logo from "../../components/Logo";
 import ClassCodeForm from "../../components/ClassCodeForm";
 import { Modal } from "../../components/ui";
@@ -137,6 +137,7 @@ function PreviewBar() {
 }
 
 export default function StudentLayout() {
+  useSmoothScroll();
   const outlet = useOutlet();
   const { scrollYProgress } = useScroll();
   // Hiện ngay dữ liệu lần trước (nếu có), rồi lặng lẽ cập nhật bản mới.

@@ -76,7 +76,7 @@ function ExamEditor({ exam, onClose }) {
         <Field label="Thời gian (phút)" hint="0 = không đếm giờ"><input type="number" min="0" className="field" value={f.durationMin} onChange={set("durationMin")} /></Field>
       </div>
       <div className="mt-4 flex flex-wrap gap-5">
-        <div><span className="label">Khoá</span><Seg value={f.level} onChange={set("level")} options={LEVELS} /></div>
+        {f.checkpoint !== "trial" && <div><span className="label">Khoá</span><Seg value={f.level} onChange={set("level")} options={LEVELS} /></div>}
         <div><span className="label">Buổi</span><Seg value={f.checkpoint} onChange={set("checkpoint")} options={CHECKPOINTS} />{f.checkpoint === "trial" ? <p className="mt-1 text-xs text-ink-soft">Đề học thử hiện công khai ở mục Học thử, theo môn và khoá. Không gắn với lớp.</p> : <p className="mt-1 text-xs text-ink-soft">Lớp đúng môn, khoá và buổi tự nhận đề có độ khó hợp lực học.</p>}</div>
         <div><span className="label">Độ khó</span><Seg value={f.difficulty} onChange={set("difficulty")} options={DIFFICULTIES} /></div>
       </div>
@@ -204,7 +204,7 @@ function ExamRow({ e, trial, uses, onEdit, onCopy, onDelete }) {
         <p className="mt-0.5 font-mono text-[11px] text-ink-soft">{e.durationMin ? `${e.durationMin} phút` : "không giới hạn giờ"}</p>
       </button>
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <LevelPill level={e.level} />
+        {!trial && <LevelPill level={e.level} />}
         {!trial && <span className="flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 font-semibold"><i className="h-2 w-2 rounded-full" style={{ background: cp?.color }} />{cp?.label}</span>}
         <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: d.color }}>{d.label}</span>
       </div>
@@ -242,7 +242,7 @@ export default function ExamsAdmin() {
   const list = inTab
     .filter((e) => (group === "all" || e.group === group) && (level === "all" || e.level === level) && (trial || cp === "all" || e.checkpoint === cp) && (diff === "all" || e.difficulty === diff))
     .filter((e) => !q || normalize(`${e.title} ${e.content}`).includes(normalize(q)))
-    .sort((a, b) => LEVELS.findIndex((l) => l.id === a.level) - LEVELS.findIndex((l) => l.id === b.level) || a.checkpoint.localeCompare(b.checkpoint) || a.title.localeCompare(b.title));
+    .sort((a, b) => (trial ? DIFFICULTIES.findIndex((d) => d.id === a.difficulty) - DIFFICULTIES.findIndex((d) => d.id === b.difficulty) : 0) || LEVELS.findIndex((l) => l.id === a.level) - LEVELS.findIndex((l) => l.id === b.level) || a.checkpoint.localeCompare(b.checkpoint) || a.title.localeCompare(b.title));
   const byGroup = SUBJECT_GROUPS.map((g) => [g, list.filter((e) => e.group === g)]).filter(([, l]) => l.length);
 
   const del = async (e) => {
@@ -278,7 +278,7 @@ export default function ExamsAdmin() {
         <SubjectChips value={group} onChange={setGroup} options={groups} all="Mọi môn" />
         <div className="flex flex-wrap items-center gap-3">
           <SearchInput className="min-w-[220px] flex-1" placeholder="Tìm theo tên hoặc nội dung đề..." value={q} onChange={setQ} />
-          <Seg value={level} onChange={setLevel} options={[...all("Mọi khoá"), ...LEVELS]} />
+          {!trial && <Seg value={level} onChange={setLevel} options={[...all("Mọi khoá"), ...LEVELS]} />}
           {!trial && <Seg value={cp} onChange={setCp} options={[...all("Mọi buổi"), ...CHECKPOINTS.filter((c) => c.id !== "trial")]} />}
           <Seg value={diff} onChange={setDiff} options={[...all("Mọi độ khó"), ...DIFFICULTIES]} />
         </div>

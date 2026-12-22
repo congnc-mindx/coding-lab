@@ -36,6 +36,8 @@ export function mapCourse(course, catalog, holidays = []) {
   const level = LEVEL_BY_SUFFIX[subjectCode.slice(-1)] || "";
   return {
     sourceId: course.id,
+    // Lớp lên khoá (vd JSB → JSA): Salary Tracker tạo lớp mới, ghi previousCourseId = lớp cũ.
+    previousId: course.previousCourseId ? encodeURIComponent(course.previousCourseId) : "",
     code,
     group: subject?.group === "Game" ? "Game Maker" : subject?.group || "Khác",
     subjectCode,

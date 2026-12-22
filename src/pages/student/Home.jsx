@@ -3,12 +3,13 @@ import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ArrowUpRight, Megaphone, Minus, Plus } from "lucide-react";
 import { useSite } from "../../hooks/useSite";
-import { CLASS_CHECKPOINTS, LEVELS, SUBJECT_GROUPS } from "../../lib/constants";
+import { CLASS_CHECKPOINTS, DIFFICULTIES, LEVELS, SUBJECT_GROUPS } from "../../lib/constants";
 import { api } from "../../lib/store";
 import ClassCodeForm from "../../components/ClassCodeForm";
 import Reveal from "../../components/Reveal";
 import Spinner from "../../components/Spinner";
 import { GroupEmoji } from "../../components/Badges";
+import Tilt from "../../components/Tilt";
 
 /* ------------------------------- Đầu trang ------------------------------- */
 
@@ -16,8 +17,10 @@ import { GroupEmoji } from "../../components/Badges";
 function MakerCard({ maker }) {
   const initials = maker.name.split(" ").map((w) => w[0]).join("").slice(-2).toUpperCase();
   return (
-    <motion.aside initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-      className="w-full max-w-md justify-self-end overflow-hidden rounded-xl border border-ink bg-ink text-white shadow-chunk-lg">
+    <motion.aside initial={{ opacity: 0, y: 14, rotateX: 12 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ delay: 0.2, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+      className="relative w-full max-w-md justify-self-end" style={{ perspective: 1000 }}>
+      <Cube />
+      <Tilt max={6} className="overflow-hidden rounded-xl border border-ink bg-ink text-white shadow-[0_30px_60px_-30px_rgba(22,24,29,.7)]">
       <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5 font-mono text-xs text-white/60">
         <span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" />
         <span className="ml-2">ve-tac-gia.txt</span>
@@ -49,7 +52,26 @@ function MakerCard({ maker }) {
       <div className="flex justify-between border-t border-white/10 px-4 py-2.5 font-mono text-xs text-white/50">
         <span>CodingLab</span><span>học thật, làm thật</span>
       </div>
+      </Tilt>
     </motion.aside>
+  );
+}
+
+// Khối lập phương 3D xoay chậm, mỗi mặt là một môn học.
+function Cube() {
+  const faces = [["Sc", "#E8590C", "rotateY(0deg)"], ["Py", "#3A7BD5", "rotateY(90deg)"], ["Gm", "#7A4FE0", "rotateY(180deg)"], ["Js", "#C99A06", "rotateY(-90deg)"], ["Cs", "#2F9E6E", "rotateX(90deg)"], ["Ar", "#D64545", "rotateX(-90deg)"]];
+  const s = 76;
+  return (
+    <div aria-hidden className="cube-scene pointer-events-none absolute -left-12 -top-12 z-10 hidden h-[76px] w-[76px] md:block">
+      <motion.div animate={{ y: [0, -10, 0] }} transition={{ repeat: Infinity, duration: 5, ease: "easeInOut" }} className="h-full w-full" style={{ transformStyle: "preserve-3d" }}>
+        <div className="cube relative h-full w-full">
+          {faces.map(([t, c, r]) => (
+            <div key={t} style={{ transform: `${r} translateZ(${s / 2}px)`, background: c, boxShadow: "inset 0 0 0 2px rgba(255,255,255,.25)" }}
+              className="font-mono text-xl font-bold text-white">{t}</div>
+          ))}
+        </div>
+      </motion.div>
+    </div>
   );
 }
 
@@ -70,23 +92,16 @@ function Hero({ site, classes, preview }) {
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }} className="mt-8">
             <ClassCodeForm id="class-code" />
           </motion.div>
+          {site.announcement?.enabled && site.announcement.text && (
+            <motion.p initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 }}
+              className={`mt-5 flex max-w-xl items-center gap-2.5 rounded-lg border-l-4 px-3.5 py-2.5 text-[15px] font-medium ${{ sun: "border-sun bg-sun/15", mint: "border-mint bg-mint/10", sky: "border-sky bg-sky/10", coral: "border-coral bg-coral/10" }[site.announcement.tone] || "border-sun bg-sun/15"}`}>
+              <Megaphone size={16} className="shrink-0" /><span><b className="mr-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-soft">Lưu ý</b>{site.announcement.text}</span>
+            </motion.p>
+          )}
         </div>
         <MakerCard maker={site.maker} />
       </div>
     </section>
-  );
-}
-
-function Announcement({ a }) {
-  if (!a?.enabled || !a.text) return null;
-  const tone = { sun: "border-sun bg-sun/15", mint: "border-mint bg-mint/10", sky: "border-sky bg-sky/10", coral: "border-coral bg-coral/10" }[a.tone] || "border-sun bg-sun/15";
-  return (
-    <Reveal className="mx-auto mt-10 max-w-6xl px-5">
-      <div className={`flex items-start gap-3 rounded-xl border-l-4 px-4 py-3 ${tone}`}>
-        <Megaphone size={18} className="mt-0.5 shrink-0" />
-        <p className="font-medium leading-snug"><span className="mr-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink-soft">Dặn dò</span>{a.text}</p>
-      </div>
-    </Reveal>
   );
 }
 
@@ -108,14 +123,14 @@ function TrialSection({ n }) {
   const [papers, setPapers] = useState(null);
   useEffect(() => { let on = true; api.listTrialPapers().then((l) => on && setPapers(l)).catch(() => on && setPapers([])); return () => { on = false; }; }, []);
   if (papers && !papers.length) return null;
-  const groups = Object.entries((papers || []).reduce((m, p) => ((m[p.group] ||= new Set()).add(p.level), m), {})).sort(([a], [b]) => a.localeCompare(b));
+  const groups = Object.entries((papers || []).reduce((m, p) => ((m[p.group] ||= new Set()).add(p.difficulty || "medium"), m), {})).sort(([a], [b]) => a.localeCompare(b));
   return (
     <section id="trial" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-5">
-      <SectionTitle n={n} kicker="Học thử" title="Đề học thử theo môn" desc="Không cần mã lớp. Chọn môn, chọn khoá rồi làm bài." />
+      <SectionTitle n={n} kicker="Học thử" title="Đề học thử theo môn" desc="Không cần mã lớp. Chọn môn, chọn mức Dễ, Vừa hoặc Khó rồi làm bài." />
       {!papers ? <Spinner /> : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {groups.map(([g, lv]) => (
-            <SubjectCard key={g} group={g} levels={lv} to={`/hoc-thu?mon=${encodeURIComponent(g)}`} />
+            <SubjectCard key={g} group={g} chips={DIFFICULTIES.map((d) => ({ id: d.id, label: d.label, on: lv.has(d.id), color: d.color }))} to={`/hoc-thu?mon=${encodeURIComponent(g)}`} />
           ))}
         </div>
       )}
@@ -159,21 +174,22 @@ function JourneySection({ n }) {
 }
 
 // Thẻ môn học: tên môn 1 dòng, 3 khoá Basic / Advanced / Intensive nằm cùng 1 hàng.
-function SubjectCard({ group, levels, to }) {
+function SubjectCard({ group, chips, to }) {
+  const list = chips || LEVELS.map((l) => ({ id: l.id, label: l.label, on: true }));
   return (
-    <Link to={to} className="chunk group flex flex-col gap-3 p-4 transition hover:-translate-y-0.5 hover:border-ink/40">
+    <Tilt max={8} glare={false} className="rounded-xl"><Link to={to} className="chunk group flex h-full flex-col gap-3 p-4 transition hover:border-ink/40 hover:shadow-chunk-lg">
       <div className="flex items-center gap-2.5">
         <GroupEmoji group={group} size={34} />
         <p className="min-w-0 flex-1 truncate font-display text-[17px] font-bold tracking-tight group-hover:text-accent">{group}</p>
         <ArrowRight size={15} className="-ml-1 shrink-0 text-ink-soft transition group-hover:translate-x-0.5 group-hover:text-accent" />
       </div>
       <div className="flex gap-1">
-        {LEVELS.map((l) => {
-          const on = !levels || levels.has(l.id);
-          return <span key={l.id} className={`min-w-0 flex-1 truncate rounded-md px-1 py-1 text-center text-[11px] font-semibold ${on ? "bg-cream text-ink" : "bg-paper text-ink-soft/40"}`}>{l.label}</span>;
-        })}
+        {list.map((l) => (
+          <span key={l.id} className={`min-w-0 flex-1 truncate rounded-md px-1 py-1 text-center text-[11px] font-semibold ${l.on ? "bg-cream text-ink" : "bg-paper text-ink-soft/40"}`}
+            style={l.on && l.color ? { background: `${l.color}33` } : undefined}>{l.label}</span>
+        ))}
       </div>
-    </Link>
+    </Link></Tilt>
   );
 }
 
@@ -255,7 +271,6 @@ export function HomeView({ site, classes, resources, loading, preview }) {
   return (
     <>
       <Hero site={site} classes={classes} preview={preview} />
-      <Announcement a={site.announcement} />
       {visible.map((s) => <div key={s.id}>{render[s.id]?.()}</div>)}
     </>
   );
