@@ -12,7 +12,8 @@
 //   ### Câu 5 (2đ) {code} [Nền tảng Python]  → [..] là nhóm năng lực để viết đánh giá
 //   ```solution                → đáp án / code mẫu / hướng dẫn giải (học sinh chỉ thấy sau khi nộp)
 const HEAD = /^#{2,4}\s+Câu\s+(\d+)\s*(?:\(\s*([\d.,]+)\s*đ?\s*\))?\s*:?\s*(?:\{(code|text)\})?\s*(?:\[([^\]]+)\])?\s*$/gim;
-const SOLUTION_BLOCK = /```solution\s*\n([\s\S]*?)```/g;
+// Hướng dẫn giải có thể chứa khối code bên trong: dùng 4 dấu ` để bọc ngoài (````solution ... ````).
+const SOLUTION_BLOCK = /(`{3,})solution\s*\n([\s\S]*?)\n?\1(?!`)/g;
 const OPT = /^\s*[-*]\s+\[( |x|X)\]\s+(.*)$/;
 const TEST_BLOCK = /```test\s*\n([\s\S]*?)```/g;
 
@@ -41,7 +42,7 @@ export function parseQuiz(md = "") {
     const tests = [];
     body = body.replace(TEST_BLOCK, (_, src) => { tests.push(...parseTests(src)); return ""; });
     let solution = "";
-    body = body.replace(SOLUTION_BLOCK, (_, src) => { solution += src.replace(/\s+$/, ""); return ""; });
+    body = body.replace(SOLUTION_BLOCK, (_, _f, src) => { solution += src.replace(/\s+$/, ""); return ""; });
     const options = []; const prompt = [];
     body.split(/\r?\n/).forEach((line) => {
       const m = line.match(OPT);

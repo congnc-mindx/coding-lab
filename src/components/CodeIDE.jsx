@@ -75,14 +75,14 @@ export default function CodeIDE({ value, onChange, tabs, cases, canRun = true, f
   return (
     <div className="overflow-hidden rounded-xl border border-black/50 bg-[#14161b] text-[#e6e6e6] shadow-[0_10px_30px_-18px_rgba(0,0,0,.6)]">
       {/* Thanh trên */}
-      <div className="flex items-center gap-2 border-b border-white/10 bg-[#1b1e25] px-2.5 py-2">
+      <div className="flex items-center gap-2 border-b border-[#fff]/10 bg-[#1b1e25] px-2.5 py-2">
         {tabs ? (
           <div className="flex rounded-lg bg-black/30 p-0.5">
             {tabs.map((t) => {
               const on = t.id === cur?.id;
               return (
                 <button key={t.id} type="button" onClick={() => setTab(t.id)}
-                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition ${on ? "bg-white text-ink shadow" : "text-white/60 hover:text-white"}`}>
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition ${on ? "bg-[#fff] text-ink shadow" : "text-[#fff]/60 hover:text-[#fff]"}`}>
                   {t.state === "bad" && <span className="h-2 w-2 rounded-full bg-[#ff6b5e]" />}
                   {t.state === "ok" && <span className="h-2 w-2 rounded-full bg-[#1FA67A]" />}
                   {t.state === "sample" && <span className="h-2 w-2 rounded-full bg-[#7ab8ff]" />}
@@ -92,15 +92,15 @@ export default function CodeIDE({ value, onChange, tabs, cases, canRun = true, f
             })}
           </div>
         ) : (
-          <span className="flex items-center gap-2 pl-1 font-mono text-xs text-white/70">
+          <span className="flex items-center gap-2 pl-1 font-mono text-xs text-[#fff]/70">
             <span className="flex gap-1"><i className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" /><i className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" /><i className="h-2.5 w-2.5 rounded-full bg-[#28c840]" /></span>
             {file}
           </span>
         )}
-        <span className="ml-auto hidden font-mono text-[11px] text-white/30 md:inline">{readOnly ? "chỉ xem" : `Tab = 4 dấu cách · ${isMac ? "⌘" : "Ctrl"}+Enter để chạy`}</span>
+        <span className="ml-auto hidden font-mono text-[11px] text-[#fff]/30 md:inline">{readOnly ? "chỉ xem" : `Tab = 4 dấu cách · ${isMac ? "⌘" : "Ctrl"}+Enter để chạy`}</span>
         {canRun && (waiting
-          ? <button type="button" onClick={stop} className="ml-auto flex items-center gap-1.5 rounded-md bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/20 md:ml-0"><Square size={12} fill="currentColor" /> Dừng</button>
-          : <button type="button" onClick={() => run()} disabled={busy} className="ml-auto flex items-center gap-1.5 rounded-md bg-[#1FA67A] px-3.5 py-1.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60 md:ml-0">
+          ? <button type="button" onClick={stop} className="ml-auto flex items-center gap-1.5 rounded-md bg-[#fff]/10 px-3 py-1.5 text-sm font-semibold hover:bg-[#fff]/20 md:ml-0"><Square size={12} fill="currentColor" /> Dừng</button>
+          : <button type="button" onClick={() => run()} disabled={busy} className="ml-auto flex items-center gap-1.5 rounded-md bg-[#1FA67A] px-3.5 py-1.5 text-sm font-semibold text-[#fff] hover:brightness-110 disabled:opacity-60 md:ml-0">
               {busy ? <Loader2 size={14} className="animate-spin" /> : <Play size={13} fill="currentColor" />} Chạy
             </button>)}
       </div>
@@ -108,16 +108,16 @@ export default function CodeIDE({ value, onChange, tabs, cases, canRun = true, f
       {/* Code */}
       <div className="relative max-h-[460px] overflow-auto">
         <div className="relative flex min-w-full" style={{ width: `calc(${width}ch + 3.5rem)` }}>
-          <div aria-hidden className="sticky left-0 z-10 select-none bg-[#14161b] py-3 pl-3 pr-3 text-right font-mono text-sm leading-6 text-white/25">
+          <div aria-hidden className="sticky left-0 z-10 select-none bg-[#14161b] py-3 pl-3 pr-3 text-right font-mono text-sm leading-6 text-[#fff]/25">
             {Array.from({ length: nLines }, (_, i) => <div key={i} className={err?.line === i + 1 ? "font-bold text-[#ff6b5e]" : ""}>{i + 1}</div>)}
           </div>
           <div className="relative flex-1">
             {err?.line && <div aria-hidden className="absolute inset-x-0 border-l-2 border-[#ff6b5e] bg-[#ff6b5e]/15" style={{ top: 12 + (err.line - 1) * LH, height: LH }} />}
             {readOnly
-              ? <pre className="relative py-3 pr-4 font-mono text-sm leading-6 text-white">{code || <span className="text-white/30">(bỏ trống)</span>}</pre>
+              ? <pre className="relative py-3 pr-4 font-mono text-sm leading-6 text-[#fff]">{code || <span className="text-[#fff]/30">(bỏ trống)</span>}</pre>
               : <textarea value={code} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} onPaste={onPaste} onDrop={(e) => e.preventDefault()}
                   spellCheck={false} autoComplete="off" autoCapitalize="off" wrap="off" rows={nLines} placeholder={placeholder}
-                  className="relative block w-full resize-none overflow-hidden whitespace-pre bg-transparent py-3 pr-4 font-mono text-sm leading-6 text-white caret-sun outline-none placeholder:text-white/30" />}
+                  className="relative block w-full resize-none overflow-hidden whitespace-pre bg-transparent py-3 pr-4 font-mono text-sm leading-6 text-[#fff] caret-sun outline-none placeholder:text-[#fff]/30" />}
           </div>
         </div>
       </div>
@@ -125,19 +125,19 @@ export default function CodeIDE({ value, onChange, tabs, cases, canRun = true, f
       {err && (
         <div className="flex items-start gap-2 border-t border-[#ff6b5e]/30 bg-[#ff6b5e]/10 px-3 py-2 text-sm">
           <AlertTriangle size={15} className="mt-0.5 shrink-0 text-[#ff6b5e]" />
-          <p className="min-w-0"><b className="text-[#ffb3ab]">{err.line ? `Dòng ${err.line}: ` : ""}{err.vi}</b> <span className="break-words font-mono text-xs text-white/50">{err.msg}</span></p>
+          <p className="min-w-0"><b className="text-[#ffb3ab]">{err.line ? `Dòng ${err.line}: ` : ""}{err.vi}</b> <span className="break-words font-mono text-xs text-[#fff]/50">{err.msg}</span></p>
         </div>
       )}
 
       {/* Terminal */}
       {canRun && (
-        <div className="border-t border-white/10 bg-[#0e1014]">
+        <div className="border-t border-[#fff]/10 bg-[#0e1014]">
           {cases?.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto border-b border-white/5 px-3 py-2 scrollbar-none">
-              <span className="shrink-0 font-mono text-[11px] text-white/40">Chạy với dữ liệu thử:</span>
+            <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#fff]/5 px-3 py-2 scrollbar-none">
+              <span className="shrink-0 font-mono text-[11px] text-[#fff]/40">Chạy với dữ liệu thử:</span>
               {cases.map((c, i) => (
                 <button key={i} type="button" onClick={() => run({ ...c, i })} disabled={busy}
-                  className={`flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 font-mono text-[11px] font-semibold transition hover:bg-white/10 ${cmd?.i === i ? "border-white/40 bg-white/10" : "border-white/10"}`}>
+                  className={`flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 font-mono text-[11px] font-semibold transition hover:bg-[#fff]/10 ${cmd?.i === i ? "border-[#fff]/40 bg-[#fff]/10" : "border-[#fff]/10"}`}>
                   {c.ok === true ? <Check size={11} className="text-[#1FA67A]" /> : c.ok === false ? <X size={11} className="text-[#ff6b5e]" /> : null}
                   Thử {i + 1}
                 </button>
@@ -145,9 +145,9 @@ export default function CodeIDE({ value, onChange, tabs, cases, canRun = true, f
             </div>
           )}
           <div ref={box} onClick={() => field.current?.focus({ preventScroll: true })} className="max-h-72 min-h-[110px] cursor-text overflow-auto px-3 py-2.5 font-mono text-[13px] leading-relaxed">
-            {!res && !busy && <p className="text-white/35"><span className="text-[#1FA67A]">$</span> bấm <b className="text-white/60">Chạy</b> để chạy chương trình. Gặp input() thì gõ ngay tại đây.</p>}
-            {(res || busy) && <p className="text-white/45"><span className="text-[#1FA67A]">$</span> python {file}{cmd ? <span className="text-white/30">  # {cmd.label || "dữ liệu thử"}</span> : null}</p>}
-            {!res && busy && <p className="text-white/35">Đang khởi động Python (lần đầu mất vài giây)...</p>}
+            {!res && !busy && <p className="text-[#fff]/35"><span className="text-[#1FA67A]">$</span> bấm <b className="text-[#fff]/60">Chạy</b> để chạy chương trình. Gặp input() thì gõ ngay tại đây.</p>}
+            {(res || busy) && <p className="text-[#fff]/45"><span className="text-[#1FA67A]">$</span> python {file}{cmd ? <span className="text-[#fff]/30">  # {cmd.label || "dữ liệu thử"}</span> : null}</p>}
+            {!res && busy && <p className="text-[#fff]/35">Đang khởi động Python (lần đầu mất vài giây)...</p>}
             {res && (
               <pre className="whitespace-pre-wrap break-words">{res.out}{waiting && (
                 <form onSubmit={send} className="inline">
@@ -156,17 +156,17 @@ export default function CodeIDE({ value, onChange, tabs, cases, canRun = true, f
                     className="inline-block bg-transparent text-[#7ee2b8] caret-transparent outline-none" style={{ width: `${typed.length + 0.2}ch` }} />
                   <span className="inline-block h-[1.1em] w-[0.6ch] translate-y-[2px] animate-pulse bg-[#7ee2b8]" />
                 </form>
-              )}{busy && <Loader2 size={12} className="inline animate-spin text-white/50" />}</pre>
+              )}{busy && <Loader2 size={12} className="inline animate-spin text-[#fff]/50" />}</pre>
             )}
             {res?.error && <p className="mt-1 whitespace-pre-wrap break-words text-[#ff8a80]">{errorInfo(res.error)?.line ? `Dòng ${errorInfo(res.error).line} · ` : ""}{errorInfo(res.error)?.msg}</p>}
-            {done && !res.error && <p className="mt-1 text-white/30">{res.stopped ? "^C đã dừng" : `[kết thúc · ${res.ms} ms]`}</p>}
+            {done && !res.error && <p className="mt-1 text-[#fff]/30">{res.stopped ? "^C đã dừng" : `[kết thúc · ${res.ms} ms]`}</p>}
             {verdict !== null && (
               <p className={`mt-2 rounded-md px-2 py-1 text-xs ${verdict ? "bg-[#1FA67A]/15 text-[#7ee2b8]" : "bg-[#ff6b5e]/15 text-[#ffb3ab]"}`}>
                 {verdict ? "✓ Đúng kết quả cần in ra" : "✗ Cần in ra"}: {cmd.expect.join(" … ")}
               </p>
             )}
           </div>
-          {res && !busy && <div className="flex justify-end px-3 pb-2"><button type="button" onClick={() => { setRes(null); setCmd(null); }} className="flex items-center gap-1 font-mono text-[11px] text-white/35 hover:text-white"><Trash2 size={11} /> xoá màn hình</button></div>}
+          {res && !busy && <div className="flex justify-end px-3 pb-2"><button type="button" onClick={() => { setRes(null); setCmd(null); }} className="flex items-center gap-1 font-mono text-[11px] text-[#fff]/35 hover:text-[#fff]"><Trash2 size={11} /> xoá màn hình</button></div>}
         </div>
       )}
     </div>

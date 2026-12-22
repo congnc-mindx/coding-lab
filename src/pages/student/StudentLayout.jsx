@@ -9,6 +9,7 @@ import { INTENTS } from "../../lib/constants";
 import { isPreview, stopPreview } from "../../lib/preview";
 import { scrollToId, useSmoothScroll } from "../../components/SmoothScroll";
 import Logo from "../../components/Logo";
+import ThemeToggle from "../../components/ThemeToggle";
 import ClassCodeForm from "../../components/ClassCodeForm";
 import { Modal } from "../../components/ui";
 
@@ -83,6 +84,7 @@ function Nav({ brand }) {
           ))}
           {route("/tai-lieu", "Tài liệu")}
           {route("/hoc-thu", "Học thử")}
+          <ThemeToggle className="ml-1 !py-2.5 max-sm:hidden" />
           <button onClick={enter} className="btn btn-primary ml-2 py-2 text-sm">Vào lớp</button>
           <button onClick={() => setMenu((m) => !m)} className="ml-1 grid h-10 w-10 place-items-center rounded-lg border border-line bg-white lg:hidden" aria-label="Menu" aria-expanded={menu}>{menu ? <X size={18} /> : <Menu size={18} />}</button>
         </div>
@@ -93,6 +95,7 @@ function Nav({ brand }) {
             <Link key={to} to={to} className={`block rounded-lg px-3 py-3 font-semibold ${pathname === to ? "bg-white text-ink" : "text-ink-soft"}`}>{label}</Link>
           ))}
           {links.map(([id, label]) => <button key={id} onClick={() => go(id)} className="block w-full rounded-lg px-3 py-3 text-left font-semibold text-ink-soft">{label}</button>)}
+          <div className="mt-2 px-1 sm:hidden" onClick={(e) => e.stopPropagation()}><ThemeToggle label /></div>
         </div>
       )}
     </header>

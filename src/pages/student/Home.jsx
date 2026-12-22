@@ -20,9 +20,9 @@ function MakerCard({ maker }) {
     <motion.aside initial={{ opacity: 0, y: 14, rotateX: 12 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ delay: 0.2, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
       className="relative w-full max-w-md justify-self-end" style={{ perspective: 1000 }}>
       <Cube />
-      <Tilt max={6} className="overflow-hidden rounded-xl border border-ink bg-ink text-white shadow-[0_30px_60px_-30px_rgba(22,24,29,.7)]">
-      <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5 font-mono text-xs text-white/60">
-        <span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+      <Tilt max={6} className="overflow-hidden rounded-xl border border-[#16181D] bg-[#16181D] text-[#fff] dark:border-line shadow-[0_30px_60px_-30px_rgba(22,24,29,.7)]">
+      <div className="flex items-center gap-2 border-b border-[#fff]/10 px-4 py-2.5 font-mono text-xs text-[#fff]/60">
+        <span className="h-2.5 w-2.5 rounded-full bg-[#fff]/20" /><span className="h-2.5 w-2.5 rounded-full bg-[#fff]/20" /><span className="h-2.5 w-2.5 rounded-full bg-[#fff]/20" />
         <span className="ml-2">ve-tac-gia.txt</span>
       </div>
       <div className="p-5">
@@ -30,26 +30,26 @@ function MakerCard({ maker }) {
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent font-display text-lg font-extrabold">{initials}</span>
           <div className="min-w-0">
             <h2 className="truncate font-display text-xl font-bold">{maker.name}</h2>
-            <p className="truncate font-mono text-xs text-white/55">{maker.role}</p>
+            <p className="truncate font-mono text-xs text-[#fff]/55">{maker.role}</p>
           </div>
         </div>
-        <p className="mt-4 text-sm leading-relaxed text-white/75">{maker.bio}</p>
+        <p className="mt-4 text-sm leading-relaxed text-[#fff]/75">{maker.bio}</p>
         {maker.tags?.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-1.5">
-            {maker.tags.map((t) => <span key={t} className="rounded-md border border-white/15 px-2 py-0.5 font-mono text-[11px] text-white/70">{t}</span>)}
+            {maker.tags.map((t) => <span key={t} className="rounded-md border border-[#fff]/15 px-2 py-0.5 font-mono text-[11px] text-[#fff]/70">{t}</span>)}
           </div>
         )}
         <div className="mt-4 space-y-1">
           {(maker.links || []).filter((l) => l.url).map((l) => (
             <a key={l.url} href={l.url} target={l.url.startsWith("mailto:") ? undefined : "_blank"} rel="noreferrer"
-              className="group flex items-center gap-3 rounded-lg px-2 py-1.5 font-mono text-sm transition hover:bg-white/10">
+              className="group flex items-center gap-3 rounded-lg px-2 py-1.5 font-mono text-sm transition hover:bg-[#fff]/10">
               <span className="h-1.5 w-1.5 rounded-full bg-mint" /><span className="truncate">{l.label}</span>
-              <ArrowUpRight size={14} className="ml-auto shrink-0 text-white/40 transition group-hover:text-white" />
+              <ArrowUpRight size={14} className="ml-auto shrink-0 text-[#fff]/40 transition group-hover:text-[#fff]" />
             </a>
           ))}
         </div>
       </div>
-      <div className="flex justify-between border-t border-white/10 px-4 py-2.5 font-mono text-xs text-white/50">
+      <div className="flex justify-between border-t border-[#fff]/10 px-4 py-2.5 font-mono text-xs text-[#fff]/50">
         <span>CodingLab</span><span>học thật, làm thật</span>
       </div>
       </Tilt>
@@ -67,7 +67,7 @@ function Cube() {
         <div className="cube relative h-full w-full">
           {faces.map(([t, c, r]) => (
             <div key={t} style={{ transform: `${r} translateZ(${s / 2}px)`, background: c, boxShadow: "inset 0 0 0 2px rgba(255,255,255,.25)" }}
-              className="font-mono text-xl font-bold text-white">{t}</div>
+              className="font-mono text-xl font-bold text-[#fff]">{t}</div>
           ))}
         </div>
       </motion.div>

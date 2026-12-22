@@ -6,6 +6,7 @@ import { BarChart3, ClipboardCheck, DoorOpen, Eye, FileText, Flag, Layers, Layou
 import SubmissionsAdmin from "./SubmissionsAdmin";
 import ComplaintsAdmin from "./ComplaintsAdmin";
 import RoomsAdmin, { useRooms } from "./RoomsAdmin";
+import ThemeToggle from "../../components/ThemeToggle";
 import { Modal } from "../../components/ui";
 import { startPreview } from "../../lib/preview";
 import { planAssignments } from "../../lib/assign";
@@ -222,6 +223,7 @@ function Shell({ user, onLogout }) {
             <button onClick={() => sync()} disabled={syncing} className="btn btn-sun w-full !text-sm">
               <RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> {syncing ? "Đang đồng bộ..." : "Đồng bộ"}
             </button>
+            <ThemeToggle label className="w-full justify-center !py-2" />
             <button onClick={() => { startPreview(); window.open("#/", "_blank"); }} className="btn btn-ghost w-full !text-sm" title="Xem trang học sinh, thấy cả lớp ẩn và đề chưa mở"><Eye size={16} /> Xem thử trang học sinh</button>
             <div className="flex items-center gap-2 px-1 pt-1 text-xs text-ink-soft">
               <span className="min-w-0 flex-1"><span className="block truncate">{user.email || "demo"}</span><button type="button" onClick={() => { navigator.clipboard?.writeText(user.uid); toast.ok("Đã sao chép UID"); }} className="block max-w-full truncate font-mono text-[10px] hover:text-ink" title="Bấm để sao chép UID">UID: {user.uid}</button></span>

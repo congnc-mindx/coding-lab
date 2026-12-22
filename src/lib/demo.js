@@ -4,6 +4,7 @@ import trialCs from "../../exams/cs-trial.json";
 import ptb from "../../exams/ptb-checkpoints.json";
 import gb from "../../exams/gb-checkpoints.json";
 import more from "../../exams/more-checkpoints.json";
+import ptjs from "../../exams/pt-js-checkpoints.json";
 
 const iso = (offsetWeeks) => {
   const d = new Date();
@@ -30,6 +31,7 @@ export const DEMO_EXAMS = [
   ...ptb,
   ...gb,
   ...more,
+  ...ptjs,
   ...csb,
   {
     id: "e1", title: "Máy tính tiền trà sữa", group: "Python", level: "basic", checkpoint: "s5", difficulty: "easy", durationMin: 45, attachmentUrl: "",
