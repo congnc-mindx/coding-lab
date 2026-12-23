@@ -67,7 +67,7 @@ function ReviewItem({ r, answer, complaint, onComplain, canRun, auto }) {
 
         {q.type === "web" && (
           <div className="mt-4">
-            <WebIDE steps={q.steps} tests={q.tests}
+            <WebIDE steps={q.steps} tests={q.tests} base={q.base}
               tabs={[{ id: "mine", label: "Bài của bạn", code: blank(answer) ? "" : String(answer) }, ...(q.solution ? [{ id: "sol", label: "Bài mẫu", code: q.solution }] : [])]} />
           </div>
         )}

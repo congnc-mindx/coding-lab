@@ -124,3 +124,11 @@ button:disabled { cursor: not-allowed; }
 .web-hl .t-prop { color: #7ee2b8; }
 .web-hl .t-val { color: #ffcf6b; }
 .sb-inline svg { display: inline-block; }
+
+/* Phần Lý thuyết của đề học thử: hình giao diện full chiều ngang, tiêu đề mục rõ ràng */
+.theory .prose-exam h2 { @apply mt-9 mb-3 flex items-center gap-2 border-b border-line pb-2 text-xl; }
+.theory .prose-exam h2::before { content: ""; @apply inline-block h-5 w-1.5 rounded-full bg-accent; }
+.theory .prose-exam > h2:first-child { @apply mt-0; }
+.theory .prose-exam img { @apply block w-full !max-h-none rounded-xl bg-white p-1 shadow-sm; }
+.theory .prose-exam table td:first-child { @apply whitespace-nowrap; }
+.theory .prose-exam td .sb-inline svg { max-width: none; }

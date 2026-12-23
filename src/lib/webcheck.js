@@ -60,8 +60,11 @@ export function checkWeb(code, t, doc = parseHtml(code), rules = cssRules(doc)) 
   return { ok: !reasons.length, reasons };
 }
 
-export function checkAll(code, tests) {
-  const doc = parseHtml(code); const rules = cssRules(doc);
+// Ghép code của học sinh vào phần code có sẵn (bị khoá) của đề.
+export const withBase = (code, base) => (base ? base.replace("{{code}}", () => String(code || "")) : String(code || ""));
+
+export function checkAll(code, tests, base) {
+  const doc = parseHtml(withBase(code, base)); const rules = cssRules(doc);
   return tests.map((t) => checkWeb(code, t, doc, rules));
 }
 

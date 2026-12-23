@@ -22,7 +22,7 @@ export async function runTests(q, code, runPython) {
   // Trang web: mỗi bước là một ca kiểm tra cấu trúc HTML và CSS.
   if (q.type === "web") {
     if (!q.tests?.length) return { passed: 0, total: 0, details: [] };
-    const res = String(code || "").trim() ? checkAll(code, q.tests) : q.tests.map(() => ({ ok: false, reasons: ["chưa làm"] }));
+    const res = String(code || "").trim() ? checkAll(code, q.tests, q.base) : q.tests.map(() => ({ ok: false, reasons: ["chưa làm"] }));
     const details = res.map((r) => ({ ...r, out: "", error: null, input: [] }));
     return { passed: details.filter((d) => d.ok).length, total: details.length, details };
   }

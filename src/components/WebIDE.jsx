@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, Lightbulb, Monitor, RotateCcw, Smartphone, Sparkles } from "lucide-react";
+import { Check, ChevronDown, Lightbulb, Lock, Monitor, RotateCcw, Smartphone, Sparkles } from "lucide-react";
 import Markdown from "./Markdown";
-import { checkAll, previewDoc } from "../lib/webcheck";
+import { checkAll, previewDoc, withBase } from "../lib/webcheck";
 
 const LH = 24;
 const VOID = /^(img|br|hr|input|meta|link|source|area|base|col|embed|wbr)$/i;
@@ -51,9 +51,9 @@ export function highlightHtml(code) {
   return out + esc(code.slice(i));
 }
 
-function Editor({ code, onChange, readOnly, onPaste, edRef, selRef }) {
+function Editor({ code, onChange, readOnly, onPaste, edRef, selRef, firstLine = 1, minLines = 14, className = "h-[340px] sm:h-[420px]" }) {
   const rows = code.split("\n");
-  const nLines = Math.max(14, rows.length + 1);
+  const nLines = Math.max(minLines, rows.length + 1);
   const width = Math.max(...rows.map((l) => l.length), 30) + 4;
   const html = useMemo(() => highlightHtml(code) + "\n", [code]);
   // Đặt con trỏ ngay sau khi code mới được vẽ (gõ nhanh cũng không lệch chỗ).
@@ -84,10 +84,10 @@ function Editor({ code, onChange, readOnly, onPaste, edRef, selRef }) {
     if (e.key === "}" && s === t && code[s] === "}") { e.preventDefault(); el.selectionStart = el.selectionEnd = s + 1; }
   };
   return (
-    <div className="relative h-[340px] overflow-auto sm:h-[420px]">
+    <div className={`relative overflow-auto ${className}`}>
       <div className="relative flex min-w-full" style={{ width: `calc(${width}ch + 3.5rem)`, minHeight: "100%" }}>
         <div aria-hidden className="sticky left-0 z-10 select-none bg-[#14161b] py-3 pl-3 pr-3 text-right font-mono text-[13px] leading-6 text-[#fff]/25">
-          {Array.from({ length: nLines }, (_, i) => <div key={i}>{i + 1}</div>)}
+          {Array.from({ length: nLines }, (_, i) => <div key={i}>{i + firstLine}</div>)}
         </div>
         <div className="relative flex-1">
           <pre aria-hidden style={{ fontVariantLigatures: "none" }} className="web-hl pointer-events-none absolute inset-0 m-0 whitespace-pre py-3 pr-4 font-mono text-[13px] leading-6 text-[#e6e6e6]" dangerouslySetInnerHTML={{ __html: html }} />
@@ -97,6 +97,40 @@ function Editor({ code, onChange, readOnly, onPaste, edRef, selRef }) {
             className="relative block w-full resize-none overflow-hidden whitespace-pre bg-transparent py-3 pr-4 font-mono text-[13px] leading-6 text-transparent caret-sun outline-none selection:bg-[#fff]/20" style={{ minHeight: nLines * LH + 24, fontVariantLigatures: "none" }} />
         </div>
       </div>
+    </div>
+  );
+}
+
+// Phần code có sẵn của đề: chỉ xem, không sửa được. Mặc định thu gọn.
+function lockedLabel(src) {
+  const parts = [];
+  if (/<style/i.test(src)) parts.push("CSS trang trí");
+  if (/<script/i.test(src)) parts.push("JavaScript");
+  if (/<(div|img|section|main|header)\b/i.test(src.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, ""))) parts.push("khung trang");
+  return parts.join(", ") || "code";
+}
+function Locked({ code, firstLine }) {
+  const [open, setOpen] = useState(false);
+  const n = code.split("\n").length;
+  const html = useMemo(() => highlightHtml(code), [code]);
+  if (!code.trim()) return null;
+  return (
+    <div className="border-y border-[#febc2e]/15 bg-[#101216]">
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-[11px] text-[#fff]/50 transition hover:bg-[#fff]/5 hover:text-[#fff]/80">
+        <Lock size={11} className="text-[#febc2e]" />
+        <span className="min-w-0 flex-1 truncate">Đã khoá · {lockedLabel(code)} · {n} dòng</span>
+        <span className="flex shrink-0 items-center gap-1">{open ? "Thu gọn" : "Xem"}<ChevronDown size={12} className={`transition ${open ? "rotate-180" : ""}`} /></span>
+      </button>
+      {open && (
+        <div className="max-h-44 overflow-auto opacity-70 sm:max-h-56">
+          <div className="flex min-w-max">
+            <div aria-hidden className="sticky left-0 select-none bg-[#101216] py-1 pl-3 pr-3 text-right font-mono text-[13px] leading-6 text-[#fff]/20">
+              {Array.from({ length: n }, (_, i) => <div key={i}>{i + firstLine}</div>)}
+            </div>
+            <pre className="web-hl m-0 py-1 pr-4 font-mono text-[13px] leading-6 text-[#e6e6e6]" style={{ fontVariantLigatures: "none" }} dangerouslySetInnerHTML={{ __html: html }} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -180,13 +214,16 @@ function Steps({ steps, results, editable }) {
  * Khung làm trang web: soạn HTML (CSS trong thẻ <style>) bên trái, trang hiện ngay bên phải, các bước tự tích khi làm đúng.
  * tabs: [{ id, label, code }] để xem lại bài (chỉ xem).
  */
-export default function WebIDE({ value, onChange, starter = "", chips = [], steps = [], tests = [], tabs, onPaste }) {
+export default function WebIDE({ value, onChange, starter = "", chips = [], steps = [], tests = [], base = "", tabs, onPaste }) {
   const [tab, setTab] = useState(tabs?.[0]?.id);
   const cur = tabs ? tabs.find((t) => t.id === tab) || tabs[0] : null;
   const readOnly = !!tabs || !onChange;
   const code = cur ? cur.code || "" : value === undefined || value === null || value === "" ? starter : String(value);
-  const [checked, setChecked] = useState(() => checkAll(code, tests));
-  useEffect(() => { const t = setTimeout(() => setChecked(checkAll(code, tests)), 200); return () => clearTimeout(t); }, [code, tests]);
+  const [checked, setChecked] = useState(() => checkAll(code, tests, base));
+  useEffect(() => { const t = setTimeout(() => setChecked(checkAll(code, tests, base)), 200); return () => clearTimeout(t); }, [code, tests, base]);
+  // Code có sẵn bị khoá: phần trên và phần dưới chỗ học sinh viết.
+  const [top, bottom] = base ? (base.includes("{{code}}") ? base.split("{{code}}") : [base, ""]) : ["", ""];
+  const topLines = top ? top.split("\n").length - 1 : 0;
   const allDone = tests.length > 0 && checked.every((r) => r.ok);
   const fired = useRef(false);
   useEffect(() => {
@@ -232,9 +269,18 @@ export default function WebIDE({ value, onChange, starter = "", chips = [], step
               ))}
             </div>
           )}
-          <Editor code={code} onChange={readOnly ? null : onChange} readOnly={readOnly} onPaste={onPaste} edRef={ed} selRef={sel} />
+          {base ? (
+            <div className="flex flex-col">
+              <Locked code={top.replace(/[ \t]*$/, "").replace(/\n$/, "")} firstLine={1} />
+              <div className="relative h-[300px] sm:h-[380px]">
+                {!readOnly && <span className="pointer-events-none absolute bottom-2 right-2 z-20 rounded bg-[#1FA67A]/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#7ee2b8]">phần của em</span>}
+                <Editor code={code} onChange={readOnly ? null : onChange} readOnly={readOnly} onPaste={onPaste} edRef={ed} selRef={sel} firstLine={topLines + 1} minLines={8} className="h-full" />
+              </div>
+              <Locked code={bottom.replace(/^[ \t]*\n/, "")} firstLine={topLines + code.split("\n").length + 1} />
+            </div>
+          ) : <Editor code={code} onChange={readOnly ? null : onChange} readOnly={readOnly} onPaste={onPaste} edRef={ed} selRef={sel} />}
         </div>
-        <div className="min-w-0 border-t border-line lg:border-l lg:border-t-0"><Preview code={code} /></div>
+        <div className="min-w-0 border-t border-line lg:border-l lg:border-t-0"><Preview code={withBase(code, base)} /></div>
       </div>
       {steps.length > 0 && <Steps steps={steps} results={checked} editable={!readOnly} />}
     </div>

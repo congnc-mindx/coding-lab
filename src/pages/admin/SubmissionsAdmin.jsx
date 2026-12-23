@@ -72,7 +72,7 @@ function Detail({ sub, quiz, levels, title, onClose, onSave }) {
                 </p>
               ) : (
                 <>
-                  {q.type === "web" ? <div className="mt-2"><WebIDE steps={q.steps} tests={q.tests} tabs={[{ id: "mine", label: "Bài làm", code: String(v || "") }, ...(q.solution ? [{ id: "sol", label: "Bài mẫu", code: q.solution }] : [])]} /></div>
+                  {q.type === "web" ? <div className="mt-2"><WebIDE steps={q.steps} tests={q.tests} base={q.base} tabs={[{ id: "mine", label: "Bài làm", code: String(v || "") }, ...(q.solution ? [{ id: "sol", label: "Bài mẫu", code: q.solution }] : [])]} /></div>
                     : q.type === "task" ? <div className="mt-2"><TaskSteps steps={q.steps} value={v} /><p className="mt-1 text-xs text-ink-soft">Học sinh tự đánh dấu, xem sản phẩm trên máy rồi sửa điểm nếu cần.</p></div>
                     : <div className="mt-2 text-sm"><Markdown>{"```python\n" + (String(v || "").trim() || "# (bỏ trống)") + "\n```"}</Markdown></div>}
                   {q.tests?.length > 0 && q.type !== "web" && (

@@ -52,7 +52,7 @@ function Question({ q, value, onChange, canRun }) {
         <div className="mt-3"><CodeIDE value={value || ""} onChange={onChange} canRun={canRun} onPaste={blockPaste} /></div>
       )}
       {q.type === "web" && (
-        <div className="mt-3"><WebIDE value={value} onChange={onChange} starter={q.starter} chips={q.chips} steps={q.steps} tests={q.tests} onPaste={blockPaste} /></div>
+        <div className="mt-3"><WebIDE value={value} onChange={onChange} starter={q.starter} chips={q.chips} steps={q.steps} tests={q.tests} base={q.base} onPaste={blockPaste} /></div>
       )}
       {q.type === "task" && <div className="mt-3"><TaskSteps steps={q.steps} value={value} onChange={onChange} /></div>}
       {q.type === "text" && <textarea value={value || ""} onChange={(e) => onChange(e.target.value)} onPaste={blockPaste} onDrop={(e) => e.preventDefault()} rows={3} className="field mt-3" placeholder={/Đoán kết quả/.test(q.prompt) ? "Ghi đúng kết quả chương trình in ra" : "Câu trả lời"} />}
@@ -83,10 +83,12 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
   const name = fixedName || ans.__name || "";
   useEffect(() => { try { localStorage.setItem(storeKey, JSON.stringify({ ...ans, __name: name })); } catch { /* đầy */ } }, [ans, name, storeKey]);
 
+  // Đề có lý thuyết (đề học thử): Lý thuyết → Trắc nghiệm → Thực hành.
   const parts = [
-    { id: "p1", label: "Phần 1 · Trắc nghiệm", qs: quiz.questions.filter((q) => q.type === "choice") },
-    { id: "p2", label: "Phần 2 · Thực hành", qs: quiz.questions.filter((q) => q.type !== "choice") },
-  ].filter((p) => p.qs.length);
+    ...(quiz.theory ? [{ id: "p0", name: "Lý thuyết", qs: [] }] : []),
+    { id: "p1", name: "Trắc nghiệm", qs: quiz.questions.filter((q) => q.type === "choice") },
+    { id: "p2", name: "Thực hành", qs: quiz.questions.filter((q) => q.type !== "choice") },
+  ].filter((p) => p.qs.length || p.id === "p0").map((p, i) => ({ ...p, label: `Phần ${i + 1} · ${p.name}` }));
   const [part, setPart] = useState(parts[0].id);
   const cur = parts.find((p) => p.id === part) || parts[0];
   const top = useRef(null);
@@ -196,12 +198,13 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
     <div className="space-y-4" ref={top}>
       <div className="no-print sticky top-[8.4rem] z-20 space-y-2 rounded-xl border border-line bg-white/95 p-2 backdrop-blur">
         {parts.length > 1 && (
-          <div className="grid grid-cols-2 gap-1">
+          <div className={`grid gap-1 ${parts.length > 2 ? "grid-cols-3" : "grid-cols-2"}`}>
             {parts.map((p) => {
               const n = p.qs.filter((q) => filled(ans[q.id])).length;
               return (
-                <button key={p.id} onClick={() => go(p.id)} className={`flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-semibold transition ${part === p.id ? "bg-ink text-white" : "hover:bg-paper"}`}>
-                  {p.label}<span className="font-mono text-xs opacity-70">{n}/{p.qs.length}</span>
+                <button key={p.id} onClick={() => go(p.id)} className={`flex items-center justify-between gap-1 rounded-lg px-2.5 py-2 text-left text-sm font-semibold transition sm:px-3 ${part === p.id ? "bg-ink text-white" : "hover:bg-paper"}`}>
+                  <span className="min-w-0"><span className="max-sm:hidden">{p.label}</span><span className="sm:hidden">{p.name}</span></span>
+                  {p.qs.length > 0 && <span className="shrink-0 font-mono text-xs opacity-70">{n}/{p.qs.length}</span>}
                 </button>
               );
             })}
@@ -221,12 +224,18 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
 
       {quiz.intro && part === parts[0].id && <div className="rounded-xl border-l-4 border-accent bg-accent-soft/60 px-4 py-3 text-[0.95em]"><Markdown>{quiz.intro}</Markdown></div>}
 
+      {cur.id === "p0" && (
+        <section className="chunk p-5 sm:p-7">
+          <p className="kicker">Đọc trước khi làm bài</p>
+          <div className="theory mt-3 text-[15.5px] leading-7"><Markdown>{quiz.theory}</Markdown></div>
+        </section>
+      )}
       {cur.qs.map((q) => <Question key={q.id} q={q} value={ans[q.id]} onChange={(v) => set(q.id, v)} canRun={canRun} />)}
 
       <div className="chunk no-print flex flex-wrap items-center gap-3 p-4">
         <p className="min-w-[220px] flex-1 text-sm text-ink-soft"><b className="text-ink">Bài làm tự lưu trên máy này.</b></p>
         {cur !== parts[parts.length - 1]
-          ? <button onClick={() => go(parts[parts.length - 1].id)} className="btn btn-primary">Sang {parts[parts.length - 1].label.split("·")[1].trim().toLowerCase()} <ArrowRight size={15} /></button>
+          ? <button onClick={() => go(parts[parts.indexOf(cur) + 1].id)} className="btn btn-primary">Sang {parts[parts.indexOf(cur) + 1].name.toLowerCase()} <ArrowRight size={15} /></button>
           : <button onClick={() => setConfirm(true)} className="btn btn-sun"><Send size={15} /> Nộp bài</button>}
       </div>
 

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 250" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+<rect width="1060" height="250" fill="#fff"/>
+<text x="30" y="34" font-size="18" font-weight="700" fill="#E34F26">Một thẻ HTML</text>
+<text x="560" y="34" font-size="18" font-weight="700" fill="#1572B6">Một luật CSS</text>
+<rect x="20" y="56" width="490" height="80" rx="12" fill="#16181D"/><rect x="550" y="56" width="490" height="80" rx="12" fill="#16181D"/>
+<text x="40" y="110" font-size="36" textLength="367.20000000000005" lengthAdjust="spacing" xml:space="preserve" font-family="Consolas, Menlo, Courier New, monospace"><tspan fill="#ff8fa3">&lt;h1&gt;</tspan><tspan fill="#e6e6e6">Xin chào</tspan><tspan fill="#ff8fa3">&lt;/h1&gt;</tspan></text>
+<path d="M43 150 v10 h80.4 v-10" fill="none" stroke="#E34F26" stroke-width="2.5"/><text x="83.2" y="184" text-anchor="middle" font-size="15" font-weight="700" fill="#E34F26">thẻ mở</text>
+<path d="M129.4 150 v10 h166.8 v-10" fill="none" stroke="#5E626B" stroke-width="2.5"/><text x="212.8" y="184" text-anchor="middle" font-size="15" font-weight="700" fill="#5E626B">nội dung</text>
+<path d="M302.20000000000005 150 v10 h102.0 v-10" fill="none" stroke="#E34F26" stroke-width="2.5"/><text x="353.20000000000005" y="184" text-anchor="middle" font-size="15" font-weight="700" fill="#E34F26">thẻ đóng (có dấu /)</text>
+<text x="566" y="110" font-size="36" textLength="388.8" lengthAdjust="spacing" xml:space="preserve" font-family="Consolas, Menlo, Courier New, monospace"><tspan fill="#e3a6ff">h1</tspan><tspan fill="#8C8C8C"> { </tspan><tspan fill="#7ee2b8">color</tspan><tspan fill="#8C8C8C">: </tspan><tspan fill="#ffcf6b">red</tspan><tspan fill="#8C8C8C">; }</tspan></text>
+<path d="M569 150 v10 h37.2 v-10" fill="none" stroke="#7C3AED" stroke-width="2.5"/><text x="587.6" y="184" text-anchor="middle" font-size="15" font-weight="700" fill="#7C3AED">chọn thẻ</text>
+<path d="M677.0 150 v10 h102.0 v-10" fill="none" stroke="#1FA67A" stroke-width="2.5"/><text x="728.0" y="184" text-anchor="middle" font-size="15" font-weight="700" fill="#1FA67A">thuộc tính</text>
+<path d="M828.2 150 v10 h58.80000000000001 v-10" fill="none" stroke="#C28A00" stroke-width="2.5"/><text x="857.6" y="184" text-anchor="middle" font-size="15" font-weight="700" fill="#C28A00">giá trị</text>
+<text x="40" y="226" font-size="14" fill="#5E626B">Tiêu đề hiện chữ “Xin chào”</text>
+<text x="566" y="226" font-size="14" fill="#5E626B">Mọi thẻ h1 có chữ màu đỏ</text>
+</svg>

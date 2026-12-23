@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+<defs><pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#DDE3EE"/></pattern></defs>
+<rect width="1200" height="760" fill="#E9F1FC"/>
+<rect width="1200" height="48" fill="#855CD6"/>
+<text x="20" y="31" font-size="17" font-weight="700" fill="#fff">Trình soạn Scratch</text>
+<text x="200" y="30" font-size="14" fill="#fff">Tệp</text><text x="245" y="30" font-size="14" fill="#fff">Chỉnh sửa</text><text x="335" y="30" font-size="14" fill="#fff">Hướng dẫn</text>
+<path d="M10 88 v-28 a6 6 0 0 1 6 -6 h84 a6 6 0 0 1 6 6 v28 z" fill="#fff"/><text x="34" y="77" font-size="14" font-weight="700" fill="#855CD6">Code</text>
+<path d="M110 88 v-28 a6 6 0 0 1 6 -6 h104 a6 6 0 0 1 6 6 v28 z" fill="#D9E3F2"/><text x="128" y="77" font-size="14" fill="#575E75">Trang phục</text>
+<path d="M230 88 v-28 a6 6 0 0 1 6 -6 h92 a6 6 0 0 1 6 6 v28 z" fill="#D9E3F2"/><text x="248" y="77" font-size="14" fill="#575E75">Âm thanh</text>
+<rect x="0" y="88" width="66" height="672" fill="#fff" stroke="#D9E3F2"/>
+<rect x="2" y="92" width="62" height="62" fill="#E9F1FC"/>
+<circle cx="33" cy="114" r="12" fill="#4C97FF" stroke="#fff" stroke-width="2"/><text x="33" y="144" text-anchor="middle" font-size="10" fill="#575E75">Chuyển động</text>
+<circle cx="33" cy="180" r="12" fill="#9966FF" stroke="#fff" stroke-width="2"/><text x="33" y="210" text-anchor="middle" font-size="10" fill="#575E75">Hiển thị</text>
+<circle cx="33" cy="246" r="12" fill="#CF63CF" stroke="#fff" stroke-width="2"/><text x="33" y="276" text-anchor="middle" font-size="10" fill="#575E75">Âm thanh</text>
+<circle cx="33" cy="312" r="12" fill="#FFBF00" stroke="#fff" stroke-width="2"/><text x="33" y="342" text-anchor="middle" font-size="10" fill="#575E75">Sự kiện</text>
+<circle cx="33" cy="378" r="12" fill="#FFAB19" stroke="#fff" stroke-width="2"/><text x="33" y="408" text-anchor="middle" font-size="10" fill="#575E75">Điều khiển</text>
+<circle cx="33" cy="444" r="12" fill="#5CB1D6" stroke="#fff" stroke-width="2"/><text x="33" y="474" text-anchor="middle" font-size="10" fill="#575E75">Cảm biến</text>
+<circle cx="33" cy="510" r="12" fill="#59C059" stroke="#fff" stroke-width="2"/><text x="33" y="540" text-anchor="middle" font-size="10" fill="#575E75">Toán tử</text>
+<circle cx="33" cy="576" r="12" fill="#FF8C1A" stroke="#fff" stroke-width="2"/><text x="33" y="606" text-anchor="middle" font-size="10" fill="#575E75">Các biến</text>
+<circle cx="33" cy="642" r="12" fill="#FF6680" stroke="#fff" stroke-width="2"/><text x="33" y="672" text-anchor="middle" font-size="10" fill="#575E75">Khối của tôi</text>
+<rect x="66" y="88" width="264" height="672" fill="#F9F9F9" stroke="#D9E3F2"/>
+<text x="82" y="118" font-size="14" font-weight="700" fill="#575E75">Chuyển động</text>
+<rect x="82" y="130" width="190" height="34" rx="7" fill="#4C97FF" stroke="#4C97FF" stroke-opacity=".35"/><text x="94" y="152.0" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">di chuyển ( 10 ) bước</text>
+<rect x="82" y="174" width="160" height="34" rx="7" fill="#4C97FF" stroke="#4C97FF" stroke-opacity=".35"/><text x="94" y="196.0" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">xoay ↻ ( 15 ) độ</text>
+<rect x="82" y="218" width="200" height="34" rx="7" fill="#4C97FF" stroke="#4C97FF" stroke-opacity=".35"/><text x="94" y="240.0" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">đi tới vị trí ngẫu nhiên ▾</text>
+<rect x="82" y="262" width="226" height="34" rx="7" fill="#4C97FF" stroke="#4C97FF" stroke-opacity=".35"/><text x="94" y="284.0" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">đi tới điểm x: ( 0 ) y: ( 0 )</text>
+<text x="82" y="330" font-size="14" font-weight="700" fill="#575E75">Hiển thị</text>
+<rect x="82" y="342" width="232" height="34" rx="7" fill="#9966FF" stroke="#9966FF" stroke-opacity=".35"/><text x="94" y="364.0" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">nói ( Xin chào! ) trong ( 2 ) giây</text>
+<rect x="82" y="386" width="150" height="34" rx="7" fill="#9966FF" stroke="#9966FF" stroke-opacity=".35"/><text x="94" y="408.0" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">nói ( Xin chào! )</text>
+<rect x="82" y="430" width="170" height="34" rx="7" fill="#9966FF" stroke="#9966FF" stroke-opacity=".35"/><text x="94" y="452.0" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">trang phục kế tiếp</text>
+<text x="82" y="500" font-size="14" font-weight="700" fill="#575E75">Sự kiện</text>
+<path d="M82 538 q0 -22 40 -22 q30 0 44 16 h90 a6 6 0 0 1 6 6 v34 h-180 z" fill="#FFBF00" stroke="#CC9900" stroke-opacity=".5"/><text x="94" y="557" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">khi bấm vào</text>
+<g transform="translate(196 540) scale(0.9)"><rect x="0" y="0" width="2.4" height="18" fill="#3d8b2e"/><path d="M2 1 q6 -3 11 0 t11 0 v10 q-6 3 -11 0 t-11 0 z" fill="#4CBF56" stroke="#3d8b2e" stroke-width="1"/></g>
+<path d="M82 608 q0 -22 40 -22 q30 0 44 16 h110 a6 6 0 0 1 6 6 v34 h-200 z" fill="#FFBF00" stroke="#CC9900" stroke-opacity=".5"/><text x="94" y="627" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">khi bấm phím ( space ▾ )</text>
+<rect x="330" y="88" width="440" height="672" fill="#fff"/><rect x="330" y="88" width="440" height="672" fill="url(#dots)"/>
+<path d="M392 196 q0 -22 40 -22 q30 0 44 16 h110 a6 6 0 0 1 6 6 v34 h-200 z" fill="#FFBF00" stroke="#CC9900" stroke-opacity=".5"/><text x="404" y="215" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">khi bấm vào</text>
+<g transform="translate(506 198) scale(0.9)"><rect x="0" y="0" width="2.4" height="18" fill="#3d8b2e"/><path d="M2 1 q6 -3 11 0 t11 0 v10 q-6 3 -11 0 t-11 0 z" fill="#4CBF56" stroke="#3d8b2e" stroke-width="1"/></g>
+<rect x="392" y="220" width="240" height="40" rx="7" fill="#9966FF" stroke="#9966FF" stroke-opacity=".35"/><text x="404" y="245.0" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">nói ( Xin chào! ) trong ( 2 ) giây</text>
+<rect x="392" y="260" width="190" height="40" rx="7" fill="#4C97FF" stroke="#4C97FF" stroke-opacity=".35"/><text x="404" y="285.0" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">di chuyển ( 100 ) bước</text>
+<rect x="392" y="300" width="240" height="40" rx="7" fill="#CF63CF" stroke="#CF63CF" stroke-opacity=".35"/><text x="404" y="325.0" font-size="13" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">phát âm thanh ( Meow ▾ ) đến hết</text>
+<path d="M600 520 q40 -60 -10 -180" stroke="#B9C4D8" stroke-width="2" stroke-dasharray="6 6" fill="none" marker-end="url(#ar)"/>
+<text x="520" y="560" font-size="13" fill="#8A93A6">kéo khối từ khu 2 sang đây,</text><text x="520" y="578" font-size="13" fill="#8A93A6">ghép từ trên xuống dưới</text>
+<circle cx="738" cy="640" r="17" fill="#fff" stroke="#D9E3F2"/><text x="738" y="646" text-anchor="middle" font-size="18" fill="#855CD6">+</text>
+<circle cx="738" cy="682" r="17" fill="#fff" stroke="#D9E3F2"/><text x="738" y="688" text-anchor="middle" font-size="18" fill="#855CD6">−</text>
+<circle cx="738" cy="724" r="17" fill="#fff" stroke="#D9E3F2"/><text x="738" y="730" text-anchor="middle" font-size="16" fill="#855CD6">=</text>
+<g transform="translate(790 58) scale(1.1)"><rect x="0" y="0" width="2.4" height="18" fill="#3d8b2e"/><path d="M2 1 q6 -3 11 0 t11 0 v10 q-6 3 -11 0 t-11 0 z" fill="#4CBF56" stroke="#3d8b2e" stroke-width="1"/></g>
+<path d="M842 56 h11 l8 8 v11 l-8 8 h-11 l-8 -8 v-11 z" fill="#EC5959" stroke="#b84242"/>
+<rect x="1120" y="56" width="30" height="26" rx="4" fill="#fff" stroke="#D9E3F2"/><rect x="1156" y="56" width="30" height="26" rx="4" fill="#fff" stroke="#D9E3F2"/>
+<rect x="780" y="92" width="410" height="308" rx="8" fill="#fff" stroke="#C8D3E6" stroke-width="2"/>
+<rect x="782" y="300" width="406" height="98" fill="#E6F4EA"/>
+<g transform="translate(985 240) scale(1.1)"><rect x="-34" y="-30" width="68" height="56" rx="18" fill="#fff" stroke="#5E626B" stroke-width="3"/><rect x="-26" y="-20" width="52" height="34" rx="11" fill="#2b2d42"/><circle cx="-11" cy="-3" r="6" fill="#7ee2b8"/><circle cx="11" cy="-3" r="6" fill="#7ee2b8"/><rect x="-3" y="-46" width="6" height="16" fill="#5E626B"/><circle cx="0" cy="-48" r="7" fill="#FF6B6B"/><rect x="-22" y="26" width="44" height="22" rx="8" fill="#4C97FF" stroke="#2f6fd1" stroke-width="2"/></g>
+<path d="M1022 205 q40 -40 70 -20" fill="none"/><rect x="1030" y="150" width="96" height="34" rx="14" fill="#fff" stroke="#C8D3E6"/><text x="1078" y="172" text-anchor="middle" font-size="13" fill="#575E75">Xin chào!</text>
+<rect x="780" y="410" width="300" height="340" rx="8" fill="#fff" stroke="#C8D3E6"/>
+<text x="794" y="438" font-size="12" fill="#575E75">Nhân vật</text><rect x="852" y="424" width="92" height="22" rx="11" fill="#fff" stroke="#C8D3E6"/><text x="862" y="440" font-size="12" fill="#575E75">Sprite1</text>
+<text x="956" y="440" font-size="12" fill="#575E75">x</text><rect x="968" y="424" width="40" height="22" rx="11" fill="#fff" stroke="#C8D3E6"/><text x="980" y="440" font-size="12" fill="#575E75">0</text>
+<text x="1016" y="440" font-size="12" fill="#575E75">y</text><rect x="1028" y="424" width="40" height="22" rx="11" fill="#fff" stroke="#C8D3E6"/><text x="1040" y="440" font-size="12" fill="#575E75">0</text>
+<text x="794" y="476" font-size="12" fill="#575E75">Hiện 👁</text><text x="866" y="476" font-size="12" fill="#575E75">Kích thước</text><rect x="930" y="462" width="44" height="22" rx="11" fill="#fff" stroke="#C8D3E6"/><text x="940" y="478" font-size="12" fill="#575E75">100</text>
+<text x="984" y="476" font-size="12" fill="#575E75">Hướng</text><rect x="1026" y="462" width="44" height="22" rx="11" fill="#fff" stroke="#C8D3E6"/><text x="1038" y="478" font-size="12" fill="#575E75">90</text>
+<line x1="780" y1="496" x2="1080" y2="496" stroke="#E3E9F3"/>
+<rect x="796" y="510" width="76" height="76" rx="8" fill="#E9F1FC" stroke="#855CD6" stroke-width="3"/>
+<g transform="translate(834 548) scale(0.55)"><rect x="-34" y="-30" width="68" height="56" rx="18" fill="#fff" stroke="#5E626B" stroke-width="3"/><rect x="-26" y="-20" width="52" height="34" rx="11" fill="#2b2d42"/><circle cx="-11" cy="-3" r="6" fill="#7ee2b8"/><circle cx="11" cy="-3" r="6" fill="#7ee2b8"/><rect x="-3" y="-46" width="6" height="16" fill="#5E626B"/><circle cx="0" cy="-48" r="7" fill="#FF6B6B"/><rect x="-22" y="26" width="44" height="22" rx="8" fill="#4C97FF" stroke="#2f6fd1" stroke-width="2"/></g>
+<text x="834" y="604" text-anchor="middle" font-size="11" fill="#575E75">Sprite1</text>
+<rect x="884" y="510" width="76" height="76" rx="8" fill="#fff" stroke="#C8D3E6"/><circle cx="922" cy="548" r="18" fill="#FFAB19"/><text x="922" y="604" text-anchor="middle" font-size="11" fill="#575E75">Ball</text>
+<circle cx="1030" cy="706" r="26" fill="#855CD6"/><text x="1030" y="715" text-anchor="middle" font-size="26" fill="#fff">+</text>
+<rect x="1090" y="410" width="100" height="340" rx="8" fill="#fff" stroke="#C8D3E6"/><text x="1140" y="436" text-anchor="middle" font-size="12" fill="#575E75">Sân khấu</text>
+<rect x="1106" y="448" width="68" height="52" rx="6" fill="#E6F4EA" stroke="#C8D3E6"/><text x="1140" y="520" text-anchor="middle" font-size="11" fill="#575E75">Phông nền</text><text x="1140" y="535" text-anchor="middle" font-size="11" fill="#575E75">1</text>
+<circle cx="1140" cy="706" r="22" fill="#855CD6"/><text x="1140" y="714" text-anchor="middle" font-size="22" fill="#fff">+</text>
+<defs><marker id="ar" markerWidth="12" markerHeight="12" refX="7" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 z" fill="#B9C4D8"/></marker></defs>
+<g><circle cx="60" cy="96" r="17" fill="#E8590C" stroke="#fff" stroke-width="3"/><text x="60" y="102" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">1</text></g>
+<g><circle cx="312" cy="112" r="17" fill="#E8590C" stroke="#fff" stroke-width="3"/><text x="312" y="118" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">2</text></g>
+<g><circle cx="750" cy="112" r="17" fill="#E8590C" stroke="#fff" stroke-width="3"/><text x="750" y="118" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">3</text></g>
+<g><circle cx="880" cy="70" r="17" fill="#E8590C" stroke="#fff" stroke-width="3"/><text x="880" y="76" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">4</text></g>
+<g><circle cx="1170" cy="118" r="17" fill="#E8590C" stroke="#fff" stroke-width="3"/><text x="1170" y="124" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">5</text></g>
+<g><circle cx="1062" cy="410" r="17" fill="#E8590C" stroke="#fff" stroke-width="3"/><text x="1062" y="416" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">6</text></g>
+<g><circle cx="1062" cy="690" r="17" fill="#E8590C" stroke="#fff" stroke-width="3"/><text x="1062" y="696" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">7</text></g>
+<g><circle cx="1170" cy="450" r="17" fill="#E8590C" stroke="#fff" stroke-width="3"/><text x="1170" y="456" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">8</text></g>
+<g><circle cx="350" cy="70" r="17" fill="#E8590C" stroke="#fff" stroke-width="3"/><text x="350" y="76" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="Segoe UI, Arial, Helvetica, sans-serif">9</text></g>
+</svg>

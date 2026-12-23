@@ -180,7 +180,12 @@ export default function ExamPage() {
   const quiz = parseQuiz(paper.content);
   const nChoice = quiz ? quiz.questions.filter((q) => q.type === "choice").length : 0;
   const nOther = quiz ? quiz.questions.length - nChoice : 0;
-  const info = quiz ? [
+  const info = quiz?.theory ? [
+    ["Thời gian", paper.durationMin ? `${paper.durationMin} phút` : "Không giới hạn"],
+    ["Phần 1 · Lý thuyết", "Đọc trước"],
+    ["Phần 2 · Trắc nghiệm", `${nChoice} câu`],
+    ["Phần 3 · Thực hành", `${nOther} câu`],
+  ] : quiz ? [
     ["Thời gian", paper.durationMin ? `${paper.durationMin} phút` : "Không giới hạn"],
     ["Trắc nghiệm", `${nChoice} câu`],
     ["Thực hành / tự luận", `${nOther} câu`],

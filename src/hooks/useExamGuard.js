@@ -21,12 +21,14 @@ export default function useExamGuard(key, active, onLeave) {
       setAway(true);
     };
     const onVis = () => document.hidden && leave();
+    // Bấm vào khung xem trang web của bài làm (iframe) cũng làm cửa sổ mất focus: không tính là rời trang.
+    const onBlur = () => setTimeout(() => { if (!document.hidden && document.activeElement?.tagName === "IFRAME") return; leave(); }, 0);
     const onFs = () => !document.fullscreenElement && leave();
-    window.addEventListener("blur", leave);
+    window.addEventListener("blur", onBlur);
     document.addEventListener("visibilitychange", onVis);
     document.addEventListener("fullscreenchange", onFs);
     return () => {
-      window.removeEventListener("blur", leave);
+      window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVis);
       document.removeEventListener("fullscreenchange", onFs);
     };
