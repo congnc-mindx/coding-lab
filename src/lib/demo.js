@@ -5,6 +5,7 @@ import ptb from "../../exams/ptb-checkpoints.json";
 import gb from "../../exams/gb-checkpoints.json";
 import more from "../../exams/more-checkpoints.json";
 import ptjs from "../../exams/pt-js-checkpoints.json";
+import scgmweb from "../../exams/trial-sc-gm-web.json";
 
 const iso = (offsetWeeks) => {
   const d = new Date();
@@ -32,6 +33,7 @@ export const DEMO_EXAMS = [
   ...gb,
   ...more,
   ...ptjs,
+  ...scgmweb,
   ...csb,
   {
     id: "e1", title: "Máy tính tiền trà sữa", group: "Python", level: "basic", checkpoint: "s5", difficulty: "easy", durationMin: 45, attachmentUrl: "",
@@ -40,10 +42,6 @@ export const DEMO_EXAMS = [
   {
     id: "e2", title: "Trò chơi đoán số", group: "Python", level: "basic", checkpoint: "s5", difficulty: "hard", durationMin: 60, attachmentUrl: "",
     content: "## Đề bài\nMáy nghĩ một số từ 1 đến 100. Người chơi đoán đến khi đúng.\n\n- Mỗi lần đoán, in **To quá** / **Nhỏ quá**.\n- Đếm số lần đoán.\n- Giới hạn 7 lượt, hết lượt thì thua.\n\n| Mức | Yêu cầu |\n|---|---|\n| Cơ bản | Đoán đúng là thắng |\n| Thêm điểm | Hỏi chơi lại |",
-  },
-  {
-    id: "e4", title: "Test đầu vào Scratch", group: "Scratch", level: "basic", checkpoint: "trial", difficulty: "easy", durationMin: 30, attachmentUrl: "",
-    content: "### Câu 1 (1đ)\nKhối lệnh nào dùng để bắt đầu chương trình khi bấm lá cờ xanh?\n- [x] Khi bấm vào lá cờ xanh\n- [ ] Khi bấm phím cách\n- [ ] Lặp lại mãi mãi\n\n### Câu 2 (1đ)\nKhối “di chuyển 10 bước” nằm ở nhóm lệnh nào?\n- [ ] Hiển thị\n- [x] Chuyển động\n- [ ] Âm thanh",
   },
   {
     id: "e3", title: "Bé mèo đi tìm cá", group: "Scratch", level: "basic", checkpoint: "s9", difficulty: "medium", durationMin: 45, attachmentUrl: "",

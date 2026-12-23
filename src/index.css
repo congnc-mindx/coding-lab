@@ -113,3 +113,14 @@ button:disabled { cursor: not-allowed; }
 .cube > div { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 14px; backface-visibility: visible; }
 @keyframes cube-spin { from { transform: rotateX(-24deg) rotateY(0deg); } to { transform: rotateX(-24deg) rotateY(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cube { animation: none; } }
+
+/* Tô màu code HTML, CSS trong khung làm web */
+.web-hl .t-tag { color: #ff8fa3; }
+.web-hl .t-pn { color: rgba(255,255,255,.45); }
+.web-hl .t-attr { color: #ffcf6b; }
+.web-hl .t-str { color: #9ecbff; }
+.web-hl .t-cm { color: rgba(255,255,255,.35); font-style: italic; }
+.web-hl .t-sel { color: #e3a6ff; }
+.web-hl .t-prop { color: #7ee2b8; }
+.web-hl .t-val { color: #ffcf6b; }
+.sb-inline svg { display: inline-block; }

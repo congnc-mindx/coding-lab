@@ -7,6 +7,8 @@ import { isActive } from "../../lib/visibility";
 import { parseQuiz } from "../../lib/quiz";
 import { gradeChoice, pointsOf, runTests, scoreSubmission } from "../../lib/grading";
 import { runPython } from "../../lib/pyRunner";
+import WebIDE from "../../components/WebIDE";
+import TaskSteps from "../../components/TaskSteps";
 import Markdown from "../../components/Markdown";
 import Spinner from "../../components/Spinner";
 import { toast } from "../../components/Toaster";
@@ -56,7 +58,7 @@ function Detail({ sub, quiz, levels, title, onClose, onSave }) {
             <section key={q.id} className="chunk p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-sm font-semibold">Câu {q.no}</span>
-                <span className="font-mono text-xs text-ink-soft">{q.type === "choice" ? "trắc nghiệm" : q.type === "code" ? "code" : "tự luận"}</span>
+                <span className="font-mono text-xs text-ink-soft">{{ choice: "trắc nghiệm", code: "code", web: "trang web", task: "thực hành" }[q.type] || "tự luận"}</span>
                 <span className="ml-auto flex items-center gap-1.5 text-sm">
                   <input type="number" step="0.25" min="0" max={pointsOf(q)} value={manual[q.id] ?? ""} placeholder={s === null ? "?" : fmt(s)}
                     onChange={(e) => setManual((m) => ({ ...m, [q.id]: e.target.value }))} className="w-16 rounded-md border border-line px-2 py-1 text-right font-mono text-sm" title="Điểm chấm tay (để trống = điểm tự chấm)" />
@@ -70,8 +72,10 @@ function Detail({ sub, quiz, levels, title, onClose, onSave }) {
                 </p>
               ) : (
                 <>
-                  <div className="mt-2 text-sm"><Markdown>{"```python\n" + (String(v || "").trim() || "# (bỏ trống)") + "\n```"}</Markdown></div>
-                  {q.tests?.length > 0 && (
+                  {q.type === "web" ? <div className="mt-2"><WebIDE steps={q.steps} tests={q.tests} tabs={[{ id: "mine", label: "Bài làm", code: String(v || "") }, ...(q.solution ? [{ id: "sol", label: "Bài mẫu", code: q.solution }] : [])]} /></div>
+                    : q.type === "task" ? <div className="mt-2"><TaskSteps steps={q.steps} value={v} /><p className="mt-1 text-xs text-ink-soft">Học sinh tự đánh dấu, xem sản phẩm trên máy rồi sửa điểm nếu cần.</p></div>
+                    : <div className="mt-2 text-sm"><Markdown>{"```python\n" + (String(v || "").trim() || "# (bỏ trống)") + "\n```"}</Markdown></div>}
+                  {q.tests?.length > 0 && q.type !== "web" && (
                     <div className="mt-2 rounded-lg border border-line bg-paper p-3 text-sm">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold">Test tự động</span>
@@ -83,7 +87,7 @@ function Detail({ sub, quiz, levels, title, onClose, onSave }) {
                       ))}
                     </div>
                   )}
-                  {!q.tests?.length && <p className="mt-1 text-xs text-ink-soft">Câu này không có test tự động, nhập điểm chấm tay.</p>}
+                  {!q.tests?.length && q.type !== "task" && <p className="mt-1 text-xs text-ink-soft">Câu này không có test tự động, nhập điểm chấm tay.</p>}
                 </>
               )}
             </section>
@@ -148,12 +152,12 @@ export default function SubmissionsAdmin() {
     setSubs((l) => l.map((x) => (x.id === s.id && x.classId === s.classId ? { ...x, grade } : x))); toast.ok("Đã lưu điểm"); setOpen(null);
   };
   const autoAll = async () => {
-    const todo = list.filter((s) => { const qz = quizOf(s); return qz && qz.questions.some((x) => x.tests?.length && !s.grade?.auto?.[x.id]); });
+    const todo = list.filter((s) => { const qz = quizOf(s); return qz && qz.questions.some((x) => (x.tests?.length || x.type === "task") && !s.grade?.auto?.[x.id]); });
     if (!todo.length) return toast.info("Không còn bài nào cần chấm code");
     for (let i = 0; i < todo.length; i++) {
       const s = todo[i]; const quiz = quizOf(s); setAuto(`${i + 1}/${todo.length}`);
       const autoG = { ...(s.grade?.auto || {}) };
-      for (const qq of quiz.questions.filter((x) => x.tests?.length && !autoG[x.id])) {
+      for (const qq of quiz.questions.filter((x) => (x.tests?.length || x.type === "task") && !autoG[x.id])) {
         const r = await runTests(qq, s.answers?.[qq.id], runPython);
         autoG[qq.id] = { passed: r.passed, total: r.total, details: r.details.map((d) => ({ ok: d.ok, reasons: d.reasons, out: d.out.slice(0, 500), error: d.error })) };
       }

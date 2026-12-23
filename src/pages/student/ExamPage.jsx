@@ -43,7 +43,7 @@ async function gradeWith(key, answers) {
   const full = parseQuiz(showKey(key));
   if (!full) return null;
   const auto = {};
-  for (const q of full.questions.filter((x) => x.tests?.length)) {
+  for (const q of full.questions.filter((x) => x.tests?.length || (x.type === "task" && x.steps?.length))) {
     const r = await runTests(q, answers[q.id], runPython);
     auto[q.id] = { passed: r.passed, total: r.total, details: r.details.map((d) => ({ ok: d.ok, reasons: d.reasons, out: String(d.out || "").slice(0, 300), error: d.error || null, input: d.input || [] })) };
   }

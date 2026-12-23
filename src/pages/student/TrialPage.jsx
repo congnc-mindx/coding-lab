@@ -1,3 +1,4 @@
+import { TRIAL_DESC } from "./HomeSections";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "motion/react";
@@ -13,15 +14,6 @@ import { stagger } from "../../components/Reveal";
 
 const fade = { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } };
 
-const TRIAL_DESC = {
-  Scratch: "Kéo thả khối lệnh, làm nhân vật chuyển động và tương tác.",
-  "Game Maker": "Làm quen đối tượng, sự kiện và luật chơi của một trò chơi nhỏ.",
-  Python: "Trắc nghiệm kiến thức nền và viết vài dòng code Python đầu tiên.",
-  JavaScript: "Biến, điều kiện và thao tác với trang web bằng JavaScript.",
-  "Computer Science": "Tư duy thuật toán và lập trình giải bài toán nhỏ.",
-  PRE: "Lắp ráp và lập trình robot cơ bản.",
-  ARM: "Lắp ráp, điều khiển cánh tay robot bằng lệnh.",
-};
 
 // Mỗi thẻ là một môn, chọn ngay mức Dễ / Vừa / Khó (đề học thử không chia theo khoá).
 function TrialCard({ set }) {

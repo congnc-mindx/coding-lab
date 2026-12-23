@@ -5,12 +5,16 @@ import Markdown from "./Markdown";
 import { toast } from "./Toaster";
 import { Modal } from "./ui";
 import CodeIDE from "./CodeIDE";
+import WebIDE from "./WebIDE";
+import TaskSteps from "./TaskSteps";
+import { readTicks } from "../lib/webcheck";
 import ResultView from "./ResultView";
 import { pointsOf } from "../lib/grading";
 
 const fmtN = (n) => (Number.isInteger(n) ? String(n) : Number(n).toFixed(2).replace(/\.?0+$/, ""));
 
 const LETTERS = "ABCDEFGH";
+const TYPE_LABEL = { choice: "Trắc nghiệm", code: "Viết code", web: "Làm trang web", task: "Thực hành" };
 // Không cho dán nội dung từ ngoài (ví dụ code chép từ ChatGPT) vào ô trả lời.
 const blockPaste = (e) => { e.preventDefault(); toast.err("Không dán được vào ô trả lời, hãy tự gõ"); };
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
@@ -27,7 +31,7 @@ function Question({ q, value, onChange, canRun }) {
         <span className={`grid h-7 min-w-7 place-items-center rounded-md px-1.5 font-mono text-sm font-semibold ${answered ? "bg-ink text-white" : "bg-cream"}`}>{answered ? <Check size={15} /> : String(q.no).padStart(2, "0")}</span>
         <span className="font-display text-lg font-bold">{label}</span>
         {q.points > 0 && <span className="font-mono text-xs text-ink-soft">{q.points}đ</span>}
-        <span className="ml-auto font-mono text-[11px] uppercase tracking-wide text-ink-soft">{q.type === "choice" ? "Trắc nghiệm" : q.type === "code" ? "Viết code" : "Tự luận"}</span>
+        <span className="ml-auto font-mono text-[11px] uppercase tracking-wide text-ink-soft">{TYPE_LABEL[q.type] || "Tự luận"}</span>
       </div>
       <Markdown>{q.prompt.replace(/^\*\*THỰC HÀNH\*\*\s*/, "")}</Markdown>
       {q.type === "choice" && (
@@ -47,6 +51,10 @@ function Question({ q, value, onChange, canRun }) {
       {q.type === "code" && (
         <div className="mt-3"><CodeIDE value={value || ""} onChange={onChange} canRun={canRun} onPaste={blockPaste} /></div>
       )}
+      {q.type === "web" && (
+        <div className="mt-3"><WebIDE value={value} onChange={onChange} starter={q.starter} chips={q.chips} steps={q.steps} tests={q.tests} onPaste={blockPaste} /></div>
+      )}
+      {q.type === "task" && <div className="mt-3"><TaskSteps steps={q.steps} value={value} onChange={onChange} /></div>}
       {q.type === "text" && <textarea value={value || ""} onChange={(e) => onChange(e.target.value)} onPaste={blockPaste} onDrop={(e) => e.preventDefault()} rows={3} className="field mt-3" placeholder={/Đoán kết quả/.test(q.prompt) ? "Ghi đúng kết quả chương trình in ra" : "Câu trả lời"} />}
     </section>
   );
@@ -90,6 +98,7 @@ export default function QuizSheet({ quiz, storeKey, title, classCode, fixedName,
   const download = () => {
     const text = [`BÀI LÀM: ${title}`, `Lớp: ${classCode}`, `Họ tên: ${name}`, `Số lần rời trang: ${leaves}`, "", ...quiz.questions.map((q) => {
       const v = ans[q.id];
+      if (q.type === "task") return `Câu ${q.no}:\n${q.steps.map((st, i) => `${readTicks(v, q.steps.length)[i] ? "[x]" : "[ ]"} ${st.label}`).join("\n")}`;
       return q.type === "choice" ? `Câu ${q.no}: ${v === undefined || v === "" ? "(bỏ trống)" : `${LETTERS[v]}. ${q.options[v]?.text}`}` : `Câu ${q.no}:\n${filled(v) ? v : "(bỏ trống)"}`;
     })].join("\n\n");
     const a = document.createElement("a");

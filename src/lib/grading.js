@@ -1,4 +1,5 @@
 // Chấm điểm: trắc nghiệm so đáp án; code chạy bộ test (không khắt khe cách trình bày).
+import { checkAll, readTicks } from "./webcheck";
 export const pointsOf = (q) => q.points || 1;
 
 // Bỏ khoảng trắng, xuống dòng, phân biệt hoa thường → so sánh nhẹ nhàng.
@@ -12,6 +13,19 @@ export function gradeChoice(q, answer) {
 
 // runPython(code, stdinLines, checks) → { out, error, checks: [bool] }
 export async function runTests(q, code, runPython) {
+  // Thực hành theo hướng dẫn: mỗi bước học sinh đánh dấu xong được 1 phần điểm.
+  if (q.type === "task") {
+    const ticks = readTicks(code, q.steps?.length || 0);
+    const details = ticks.map((ok, i) => ({ ok, reasons: ok ? [] : [`chưa xong bước ${i + 1}`], out: "", error: null, input: [] }));
+    return { passed: ticks.filter(Boolean).length, total: ticks.length, details };
+  }
+  // Trang web: mỗi bước là một ca kiểm tra cấu trúc HTML và CSS.
+  if (q.type === "web") {
+    if (!q.tests?.length) return { passed: 0, total: 0, details: [] };
+    const res = String(code || "").trim() ? checkAll(code, q.tests) : q.tests.map(() => ({ ok: false, reasons: ["chưa làm"] }));
+    const details = res.map((r) => ({ ...r, out: "", error: null, input: [] }));
+    return { passed: details.filter((d) => d.ok).length, total: details.length, details };
+  }
   if (!q.tests?.length || !String(code || "").trim()) return { passed: 0, total: q.tests?.length || 0, details: [] };
   // Câu tự luận có đáp án (đoán kết quả): so câu trả lời với đáp án, bỏ qua khoảng trắng và hoa/thường.
   if (q.type === "text") {

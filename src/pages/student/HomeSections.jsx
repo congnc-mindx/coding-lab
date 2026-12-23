@@ -159,11 +159,11 @@ export function JourneySection({ n }) {
 }
 
 /* ============================ 3. Học thử (thanh trượt) ============================ */
-const TRIAL_DESC = {
-  Scratch: "Kéo thả khối lệnh, làm nhân vật chuyển động và tương tác.",
-  "Game Maker": "Làm quen đối tượng, sự kiện và luật chơi của một trò chơi nhỏ.",
+export const TRIAL_DESC = {
+  Scratch: "Kéo thả khối lệnh, làm chú mèo chào, đi dạo và bắt chuột.",
+  "Game Maker": "Tạo nhân vật, nhặt đồng xu, né thiên thạch trong game đầu tiên.",
   Python: "Trắc nghiệm kiến thức nền và viết vài dòng code Python đầu tiên.",
-  JavaScript: "Biến, điều kiện và thao tác với trang web bằng JavaScript.",
+  JavaScript: "Tự tay dựng một trang web bằng HTML, CSS và xem kết quả ngay.",
   "Computer Science": "Tư duy thuật toán và lập trình giải bài toán nhỏ.",
   PRE: "Lắp ráp và lập trình robot cơ bản.",
   ARM: "Lắp ráp, điều khiển cánh tay robot bằng lệnh.",

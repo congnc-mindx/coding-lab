@@ -3,6 +3,8 @@ import { motion } from "motion/react";
 import { ArrowLeft, ArrowRight, BookOpenCheck, Check, Clock, Compass, Flag, Lightbulb, Target, Trophy, X } from "lucide-react";
 import Markdown from "./Markdown";
 import CodeIDE from "./CodeIDE";
+import WebIDE from "./WebIDE";
+import TaskSteps from "./TaskSteps";
 import { Modal } from "./ui";
 import { toast } from "./Toaster";
 import { buildReport } from "../lib/report";
@@ -62,6 +64,15 @@ function ReviewItem({ r, answer, complaint, onComplain, canRun, auto }) {
               cases={(q.tests || []).map((t, i) => ({ input: t.input || [], expect: [...(t.exact || []), ...(t.out || [])], label: `thử ${i + 1}${t.input?.length ? `: nhập ${t.input.join(", ")}` : ""}`, ok: det[i] ? det[i].ok : undefined })).filter((c) => c.input.length || c.expect.length)} />
           </div>
         )}
+
+        {q.type === "web" && (
+          <div className="mt-4">
+            <WebIDE steps={q.steps} tests={q.tests}
+              tabs={[{ id: "mine", label: "Bài của bạn", code: blank(answer) ? "" : String(answer) }, ...(q.solution ? [{ id: "sol", label: "Bài mẫu", code: q.solution }] : [])]} />
+          </div>
+        )}
+        {q.type === "task" && <div className="mt-4"><TaskSteps steps={q.steps} value={answer} /></div>}
+        {(q.type === "web" || q.type === "task") && q.solution && !/^\s*</.test(q.solution) && <Explain>{q.solution}</Explain>}
 
         {q.type === "text" && (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">

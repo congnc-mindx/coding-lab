@@ -17,6 +17,8 @@ export function skillOf(q) {
   if (q.skill) return q.skill;
   if (q.type === "choice") return "Kiến thức nền";
   if (q.type === "code") return "Viết code & logic";
+  if (q.type === "web") return "Dựng trang web";
+  if (q.type === "task") return "Thực hành";
   return q.tests?.length ? "Đọc hiểu code" : "Tư duy giải bài toán";
 }
 
@@ -38,8 +40,13 @@ export function noteFor(q, answer, got, auto) {
   }
   if (blank) return "Chưa làm câu này.";
   if (got === null || got === undefined) return "Chờ giáo viên chấm phần tự luận.";
-  if (got >= max) return q.type === "code" ? "Chạy đúng mọi trường hợp thử." : "Đúng.";
+  if (got >= max) return q.type === "code" ? "Chạy đúng mọi trường hợp thử." : q.type === "web" || q.type === "task" ? "Hoàn thành mọi bước." : "Đúng.";
   const det = auto?.details || [];
+  if (q.type === "web" || q.type === "task") {
+    const done = det.filter((d) => d.ok).length; const miss = det.findIndex((d) => !d.ok);
+    const label = miss >= 0 ? (q.steps?.[miss]?.label || "").replace(/`sb:([^`]+)`/g, "“$1”").replace(/[`*]/g, "") : "";
+    return `Xong ${done}/${det.length} bước.${label ? ` Còn: ${label}.` : ""}`;
+  }
   if (q.type === "text") return det[0]?.reasons?.[0] ? `Chưa đúng: ${det[0].reasons[0]}.` : "Chưa đúng.";
   const err = det.find((d) => d.error);
   if (err && det.every((d) => !d.ok)) return `Code chưa chạy được: ${cleanError(err.error)}.`;
