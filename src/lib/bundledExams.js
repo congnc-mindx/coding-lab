@@ -8,5 +8,6 @@ import more from "../../exams/more-checkpoints.json";
 import ptjs from "../../exams/pt-js-checkpoints.json";
 import scgmweb from "../../exams/trial-sc-gm-web.json";
 import gmEasy from "../../exams/gm-easy-checkpoints.json";
+import sasics from "../../exams/sa-si-cs-checkpoints.json";
 
-export const BUNDLED_EXAMS = [...trialPython, ...trialCs, ...csb, ...ptb, ...gb, ...more, ...ptjs, ...scgmweb, ...gmEasy];
+export const BUNDLED_EXAMS = [...trialPython, ...trialCs, ...csb, ...ptb, ...gb, ...more, ...ptjs, ...scgmweb, ...gmEasy, ...sasics];
