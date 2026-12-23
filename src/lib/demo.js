@@ -6,6 +6,7 @@ import gb from "../../exams/gb-checkpoints.json";
 import more from "../../exams/more-checkpoints.json";
 import ptjs from "../../exams/pt-js-checkpoints.json";
 import scgmweb from "../../exams/trial-sc-gm-web.json";
+import gmEasy from "../../exams/gm-easy-checkpoints.json";
 
 const iso = (offsetWeeks) => {
   const d = new Date();
@@ -34,6 +35,7 @@ export const DEMO_EXAMS = [
   ...more,
   ...ptjs,
   ...scgmweb,
+  ...gmEasy,
   ...csb,
   {
     id: "e1", title: "Máy tính tiền trà sữa", group: "Python", level: "basic", checkpoint: "s5", difficulty: "easy", durationMin: 45, attachmentUrl: "",
