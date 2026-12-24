@@ -16,7 +16,7 @@ Không có `.env.local` → chế độ demo (dữ liệu lưu trong trình duy�
 
 ## Firebase (2 project)
 
-- **Project lop-minh:** bật Authentication Email/Password, tạo tài khoản admin, bật Firestore, dán `firestore.hub.rules` (thay `OWNER_UID` bằng UID admin project này) → Publish.
+- **Project lop-minh:** bật Authentication Email/Password, tạo tài khoản admin, bật Firestore, dán Firestore Rules (thầy Công giữ bản mới nhất) → Publish.
 - **Project salary-tracker:** không sửa gì. Chỉ bị đọc khi bấm **Đồng bộ** (số lớp + 1 lượt đọc/lần).
 - Admin dùng cùng email/mật khẩu ở 2 project thì đăng nhập 1 lần là đồng bộ được; khác thì web hỏi đăng nhập Salary Tracker khi đồng bộ.
 - Lớp mới đồng bộ về mặc định ẩn; bật “Hiện” để học sinh thấy.

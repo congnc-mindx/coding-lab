@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
-import { ArrowLeft, ArrowRight, BookOpen, Clock, FolderOpen, Rocket } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Clock, FolderOpen, KeyRound, Rocket } from "lucide-react";
 import { CLASS_CHECKPOINTS, DIFFICULTIES, LEVELS, SUBJECT_GROUPS, groupStyle } from "../../lib/constants";
 import { api } from "../../lib/store";
 import Reveal from "../../components/Reveal";
@@ -23,7 +23,7 @@ export function SectionTitle({ n, kicker, title, desc, right }) {
 }
 
 /* ============================ 1. Tài nguyên môn học ============================ */
-const KINDS = [[BookOpen, "Sách bài học"], [Rocket, "Sản phẩm mẫu"], [FolderOpen, "File, hình ảnh"]];
+const KINDS = [[BookOpen, "Sách"], [Rocket, "Mẫu"], [FolderOpen, "File"], [KeyRound, "Giải"]];
 
 // "Màn hình" phía trên thẻ môn: lưới điểm, quả cầu sáng theo màu môn, chữ viết tắt lớn nổi 3D.
 function SubjectScreen({ group }) {
@@ -48,24 +48,15 @@ function ResourceCard({ group, i }) {
       <Tilt max={9} className="rounded-xl">
         <div className="chunk group flex h-full flex-col gap-3 p-2.5 transition hover:shadow-chunk-lg sm:p-3" style={{ "--g": g.color }}>
           <Link to={`/tai-lieu?mon=${encodeURIComponent(group)}`} className="block" aria-label={`Tài nguyên môn ${group}`}><SubjectScreen group={group} /></Link>
-          <div className="px-1">
-            <Link to={`/tai-lieu?mon=${encodeURIComponent(group)}`} className="flex items-center gap-1.5">
+          <Link to={`/tai-lieu?mon=${encodeURIComponent(group)}`} className="block px-1 pb-1">
+            <span className="flex items-center gap-1.5">
               <h3 className="min-w-0 flex-1 truncate font-display text-base font-bold tracking-tight group-hover:text-accent sm:text-lg">{group}</h3>
               <ArrowRight size={15} className="shrink-0 text-ink-soft transition group-hover:translate-x-0.5 group-hover:text-accent" />
-            </Link>
-            <div className="mt-1 hidden gap-2.5 text-[11px] text-ink-soft sm:flex">
-              {KINDS.map(([Icon, t]) => <span key={t} className="flex items-center gap-1"><Icon size={12} />{t}</span>)}
-            </div>
-          </div>
-          <div className="mt-auto grid grid-cols-3 gap-1">
-            {LEVELS.map((l) => (
-              <Link key={l.id} to={`/tai-lieu?mon=${encodeURIComponent(group)}&khoa=${l.id}`} title={`Khoá ${l.label}`}
-                className="truncate rounded-md border border-line px-1 py-1.5 text-center text-[11px] font-semibold transition hover:-translate-y-0.5 hover:border-transparent hover:text-[#fff]"
-                onMouseEnter={(e) => { e.currentTarget.style.background = l.hex; }} onMouseLeave={(e) => { e.currentTarget.style.background = ""; }}>
-                <span className="sm:hidden">{l.short === "I" ? "Int" : l.short === "A" ? "Adv" : "Basic"}</span><span className="max-sm:hidden">{l.label}</span>
-              </Link>
-            ))}
-          </div>
+            </span>
+            <span className="mt-2 flex flex-wrap gap-1">
+              {KINDS.map(([Icon, t]) => <span key={t} className="flex items-center gap-1 whitespace-nowrap rounded-md bg-cream px-1.5 py-0.5 text-[11px] text-ink-soft"><Icon size={11} />{t}</span>)}
+            </span>
+          </Link>
         </div>
       </Tilt>
     </motion.div>
@@ -76,7 +67,7 @@ export function ResourcesSection({ n }) {
   return (
     <section id="resources" className="mx-auto mt-16 max-w-6xl scroll-mt-24 px-5 sm:mt-20">
       <SectionTitle n={n} kicker="Tài nguyên môn học" title="Tài nguyên môn học"
-        desc="Sách bài học, sản phẩm mẫu, hình ảnh và file làm bài của từng môn. Chọn môn rồi chọn khoá Basic, Advanced hoặc Intensive." />
+        desc="Sách bài học, sản phẩm mẫu, hình ảnh và file làm bài của từng môn. Chọn môn để xem tài nguyên của cả 3 khoá Basic, Advanced và Intensive." />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {SUBJECT_GROUPS.map((g, i) => <ResourceCard key={g} group={g} i={i} />)}
       </div>

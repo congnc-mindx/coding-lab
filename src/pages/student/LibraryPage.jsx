@@ -6,6 +6,8 @@ import { LEVEL_SUFFIX, LEVELS, SUBJECT_GROUPS, SUBJECT_PREFIX, RESOURCE_KINDS } 
 import { isRobotics } from "../../lib/subjects";
 import { track } from "../../lib/store";
 import SubjectChips from "../../components/SubjectChips";
+import { GroupEmoji } from "../../components/Badges";
+import { groupStyle } from "../../lib/constants";
 
 function Row({ href, icon: Icon, title, desc }) {
   if (!href) return (
@@ -29,6 +31,7 @@ export default function LibraryPage() {
   const group = SUBJECT_GROUPS.includes(params.get("mon")) ? params.get("mon") : SUBJECT_GROUPS[0];
   const robot = isRobotics({ code: SUBJECT_PREFIX[group] });
   const khoa = params.get("khoa");
+  const g = groupStyle(group);
   // Đi từ thẻ khoá ở trang chủ: cuộn tới đúng khoá và làm nổi khối đó.
   useEffect(() => { if (khoa) setTimeout(() => document.getElementById(`khoa-${khoa}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 150); }, [khoa, group]);
   return (
@@ -46,9 +49,11 @@ export default function LibraryPage() {
           const extra = (resources || []).filter((r) => r.group === group && (!r.level || r.level === l.id));
           return (
             <section key={l.id} id={`khoa-${l.id}`} className={`chunk overflow-hidden scroll-mt-24 transition ${khoa === l.id ? "ring-2 ring-offset-2 ring-offset-paper" : ""}`} style={khoa === l.id ? { "--tw-ring-color": l.hex } : undefined}>
-              <div className="flex items-baseline justify-between border-b border-line px-4 py-3" style={{ borderTop: `4px solid ${l.hex}` }}>
+              <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3" style={{ borderTop: `4px solid ${l.hex}`, background: `${g.color}14` }}>
                 <h2 className="font-display text-xl font-bold">{l.label}</h2>
-                <span className="font-mono text-xs text-ink-soft">{code}</span>
+                <span className="flex min-w-0 items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs font-semibold" style={{ color: g.color, borderColor: `${g.color}66`, background: `${g.color}1f` }}>
+                  <GroupEmoji group={group} size={20} /><span className="truncate">{group}</span>
+                </span>
               </div>
               <div>
                 {!robot && <Row href={p.slidesUrl} icon={BookOpen} title="Sách bài học" desc="Nội dung các buổi học" />}
