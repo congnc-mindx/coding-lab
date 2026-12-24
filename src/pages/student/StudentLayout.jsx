@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useOutlet } from "react-router-dom";
 import { ArrowUp, ArrowUpRight, Menu, X } from "lucide-react";
-import { motion, useScroll } from "motion/react";
+import { AnimatePresence, motion, useScroll } from "motion/react";
 import { SiteContext } from "../../hooks/useSite";
 import { api } from "../../lib/store";
 import { DEFAULT_SITE } from "../../lib/defaults";
 import { INTENTS } from "../../lib/constants";
 import { isPreview, stopPreview } from "../../lib/preview";
-import { scrollToId, useSmoothScroll } from "../../components/SmoothScroll";
+import { scrollToId, scrollToTop, useSmoothScroll } from "../../components/SmoothScroll";
 import Logo from "../../components/Logo";
 import ThemeToggle from "../../components/ThemeToggle";
 import ClassCodeForm from "../../components/ClassCodeForm";
@@ -102,6 +102,28 @@ function Nav({ brand }) {
   );
 }
 
+// Nút lên đầu trang: nổi ở góc dưới bên phải, chỉ hiện khi đã cuộn xuống.
+function BackToTop() {
+  const { pathname } = useLocation();
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const on = () => setShow(window.scrollY > 400);
+    on(); window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  // Phiếu đánh giá có thanh nút dính đáy màn hình nên đặt nút cao hơn.
+  const bottom = `calc(${pathname === "/hoc-thu/danh-gia" ? "5.5rem" : "1.25rem"} + env(safe-area-inset-bottom))`;
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.button type="button" onClick={scrollToTop} aria-label="Lên đầu trang" title="Lên đầu trang"
+          initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.2 }} style={{ bottom }}
+          className="no-print fixed right-4 z-30 grid h-11 w-11 place-items-center rounded-lg border border-line bg-white text-ink-soft shadow-chunk-lg transition-colors hover:border-ink hover:text-ink sm:right-5"><ArrowUp size={18} /></motion.button>
+      )}
+    </AnimatePresence>
+  );
+}
+
 // Chân trang: thương hiệu + 3 cột liên kết + dòng ghi công. Trên điện thoại xếp 2 cột gọn.
 function Footer({ site }) {
   const nav = useNavigate();
@@ -135,11 +157,6 @@ function Footer({ site }) {
           <div className="mt-4 inline-flex items-center gap-2 rounded-lg border border-line bg-paper px-3 py-2 font-mono text-xs text-ink-soft">
             <span className="text-mint">$</span> echo <span className="text-ink">"học thật, làm thật"</span><span className="h-3.5 w-1.5 animate-pulse bg-accent" />
           </div>
-          <div className="mt-4 flex items-center gap-2">
-            <ThemeToggle label />
-            <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Lên đầu trang"
-              className="grid h-[38px] w-[38px] place-items-center rounded-lg border border-line bg-white text-ink-soft transition hover:-translate-y-0.5 hover:border-ink hover:text-ink"><ArrowUp size={16} /></button>
-          </div>
         </div>
         <Col title="Khám phá">
           {explore.map(([t, f]) => <li key={t}><button type="button" onClick={f} className={`${item} text-left`}>{t}</button></li>)}
@@ -157,7 +174,7 @@ function Footer({ site }) {
         </Col>
       </div>
       <div className="relative border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-4 font-mono text-xs text-ink-soft sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 py-4 pl-5 pr-20 font-mono text-xs text-ink-soft sm:flex-row sm:items-center sm:justify-between">
           <span>© {new Date().getFullYear()} {site.brand} · dự án hỗ trợ học tập, không thương mại</span>
           <span>Một sản phẩm phù phép bởi <a href="https://congnc-mindx.github.io/ong-ban-chi-code/" target="_blank" rel="noreferrer" className="font-semibold text-ink hover:text-accent">Chí Công</a></span>
         </div>
@@ -212,6 +229,7 @@ export default function StudentLayout() {
         <IntentModal />
         <Footer site={ctx.site} />
       </div>
+      <BackToTop />
     </SiteContext.Provider>
   );
 }

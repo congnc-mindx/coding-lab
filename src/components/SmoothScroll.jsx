@@ -26,3 +26,8 @@ export function scrollToId(id) {
   if (lenis) lenis.scrollTo(el, { offset: -72 });
   else window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 72, behavior: "smooth" });
 }
+
+export function scrollToTop() {
+  if (lenis) lenis.scrollTo(0);
+  else window.scrollTo({ top: 0 });
+}
