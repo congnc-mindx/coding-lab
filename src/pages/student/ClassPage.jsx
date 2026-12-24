@@ -1,7 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, FolderOpen, Lock, BookOpen, Rocket, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BellRing, Check, CircleCheck, FolderOpen, KeyRound, Lock, BookOpen, Presentation, Rocket, Trophy, X } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
 import { useSite } from "../../hooks/useSite";
 import { pushRecent } from "../../hooks/usePrefs";
@@ -17,11 +17,33 @@ import { scrollToId } from "../../components/SmoothScroll";
 import NotFound from "./NotFound";
 import { isOpenNow, LOBBY_BEFORE } from "../../lib/assign";
 import { isRobotics } from "../../lib/subjects";
-import { SHOWDOWN_URL, hasPresentation, withPreset } from "../../lib/presets";
+import { SHOWDOWN_URL, finalUnlocked, hasPresentation, outcomesOf, withPreset } from "../../lib/presets";
 
-function CheckpointCard({ cls, cp, progress }) {
+// Đã xem thông báo mở phần buổi 14 chưa (nhớ theo từng lớp trên máy học sinh).
+const seenKey = (id) => `lm-final-seen-${id}`;
+const isSeen = (id) => { try { return localStorage.getItem(seenKey(id)) === "1"; } catch { return true; } };
+const markSeen = (id) => { try { localStorage.setItem(seenKey(id), "1"); } catch { /* bỏ qua */ } };
+
+function CheckpointCard({ cls, cp, progress, final }) {
   const a = cls.assignments?.[cp.id];
   const open = isOpenNow(a);
+  if (final && !open) {
+    const when = dateOfSession(cls, cp.session);
+    return (
+      <motion.div variants={rise}>
+        <button type="button" onClick={final.go} className="chunk relative block h-full w-full border-t-4 p-5 text-left transition hover:-translate-y-0.5 hover:shadow-chunk-lg" style={{ borderColor: cp.color }}>
+          {final.fresh && <span className="absolute right-3 top-3 rounded-full bg-accent px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white">Mới</span>}
+          <div className="flex items-center justify-between">
+            <span className="rounded-md px-2 py-0.5 font-mono text-xs font-semibold text-white" style={{ background: cp.color }}>{`B${String(cp.session).padStart(2, "0")}`}</span>
+            {!final.fresh && <span className="grid h-7 w-7 place-items-center rounded-full bg-mint text-white"><Presentation size={14} /></span>}
+          </div>
+          <h3 className="mt-5 font-display text-xl font-bold" style={{ color: cp.color }}>Thuyết trình</h3>
+          <p className="mt-0.5 text-sm text-ink-soft">Sản phẩm cuối khoá{when ? ` · ${fmtDate(when)}` : ""}</p>
+          <p className="mt-4 flex items-center gap-1 border-t border-line pt-3 text-sm font-semibold text-accent">Xem yêu cầu & thứ tự <ArrowRight size={15} className="ml-auto" /></p>
+        </button>
+      </motion.div>
+    );
+  }
   const when = cp.session ? dateOfSession(cls, cp.session) : null;
   const passed = cp.session && progress.session > cp.session;
   const startAt = a?.openAt ? a.openAt + LOBBY_BEFORE * 60000 : null;
@@ -109,33 +131,82 @@ function ProjectsTable({ cls, students, present }) {
       <p className="mt-2 font-mono text-xs text-ink-soft">Điểm thang 10, tự chấm khi nộp bài; câu tự luận được chấm thêm sau.</p>
     </section>
   );
-  return (
-    <section className="mt-12">
-      <Reveal><p className="kicker">03 — Cuối khoá</p><h2 className="mt-2 font-display text-2xl font-extrabold">Sản phẩm & thứ tự thuyết trình</h2></Reveal>
-      {rows.length > 0 ? (
-        <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-white">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft">
-              <tr><th className="w-16 px-4 py-2.5">Lượt</th><th className="px-4 py-2.5">Học sinh</th><th className="px-4 py-2.5">Tên sản phẩm</th><th className="px-4 py-2.5">Bài thuyết trình</th><th className="px-4 py-2.5">Sản phẩm</th><ScoreHead /></tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={r.id} className="border-t border-line first:border-0">
-                  <td className="px-4 py-3 font-mono font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
-                  <td className="px-4 py-3 font-semibold">{r.name}</td>
-                  <td className="px-4 py-3">{r.product || <span className="text-ink-soft/50">—</span>}</td>
-                  <td className="px-4 py-3"><Ext href={r.slidesUrl} label="Mở" onClick={() => track("click_slides", cls.id)} /></td>
-                  <td className="px-4 py-3"><Ext href={r.productUrl} label="Xem" onClick={() => track("click_product", cls.id)} /></td>
-                  <ScoreCells r={r} />
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="mt-4 rounded-xl border border-dashed border-line px-5 py-6 text-center text-sm text-ink-soft">Danh sách học sinh sẽ có sau bài checkpoint 1 (học sinh ghi tên khi làm bài).</p>
-      )}
+  return <FinalSection cls={cls} rows={rows} />;
+}
+
+// Buổi 14: thuyết trình sản phẩm cuối khoá. Mở sau bài checkpoint 2 (buổi 9).
+function FinalSection({ cls, rows }) {
+  const { presets } = useSite();
+  const unlocked = finalUnlocked(cls);
+  const c = CLASS_CHECKPOINTS.find((x) => x.id === "s14");
+  const when = dateOfSession(cls, 14) || (cls.totalSessions ? dateOfSession(cls, Number(cls.totalSessions)) : null);
+  const outcomes = outcomesOf(cls, presets).split("\n").map((x) => x.replace(/^\s*[-*•\d.)]+\s*/, "").trim()).filter(Boolean);
+  const head = (
+    <Reveal className="flex flex-wrap items-end gap-3">
+      <div className="flex-1"><p className="kicker">03 — Buổi 14</p><h2 className="mt-2 font-display text-2xl font-extrabold">Thuyết trình sản phẩm cuối khoá</h2></div>
+      {when && <span className="rounded-lg border border-line bg-white px-3 py-1.5 font-mono text-sm" style={{ color: c?.color }}>B14 · {fmtDate(when)}</span>}
+    </Reveal>
+  );
+  if (!unlocked) return (
+    <section id="final" className="mt-12 scroll-mt-24">
+      {head}
+      <div className="mt-4 flex items-center gap-4 rounded-xl border border-dashed border-line bg-white px-5 py-6">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-cream text-ink-soft"><Lock size={18} /></span>
+        <div><p className="font-semibold">Mở sau bài checkpoint 2 (buổi 9)</p><p className="text-sm text-ink-soft">Khi mở, em sẽ thấy yêu cầu đầu ra của sản phẩm và thứ tự thuyết trình của cả lớp.</p></div>
+      </div>
     </section>
+  );
+  return (
+    <section id="final" className="mt-12 scroll-mt-24">
+      {head}
+      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="chunk p-5">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wide" style={{ color: c?.color }}>Yêu cầu đầu ra tối thiểu</p>
+          <ul className="mt-3 space-y-2.5">
+            {outcomes.map((o, i) => (
+              <li key={i} className="flex gap-2.5 text-[15px] leading-6"><CircleCheck size={18} className="mt-0.5 shrink-0 text-mint" /><span>{o}</span></li>
+            ))}
+          </ul>
+        </div>
+        <div className="min-w-0">
+          {rows.length > 0 ? (
+            <div className="overflow-x-auto rounded-xl border border-line bg-white">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft">
+                  <tr><th className="w-14 px-4 py-2.5">Lượt</th><th className="px-4 py-2.5">Học sinh</th><th className="px-4 py-2.5">Tên dự án</th><th className="px-4 py-2.5">Slides</th><th className="px-4 py-2.5">Sản phẩm</th></tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => (
+                    <tr key={r.id} className="border-t border-line first:border-0">
+                      <td className="px-4 py-3 font-mono font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
+                      <td className="px-4 py-3 font-semibold">{r.name}</td>
+                      <td className="px-4 py-3">{r.product || <span className="text-ink-soft/50">—</span>}</td>
+                      <td className="px-4 py-3"><Ext href={r.slidesUrl} label="Mở" onClick={() => track("click_slides", cls.id)} /></td>
+                      <td className="px-4 py-3"><Ext href={r.productUrl} label="Xem" onClick={() => track("click_product", cls.id)} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="rounded-xl border border-dashed border-line px-5 py-6 text-center text-sm text-ink-soft">Thứ tự thuyết trình sẽ được cập nhật sớm.</p>
+          )}
+          <p className="mt-2 text-xs text-ink-soft">Thứ tự dòng là thứ tự lên thuyết trình. Gửi tên dự án, link slides và link sản phẩm cho thầy cô trước buổi 14.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// Thông báo cho học sinh khi phần buổi 14 vừa mở.
+function FinalNotice({ go, close }) {
+  return (
+    <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-accent/40 bg-accent-soft px-4 py-3">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-white"><BellRing size={17} /></span>
+      <div className="min-w-0 flex-1"><p className="font-semibold">Đã mở phần thuyết trình buổi 14</p><p className="text-sm text-ink-soft">Xem yêu cầu đầu ra của sản phẩm và thứ tự lên thuyết trình của em.</p></div>
+      <button type="button" onClick={go} className="btn btn-primary !py-2 text-sm">Xem ngay <ArrowRight size={15} /></button>
+      <button type="button" onClick={close} className="rounded-md p-1.5 text-ink-soft hover:bg-white/60 hover:text-ink" aria-label="Đóng thông báo"><X size={16} /></button>
+    </motion.div>
   );
 }
 
@@ -207,6 +278,8 @@ export default function ClassPage() {
   const raw = cached || (fetched?.id === id ? fetched : null);
   const cls = raw ? withPreset(raw, presets) : null;
   const { data: students } = useAsync(() => api.listStudents(id), [id]);
+  const [seen, setSeen] = useState(() => isSeen(id));
+  useEffect(() => setSeen(isSeen(id)), [id]);
   useEffect(() => { if (cls) { pushRecent(cls); track("view_class", cls.id); document.title = `Lớp ${cls.code}`; } }, [cls?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cls && loading) return <div className="py-24"><Spinner /></div>;
   if (!cls) return <NotFound text="Không tìm thấy lớp này, hoặc lớp chưa mở trên trang." />;
@@ -216,6 +289,10 @@ export default function ClassPage() {
   const robot = isRobotics(cls);
   const extra = resources.filter((r) => r.group === cls.group && (!r.level || r.level === cls.level));
   const pct = p.finished ? 100 : Math.round((Math.min(p.session, p.total) / p.total) * 100);
+  const present = !robot && hasPresentation(cls, presets);
+  const finalOpen = present && finalUnlocked(cls);
+  const dismiss = () => { markSeen(cls.id); setSeen(true); };
+  const goFinal = () => { dismiss(); scrollToId("final"); };
 
   return (
     <div className="mx-auto max-w-6xl px-5 pt-6">
@@ -243,9 +320,11 @@ export default function ClassPage() {
         </div>
       )}
 
+      {finalOpen && !seen && <FinalNotice go={goFinal} close={dismiss} />}
+
       <Reveal className="mt-10"><p className="kicker">01 — Kiểm tra</p><h2 className="mt-2 font-display text-2xl font-extrabold">Đề checkpoint</h2></Reveal>
       <motion.div variants={stagger} initial="hidden" animate="show" className={`mt-4 grid gap-3 sm:grid-cols-2 ${cps.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
-        {cps.map((cp) => <CheckpointCard key={cp.id} cls={cls} cp={cp} progress={p} />)}
+        {cps.map((cp) => <CheckpointCard key={cp.id} cls={cls} cp={cp} progress={p} final={cp.id === "s14" && finalOpen ? { go: goFinal, fresh: !seen } : null} />)}
       </motion.div>
 
       <Reveal className="mt-12"><p className="kicker">02 — Tài liệu</p><h2 className="mt-2 font-display text-2xl font-extrabold">{robot ? "Tài nguyên môn học" : "Bài học & tài nguyên"}</h2></Reveal>
@@ -253,10 +332,11 @@ export default function ClassPage() {
         {!robot && <LinkRow href={cls.slidesUrl} icon={BookOpen} title="Sách bài học" desc="Nội dung các buổi đã học" onClick={() => track("click_slides", cls.id)} />}
         {!robot && <LinkRow href={cls.productUrl} icon={Rocket} title="Sản phẩm tham khảo" desc="Bài của các khoá trước, xem để lấy ý tưởng" onClick={() => track("click_product", cls.id)} />}
         <LinkRow href={cls.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="File mẫu, hình ảnh, âm thanh" onClick={() => track("click_resource", cls.id)} />
+        <LinkRow href={cls.solutionUrl} icon={KeyRound} title="Giải bài" desc="Lời giải bài tập và đề đã làm, xem sau khi tự làm" onClick={() => track("click_resource", cls.id)} />
         {extra.map((r) => <LinkRow key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={`Tài liệu chung môn ${cls.group}`} onClick={() => track("click_resource", cls.id)} />)}
       </div>
 
-      {robot ? <TeamsSection cls={cls} teams={cls.teams} /> : <ProjectsTable cls={cls} students={students || []} present={hasPresentation(cls, presets)} />}
+      {robot ? <TeamsSection cls={cls} teams={cls.teams} /> : <ProjectsTable cls={cls} students={students || []} present={present} />}
 
       <Reveal className="no-print mt-10">
         <p className="max-w-2xl border-l-2 border-accent pl-4 text-sm leading-relaxed text-ink-soft">

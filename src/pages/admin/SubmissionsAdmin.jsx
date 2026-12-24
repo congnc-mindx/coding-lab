@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Download, Play, RotateCcw, Trash2, X } from "lucide-react";
 import { buildReport } from "../../lib/report";
 import { api } from "../../lib/store";
-import { checkpointOf } from "../../lib/constants";
+import { DIFFICULTIES, SUBJECT_GROUPS, checkpointOf } from "../../lib/constants";
 import { isActive } from "../../lib/visibility";
 import { parseQuiz } from "../../lib/quiz";
 import { gradeChoice, pointsOf, runTests, scoreSubmission } from "../../lib/grading";
@@ -104,7 +104,8 @@ export default function SubmissionsAdmin() {
   const withExams = useMemo(() => classes.filter((c) => Object.values(c.assignments || {}).some((a) => a?.examId) || isActive(c)), [classes]);
   const [classId, setClassId] = useState("all");
   const [src, setSrc] = useState("class");
-  const [trialExam, setTrialExam] = useState("all");
+  const [trialGroup, setTrialGroup] = useState("all");
+  const [trialLevel, setTrialLevel] = useState("all");
   const [q, setQ] = useState("");
   const trial = src === "trial";
   const [subs, setSubs] = useState(null);
@@ -128,13 +129,18 @@ export default function SubmissionsAdmin() {
     return true;
   };
 
+  // Bài học thử: lọc theo môn và theo mức Dễ / Vừa / Khó của đề.
+  const subGroup = (s) => examById[s.examId]?.group || s.group || "";
+  const subLevel = (s) => examById[s.examId]?.difficulty || "medium";
   const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const list = (subs || [])
-    .filter((s) => (trial ? trialExam === "all" || s.examId === trialExam : classId === "all" || s.classId === classId))
+    .filter((s) => (trial ? (trialGroup === "all" || subGroup(s) === trialGroup) && (trialLevel === "all" || subLevel(s) === trialLevel) : classId === "all" || s.classId === classId))
     .filter((s) => !q || norm(s.name).includes(norm(q)))
     .sort((a, b) => (trial ? (b.submittedAt || 0) - (a.submittedAt || 0) : a.name.localeCompare(b.name, "vi")));
   const quizOf = (s) => { const e = examById[s.examId || byClass[s.classId]?.assignments?.[s.checkpoint]?.examId]; return e ? parseQuiz(e.content) : null; };
-  const trialExams = exams.filter((e) => e.checkpoint === "trial").sort((a, b) => a.title.localeCompare(b.title));
+  const trialSubs = trial ? subs || [] : [];
+  const trialGroups = [...new Set([...exams.filter((e) => e.checkpoint === "trial").map((e) => e.group), ...trialSubs.map(subGroup)].filter(Boolean))].sort((a, b) => (SUBJECT_GROUPS.indexOf(a) + 99) % 99 - (SUBJECT_GROUPS.indexOf(b) + 99) % 99 || a.localeCompare(b));
+  const inGroup = trialSubs.filter((s) => trialGroup === "all" || subGroup(s) === trialGroup);
   // Nhóm theo lớp + buổi kiểm tra, nhóm có bài mới nhất lên trước.
   const groups = useMemo(() => {
     if (trial) return [{ key: "trial", list }];
@@ -170,12 +176,12 @@ export default function SubmissionsAdmin() {
     setAuto(""); toast.ok(`Đã chấm code ${todo.length} bài`);
   };
   const exportCsv = () => {
-    const rows = [["Học sinh", ...(trial ? ["Đề"] : ["Lớp", "Buổi"]), "Nộp lúc", "Rời trang", "Trắc nghiệm", "Thực hành", "Tổng", "Tối đa", "Chờ chấm tay"]];
+    const rows = [["Học sinh", ...(trial ? ["Môn · mức"] : ["Lớp", "Buổi"]), "Nộp lúc", "Rời trang", "Trắc nghiệm", "Thực hành", "Tổng", "Tối đa", "Chờ chấm tay"]];
     list.forEach((s) => {
       const quiz = quizOf(s); if (!quiz) return;
       const sc = scoreSubmission(quiz, s);
       const mc = quiz.questions.filter((x) => x.type === "choice").reduce((t, x) => t + (sc.per[x.id] || 0), 0);
-      rows.push([s.name, ...(trial ? [examById[s.examId]?.title || s.title || ""] : [byClass[s.classId]?.code || "", checkpointOf(s.checkpoint)?.label || s.checkpoint]), new Date(s.submittedAt).toLocaleString("vi-VN"), s.leaves || 0, fmt(mc), fmt(sc.total - mc), fmt(sc.total), sc.max, sc.pending]);
+      rows.push([s.name, ...(trial ? [`${subGroup(s)} · ${DIFFICULTIES.find((d) => d.id === subLevel(s))?.label || ""}`] : [byClass[s.classId]?.code || "", checkpointOf(s.checkpoint)?.label || s.checkpoint]), new Date(s.submittedAt).toLocaleString("vi-VN"), s.leaves || 0, fmt(mc), fmt(sc.total - mc), fmt(sc.total), sc.max, sc.pending]);
     });
     const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = trial ? "diem-hoc-thu.csv" : classId === "all" ? "diem-cac-lop.csv" : `diem-${byClass[classId]?.code}.csv`; a.click();
@@ -188,7 +194,7 @@ export default function SubmissionsAdmin() {
   const Table = ({ rows }) => (
     <table className="w-full min-w-[720px] text-left text-sm">
       <thead className="border-b border-line bg-paper font-mono text-[11px] uppercase tracking-wide text-ink-soft">
-        <tr><th className="px-4 py-2.5">Học sinh</th>{trial && <th className="px-4 py-2.5">Đề</th>}<th className="px-4 py-2.5">Nộp lúc</th><th className="px-4 py-2.5">Rời trang</th><th className="px-4 py-2.5">Trắc nghiệm</th><th className="px-4 py-2.5">Thực hành</th><th className="px-4 py-2.5">Tổng</th><th className="w-20" /></tr>
+        <tr><th className="px-4 py-2.5">Học sinh</th>{trial && <th className="px-4 py-2.5">Môn · mức</th>}<th className="px-4 py-2.5">Nộp lúc</th><th className="px-4 py-2.5">Rời trang</th><th className="px-4 py-2.5">Trắc nghiệm</th><th className="px-4 py-2.5">Thực hành</th><th className="px-4 py-2.5">Tổng</th><th className="w-20" /></tr>
       </thead>
       <tbody>
         {rows.map((s) => {
@@ -202,7 +208,7 @@ export default function SubmissionsAdmin() {
           return (
             <tr key={s.classId + s.id} className="cursor-pointer border-t border-line hover:bg-paper" onClick={() => setOpen(s)}>
               <td className="px-4 py-3 font-semibold">{s.name}</td>
-              {trial && <td className="max-w-[220px] truncate px-4 py-3 text-ink-soft">{examById[s.examId]?.title || s.title}</td>}
+              {trial && <td className="max-w-[240px] px-4 py-3 text-ink-soft"><span className="block truncate">{subGroup(s) || examById[s.examId]?.title || s.title}</span>{examById[s.examId] && <span className="font-mono text-[11px]">{DIFFICULTIES.find((d) => d.id === subLevel(s))?.label}</span>}</td>}
               <td className="px-4 py-3 font-mono text-xs text-ink-soft">{new Date(s.submittedAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</td>
               <td className={`px-4 py-3 font-mono ${s.leaves >= 3 ? "font-semibold text-coral" : ""}`}>{s.leaves || 0}</td>
               <td className="px-4 py-3 font-mono">{fmt(mc)}/{mcQ.reduce((t, x) => t + pointsOf(x), 0)}</td>
@@ -226,7 +232,10 @@ export default function SubmissionsAdmin() {
       <div className="chunk mt-5 flex flex-wrap items-center gap-3 p-3">
         <Seg value={src} onChange={(v) => { setSrc(v); setQ(""); }} options={[{ id: "class", label: "Lớp học" }, { id: "trial", label: "Học thử" }]} />
         {trial ? (
-          <div className="w-72"><Select value={trialExam} onChange={setTrialExam} options={[{ value: "all", label: "Mọi đề học thử", hint: subs ? `${subs.length} bài` : "" }, ...trialExams.map((e) => ({ value: e.id, label: e.title, hint: `${e.group} · ${(subs || []).filter((s) => s.examId === e.id).length} bài` }))]} /></div>
+          <>
+            <div className="w-56"><Select value={trialGroup} onChange={setTrialGroup} options={[{ value: "all", label: "Mọi môn", hint: subs ? `${trialSubs.length} bài` : "" }, ...trialGroups.map((g) => ({ value: g, label: g, hint: `${trialSubs.filter((s) => subGroup(s) === g).length} bài` }))]} /></div>
+            <div className="w-44"><Select value={trialLevel} onChange={setTrialLevel} options={[{ value: "all", label: "Mọi mức", hint: subs ? `${inGroup.length} bài` : "" }, ...DIFFICULTIES.map((d) => ({ value: d.id, label: d.label, hint: `${inGroup.filter((s) => subLevel(s) === d.id).length} bài` }))]} /></div>
+          </>
         ) : (
           <div className="w-52"><Select mono value={classId} onChange={setClassId} options={[{ value: "all", label: "Mọi lớp", hint: subs ? `${subs.length} bài` : "" }, ...classOptions.map((c) => ({ value: c.id, label: c.code, hint: `${(subs || []).filter((s) => s.classId === c.id).length} bài` }))]} /></div>
         )}

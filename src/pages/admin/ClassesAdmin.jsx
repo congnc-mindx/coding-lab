@@ -9,7 +9,7 @@ import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { isUrl, normalize } from "../../lib/text";
 import { isActive } from "../../lib/visibility";
 import { isOpenNow, pickExam, windowOf } from "../../lib/assign";
-import { presetKey } from "../../lib/presets";
+import { finalUnlocked, hasPresentation, presetKey } from "../../lib/presets";
 import { isRobotics } from "../../lib/subjects";
 import { formatName, nameKey } from "../../lib/names";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
@@ -125,7 +125,7 @@ function ProjectsEditor({ rows, onChange, robot }) {
   return (
     <section className="chunk-sm p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="mr-auto font-display text-xl font-extrabold">{robot ? "Học sinh của lớp" : "Học sinh & sản phẩm cuối khoá"}</h4>
+        <h4 className="mr-auto font-display text-xl font-extrabold">{robot ? "Học sinh của lớp" : "Học sinh & dự án cuối khoá"}</h4>
         <button type="button" onClick={() => setPaste(paste === null ? "" : null)} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Dán danh sách</button>
         {!robot && <button type="button" onClick={shuffle} disabled={rows.length < 2} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Bốc thăm thứ tự</button>}
       </div>
@@ -139,7 +139,7 @@ function ProjectsEditor({ rows, onChange, robot }) {
       <div className="mt-3 overflow-x-auto">
         <table className={`w-full text-left ${robot ? "" : "min-w-[640px]"}`}>
           <thead className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">
-            <tr><th className="w-12 px-2 py-1.5">{robot ? "STT" : "Lượt"}</th><th className="px-2 py-1.5">Học sinh</th>{!robot && <><th className="px-2 py-1.5">Tên sản phẩm</th><th className="px-2 py-1.5">Link thuyết trình</th><th className="px-2 py-1.5">Link sản phẩm</th></>}<th className="w-24" /></tr>
+            <tr><th className="w-12 px-2 py-1.5">{robot ? "STT" : "Lượt"}</th><th className="px-2 py-1.5">Học sinh</th>{!robot && <><th className="px-2 py-1.5">Tên dự án</th><th className="px-2 py-1.5">Link slides</th><th className="px-2 py-1.5">Link sản phẩm</th></>}<th className="w-24" /></tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
@@ -147,7 +147,7 @@ function ProjectsEditor({ rows, onChange, robot }) {
                 <td className="px-2 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
                 <td className="min-w-[200px]"><input className={cell} value={r.name} onChange={(e) => set(r.id, "name", e.target.value)} placeholder="Họ tên" /></td>
                 {!robot && <>
-                <td><input className={cell} value={r.product} onChange={(e) => set(r.id, "product", e.target.value)} placeholder="Tên sản phẩm" /></td>
+                <td><input className={cell} value={r.product} onChange={(e) => set(r.id, "product", e.target.value)} placeholder="Tên dự án" /></td>
                 <td><input className={`${cell} ${r.slidesUrl && !isUrl(r.slidesUrl) ? "!border-coral" : ""}`} value={r.slidesUrl} onChange={(e) => set(r.id, "slidesUrl", e.target.value)} placeholder="https://" /></td>
                 <td><input className={`${cell} ${r.productUrl && !isUrl(r.productUrl) ? "!border-coral" : ""}`} value={r.productUrl} onChange={(e) => set(r.id, "productUrl", e.target.value)} placeholder="https://" /></td>
                 </>}
@@ -162,7 +162,7 @@ function ProjectsEditor({ rows, onChange, robot }) {
         </table>
       </div>
       <button type="button" onClick={() => onChange([...rows, { id: rid(), name: "", product: "", slidesUrl: "", productUrl: "", _new: true }])} className="mt-2 flex items-center gap-1 text-sm font-semibold text-accent hover:underline"><Plus size={15} /> Thêm học sinh</button>
-      <p className="mt-2 text-xs text-ink-soft">{robot ? "Học sinh tự ghi tên khi làm bài checkpoint 1. Danh sách này dùng để chia nhóm cuối khoá." : "Học sinh tự ghi tên khi làm bài checkpoint 1. Bảng hiện ở trang lớp; thứ tự dòng là thứ tự thuyết trình."}</p>
+      <p className="mt-2 text-xs text-ink-soft">{robot ? "Học sinh tự ghi tên khi làm bài checkpoint 1. Danh sách này dùng để chia nhóm cuối khoá." : "Học sinh tự ghi tên khi làm bài checkpoint 1. Bảng hiện ở phần buổi 14 của trang lớp; thứ tự dòng là thứ tự thuyết trình."}</p>
     </section>
   );
 }
@@ -243,14 +243,14 @@ function ClassEditor({ cls, onClose }) {
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
   const teamsDirty = JSON.stringify(form.teams || []) !== JSON.stringify(cls.teams || []);
-  const dirty = teamsDirty || ["hidden", "slidesUrl", "productUrl", "resourceUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? "")) || studentsDirty;
-  const bad = ["slidesUrl", "productUrl", "resourceUrl"].filter((k) => form[k] && !isUrl(form[k])).concat((students || []).flatMap((r) => [r.slidesUrl, r.productUrl]).filter((u) => u && !isUrl(u)));
+  const dirty = teamsDirty || ["hidden", "finalOpen", "slidesUrl", "productUrl", "resourceUrl", "solutionUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? "")) || studentsDirty;
+  const bad = ["slidesUrl", "productUrl", "resourceUrl", "solutionUrl"].filter((k) => form[k] && !isUrl(form[k])).concat((students || []).flatMap((r) => [r.slidesUrl, r.productUrl]).filter((u) => u && !isUrl(u)));
   const p = estimateSession(form);
 
   const save = async () => {
     if (bad.length) return toast.err("Có đường link chưa đúng (cần bắt đầu bằng https://)");
     setSaving(true);
-    const patch = { hidden: !!form.hidden, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
+    const patch = { hidden: !!form.hidden, finalOpen: !!form.finalOpen, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), solutionUrl: (form.solutionUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
     if (robot) { const ok = new Set((students || []).map((r) => formatName(r.name))); const win = windowOf(form, "s14");
       patch.teams = (form.teams || []).map((t, i) => { const ex = examById[t.examId]; return { id: t.id, name: t.name.trim() || `Nhóm ${i + 1}`, members: t.members.filter((m) => ok.has(m)), examId: ex ? ex.id : "", examTitle: ex ? ex.title : "", openAt: win.openAt, closeAt: win.closeAt }; });
       const gone = (cls.teams || []).filter((t) => !patch.teams.some((x) => x.id === t.id)).map((t) => ({ teamId: t.id, exam: null }));
@@ -338,6 +338,12 @@ function ClassEditor({ cls, onClose }) {
           <div className="sm:col-span-2"><Field label="Lời nhắn cho học sinh (hiện ở đầu trang lớp)"><input className="field" maxLength={160} placeholder="VD: Buổi sau mang tai nghe nhé!" value={form.noteForStudents || ""} onChange={set("noteForStudents")} /></Field></div>
         </section>
 
+        {!robot && hasPresentation(cls) && (
+          <section className="chunk-sm flex flex-wrap items-center gap-3 p-4">
+            <Toggle checked={!!form.finalOpen || finalUnlocked({ ...form, finalOpen: false })} disabled={finalUnlocked({ ...form, finalOpen: false })} onChange={(v) => setForm((f) => ({ ...f, finalOpen: v }))} label="Mở phần thuyết trình buổi 14 cho học sinh" />
+            <span className="text-xs text-ink-soft">{finalUnlocked({ ...form, finalOpen: false }) ? "Đã tự mở vì bài checkpoint 2 (buổi 9) đã xong." : "Tự mở sau bài checkpoint 2 (buổi 9); bật để mở sớm."} Yêu cầu đầu ra sửa ở Mẫu theo mã lớp.</span>
+          </section>
+        )}
         {students ? <ProjectsEditor rows={students} onChange={setStudents} robot={robot} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
         {robot && students && <TeamsEditor exams={exams.filter((e) => e.group === form.group && e.checkpoint !== "trial").sort((a, b) => (a.checkpoint === "s14" ? 0 : 1) - (b.checkpoint === "s14" ? 0 : 1) || a.title.localeCompare(b.title))} names={[...new Set(students.map((r) => formatName(r.name)).filter(Boolean))]} teams={form.teams || []} onChange={(t) => setForm((f) => ({ ...f, teams: t }))} />}
 
@@ -356,6 +362,7 @@ function ClassEditor({ cls, onClose }) {
           {!robot && linkField("slidesUrl", "Sách bài học", "Link sách bài học (student book) của khoá")}
           {!robot && linkField("productUrl", "Sản phẩm tham khảo", "Thư mục Drive / GitHub tổng hợp bài các khoá trước")}
           {linkField("resourceUrl", "Tài nguyên môn học", "Hình ảnh, âm thanh, file mẫu học sinh cần tải")}
+          {linkField("solutionUrl", "Giải bài", "Thư mục Drive chứa lời giải các bài tập, đề kiểm tra")}
         </section>
         {cls.syncedAt && <p className="text-xs text-ink-soft">Đồng bộ lần cuối từ Salary Tracker: {new Date(cls.syncedAt).toLocaleString("vi-VN")}</p>}
       </div>

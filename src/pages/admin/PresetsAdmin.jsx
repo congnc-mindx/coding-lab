@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { Check, ExternalLink } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, ListChecks, RotateCcw } from "lucide-react";
 import { api } from "../../lib/store";
 import { isRobotics } from "../../lib/subjects";
-import { LINK_KEYS, NO_PRESENTATION, presetKey } from "../../lib/presets";
+import { LINK_KEYS, NO_PRESENTATION, defaultOutcomes, presetKey } from "../../lib/presets";
 import { isActive } from "../../lib/visibility";
 import { isUrl } from "../../lib/text";
 import { GroupEmoji } from "../../components/Badges";
@@ -15,8 +15,8 @@ const SUBJECTS = [
   ["JavaScript", ["JSB", "JSA", "JSI"]], ["Computer Science", ["CSB", "CSA", "CSI"]], ["PRE", ["PREB", "PREA", "PREI"]], ["ARM", ["ARM"]],
 ];
 const LEVEL_NAMES = ["Basic", "Advanced", "Intensive"];
-const LABELS = { slidesUrl: "Sách", productUrl: "Sản phẩm", resourceUrl: "Tài nguyên" };
-const TITLES = { slidesUrl: "Sách bài học", productUrl: "Sản phẩm tham khảo", resourceUrl: "Tài nguyên môn học" };
+const LABELS = { slidesUrl: "Sách", productUrl: "Sản phẩm", resourceUrl: "Tài nguyên", solutionUrl: "Giải bài" };
+const TITLES = { slidesUrl: "Sách bài học", productUrl: "Sản phẩm tham khảo", resourceUrl: "Tài nguyên môn học", solutionUrl: "Thư mục giải bài (lời giải bài tập, đề kiểm tra)" };
 
 // Ô link 1 dòng: nhãn ngắn bên trái, nút mở thử bên phải.
 function LinkField({ k, value, onChange }) {
@@ -27,6 +27,32 @@ function LinkField({ k, value, onChange }) {
       <input className="min-w-0 flex-1 bg-transparent px-2 py-1.5 outline-none placeholder:text-ink-soft/50" placeholder="https://" value={value || ""} onChange={(e) => onChange(e.target.value)} />
       {isUrl(value) && <a href={value} target="_blank" rel="noreferrer" className="shrink-0 px-2 text-ink-soft hover:text-ink" title="Mở thử"><ExternalLink size={13} /></a>}
     </label>
+  );
+}
+
+// Yêu cầu đầu ra tối thiểu cho buổi 14: mỗi dòng một yêu cầu. Để trống thì dùng nội dung mặc định.
+function OutcomesField({ code, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const own = (value || "").trim();
+  const n = (own || defaultOutcomes(code)).split("\n").filter((x) => x.trim()).length;
+  return (
+    <div className="rounded-lg border border-line bg-white text-[13px]">
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-2 py-1.5 text-left">
+        <ListChecks size={14} className="shrink-0 text-ink-soft" />
+        <span className="font-semibold">Đầu ra buổi 14</span>
+        <span className="truncate text-[11px] text-ink-soft">{n} yêu cầu · {own ? "đã sửa" : "mặc định"}</span>
+        <ChevronDown size={14} className={`ml-auto shrink-0 text-ink-soft transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="border-t border-line p-2">
+          <textarea rows={7} value={own ? value : defaultOutcomes(code)} onChange={(e) => onChange(e.target.value === defaultOutcomes(code) ? "" : e.target.value)} className="field !py-1.5 text-[13px] leading-5" />
+          <div className="mt-1 flex items-center gap-2 text-[11px] text-ink-soft">
+            <span className="flex-1">Mỗi dòng một yêu cầu, hiện ở trang lớp sau bài checkpoint 2.</span>
+            {own && <button type="button" onClick={() => onChange("")} className="flex items-center gap-1 font-semibold hover:text-ink"><RotateCcw size={11} /> Về mặc định</button>}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -49,7 +75,7 @@ export default function PresetsAdmin() {
   const save = async () => {
     const bad = Object.values(draft).flatMap((p) => LINK_KEYS.map((k) => p[k])).filter((u) => u && !isUrl(u));
     if (bad.length) return toast.err("Có link chưa đúng (cần bắt đầu bằng https://)");
-    const clean = Object.fromEntries(Object.entries(draft).map(([c, p]) => [c, Object.fromEntries(LINK_KEYS.filter((k) => p[k]?.trim()).map((k) => [k, p[k].trim()]))]).filter(([, p]) => Object.keys(p).length));
+    const clean = Object.fromEntries(Object.entries(draft).map(([c, p]) => [c, Object.fromEntries([...LINK_KEYS, "outcomes"].filter((k) => p[k]?.trim()).map((k) => [k, p[k].trim()]))]).filter(([, p]) => Object.keys(p).length));
     setBusy(true);
     try { await api.savePresets(clean); setPresets(clean); setDraft(clean); toast.ok("Đã lưu mẫu"); } catch (e) { toast.err(e.message); }
     setBusy(false);
@@ -60,7 +86,7 @@ export default function PresetsAdmin() {
       <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-end gap-3 bg-paper/95 px-1 pb-3 pt-1 backdrop-blur">
         <div className="flex-1">
           <h1 className="font-display text-3xl font-extrabold">Mẫu theo mã lớp</h1>
-          <p className="text-sm text-ink-soft">Link mặc định cho mọi lớp cùng mã. Lớp nào có link riêng thì dùng link riêng. Cuối khoá đều thuyết trình, trừ {NO_PRESENTATION.join(" và ")} (thi điểm, xếp hạng).</p>
+          <p className="text-sm text-ink-soft">Link mặc định cho mọi lớp cùng mã. Lớp nào có link riêng thì dùng link riêng. Cuối khoá đều thuyết trình theo yêu cầu đầu ra, trừ {NO_PRESENTATION.join(" và ")} (thi điểm, xếp hạng).</p>
         </div>
         <button onClick={() => setDraft(presets)} disabled={!dirty} className="btn btn-ghost">Hoàn tác</button>
         <button onClick={save} disabled={!dirty || busy} className="btn btn-primary"><Check size={16} /> {busy ? "Đang lưu..." : "Lưu mẫu"}</button>
@@ -71,12 +97,12 @@ export default function PresetsAdmin() {
             <div className="flex items-center gap-2.5 border-b border-line bg-paper/60 px-4 py-2">
               <GroupEmoji group={b.group} size={28} />
               <h2 className="font-display text-lg font-bold">{b.group}</h2>
-              {b.cols[0]?.robot && <span className="text-xs text-ink-soft">· môn robot, chỉ cần link tài nguyên</span>}
+              {b.cols[0]?.robot && <span className="text-xs text-ink-soft">· môn robot, chỉ cần link tài nguyên và giải bài</span>}
             </div>
             <div className={`grid divide-line max-md:divide-y md:divide-x ${b.cols.length > 1 ? "md:grid-cols-3" : ""}`}>
               {b.cols.map((c, i) => {
                 const p = draft[c.code] || {};
-                const keys = c.robot ? ["resourceUrl"] : LINK_KEYS;
+                const keys = c.robot ? ["resourceUrl", "solutionUrl"] : LINK_KEYS;
                 return (
                   <div key={c.code} className="space-y-1.5 px-4 py-3">
                     <div className="flex items-baseline gap-2">
@@ -85,6 +111,7 @@ export default function PresetsAdmin() {
                       <span className="ml-auto font-mono text-[11px] text-ink-soft">{c.n ? `${c.n} lớp đang học` : "chưa có lớp"}</span>
                     </div>
                     {keys.map((k) => <LinkField key={k} k={k} value={p[k]} onChange={(v) => set(c.code, k, v)} />)}
+                    {!c.robot && !NO_PRESENTATION.includes(c.code) && <OutcomesField code={c.code} value={p.outcomes} onChange={(v) => set(c.code, "outcomes", v)} />}
                   </div>
                 );
               })}
