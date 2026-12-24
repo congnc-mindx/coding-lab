@@ -161,7 +161,7 @@ function Shell({ user, onLogout }) {
       const allExams = [...byId.values()];
       examsRef.current = allExams; setExams(allExams);
       await reconcileAll(c.map((x) => (typeof x.hidden === "boolean" ? x : { ...x, hidden: false })), allExams);
-    } catch (er) { toast.err(er.code === "permission-denied" ? `Firestore lop-minh từ chối — UID trong Rules phải là ${auth?.currentUser?.uid || ""}` : er.message); }
+    } catch (er) { toast.err(er.code === "permission-denied" ? `Firestore CodingLab từ chối — UID trong Rules phải là ${auth?.currentUser?.uid || ""}` : er.message); }
     setLoading(false);
   }, []);
   useEffect(() => { reload(); }, [reload]);
@@ -189,7 +189,7 @@ function Shell({ user, onLogout }) {
     } catch (er) {
       if (er.code === "salary/login") { setSalaryOk(false); if (!quiet) setAskSalary(true); }
       else if (er.code === "salary/denied") toast.err("Salary Tracker từ chối đọc lớp — kiểm tra VITE_SALARY_OWNER_UID và Rules bên salary-tracker");
-      else if (er.code === "hub/denied") toast.err(`Firestore lop-minh từ chối — UID trong Rules phải là ${user.uid}`);
+      else if (er.code === "hub/denied") toast.err(`Firestore CodingLab từ chối — UID trong Rules phải là ${user.uid}`);
       else toast.err(er.message);
     }
     setSyncing(false);

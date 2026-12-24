@@ -8,7 +8,7 @@ React 19 · Vite · Tailwind 4 · Motion · Lenis · canvas-confetti · Recharts
 
 ```
 npm install
-# tạo file .env, điền 2 cấu hình: project lop-minh + project salary-tracker
+# tạo file .env, điền 2 cấu hình: project CodingLab + project salary-tracker
 npm run dev
 ```
 
@@ -16,7 +16,7 @@ Không có `.env.local` → chế độ demo (dữ liệu lưu trong trình duy�
 
 ## Firebase (2 project)
 
-- **Project lop-minh:** bật Authentication Email/Password, tạo tài khoản admin, bật Firestore, dán Firestore Rules (thầy Công giữ bản mới nhất) → Publish.
+- **Project CodingLab:** bật Authentication Email/Password, tạo tài khoản admin, bật Firestore, dán Firestore Rules (thầy Công giữ bản mới nhất) → Publish.
 - **Project salary-tracker:** không sửa gì. Chỉ bị đọc khi bấm **Đồng bộ** (số lớp + 1 lượt đọc/lần).
 - Admin dùng cùng email/mật khẩu ở 2 project thì đăng nhập 1 lần là đồng bộ được; khác thì web hỏi đăng nhập Salary Tracker khi đồng bộ.
 - Lớp mới đồng bộ về mặc định ẩn; bật “Hiện” để học sinh thấy.
@@ -29,7 +29,7 @@ Cần [GitHub CLI](https://cli.github.com) và đã `gh auth login`. Điền `.e
 npm run github:publish
 ```
 
-Lệnh tự: tạo repo `lop-minh` (đổi tên: `REPO_NAME=ten-khac npm run github:publish`), nạp secrets từ `.env.local`, bật Pages = GitHub Actions, push. Các lần sau chỉ cần `git push` (hoặc chạy lại lệnh trên). Đổi `.env.local` thì chạy `npm run github:secrets`.
+Lệnh tự: tạo repo `coding-lab` (đổi tên: `REPO_NAME=ten-khac npm run github:publish`), nạp secrets từ `.env.local`, bật Pages = GitHub Actions, push. Các lần sau chỉ cần `git push` (hoặc chạy lại lệnh trên). Đổi `.env.local` thì chạy `npm run github:secrets`.
 
 Sau lần đầu: Firebase Console → Authentication → Settings → Authorized domains → thêm `congnc-mindx.github.io` cho cả 2 project.
 

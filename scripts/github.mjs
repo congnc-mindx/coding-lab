@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { ALL, REQUIRED } from "./env-keys.mjs";
 
 const mode = process.argv[2] || "publish";
-const REPO_NAME = process.env.REPO_NAME || "lop-minh";
+const REPO_NAME = process.env.REPO_NAME || "coding-lab";
 
 function run(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: "utf8", shell: process.platform === "win32", ...opts });
@@ -61,7 +61,7 @@ if (mode === "secrets") {
 step("Chuẩn bị git");
 if (!existsSync(".git")) must("git", ["init", "-b", "main"], "git init lỗi");
 run("git", ["add", "-A"]);
-if (!run("git", ["diff", "--cached", "--quiet"]).ok) must("git", ["commit", "-m", "Lớp Mình: cập nhật"], "Commit lỗi (đã đặt git user.name/email chưa?)");
+if (!run("git", ["diff", "--cached", "--quiet"]).ok) must("git", ["commit", "-m", "CodingLab: cập nhật"], "Commit lỗi (đã đặt git user.name/email chưa?)");
 run("git", ["branch", "-M", "main"]);
 
 let slug = repoSlug();
@@ -90,5 +90,5 @@ console.log(`
   Trang quản trị: ${url}#/admin
 
 ⚠ Firebase Console → Authentication → Settings → Authorized domains:
-  thêm "${owner.toLowerCase()}.github.io" cho CẢ project Lớp Mình và project salary-tracker,
+  thêm "${owner.toLowerCase()}.github.io" cho CẢ project CodingLab và project salary-tracker,
   nếu không sẽ không đăng nhập admin được.`);

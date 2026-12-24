@@ -15,7 +15,7 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 const now = () => Date.now();
 
 /* ---------------------------- Demo (localStorage) ---------------------------- */
-const KEY = "lop-minh-demo-v1";
+const KEY = "coding-lab-demo-v1";
 function loadDemo() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY));
