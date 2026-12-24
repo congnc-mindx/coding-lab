@@ -7,7 +7,6 @@ import { db, IS_DEMO, SALARY_OWNER_UID } from "./firebase";
 import { normalizeGroup } from "./constants";
 import { DEFAULT_SITE, mergeSite } from "./defaults";
 import { ADMIN_DEFAULTS, mapCourse } from "./salarySync";
-import { DEMO_COURSES, DEMO_EXAMS } from "./demo";
 import { parseQuiz, stripAnswers } from "./quiz";
 import { isActive, isVisible } from "./visibility";
 import { isPreview } from "./preview";
@@ -22,9 +21,12 @@ function loadDemo() {
     const raw = JSON.parse(localStorage.getItem(KEY));
     if (raw) return raw;
   } catch { /* bỏ qua */ }
-  return { site: DEFAULT_SITE, classes: {}, papers: {}, exams: Object.fromEntries(DEMO_EXAMS.map((e) => [e.id, { ...e, updatedAt: now() }])), resources: {}, events: [] };
+  return { site: DEFAULT_SITE, classes: {}, papers: {}, exams: Object.fromEntries(DEMO.DEMO_EXAMS.map((e) => [e.id, { ...e, updatedAt: now() }])), resources: {}, events: [] };
 }
-let demo = loadDemo();
+// Dữ liệu demo (gồm toàn bộ bộ đề có sẵn) chỉ tải khi chạy chế độ demo, để web thật không phải tải nó.
+let DEMO = null;
+let demo = null;
+const demoReady = IS_DEMO ? import("./demo").then((m) => { DEMO = m; demo = loadDemo(); }) : null;
 const saveDemo = () => { try { localStorage.setItem(KEY, JSON.stringify(demo)); } catch { /* đầy bộ nhớ */ } };
 const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 60));
 
@@ -117,7 +119,7 @@ const demoApi = {
   saveResource: (r) => { const id = r.id || uid(); demo.resources[id] = { ...r, id }; saveDemo(); return wait(demo.resources[id]); },
   deleteResource: (id) => { delete demo.resources[id]; saveDemo(); return wait(true); },
   listEvents: (days = 30) => { const from = now() - days * 86400000; return wait(demo.events.filter((e) => e.at >= from)); },
-  syncFromSalary: () => mergeCourses(DEMO_COURSES, null, Object.values(demo.classes), (id, data) => { demo.classes[id] = { ...(demo.classes[id] || {}), ...data, id }; })
+  syncFromSalary: () => mergeCourses(DEMO.DEMO_COURSES, null, Object.values(demo.classes), (id, data) => { demo.classes[id] = { ...(demo.classes[id] || {}), ...data, id }; })
     .then((r) => {
       // Lớp lên khoá: lớp mới chưa có học sinh thì chép danh sách học sinh của lớp cũ sang.
       r.promoted.forEach(({ from, to }) => { demo.students ||= {}; if (!Object.keys(demo.students[to] || {}).length && demo.students[from]) demo.students[to] = Object.fromEntries(Object.entries(demo.students[from]).map(([k, v]) => [k, { id: k, name: v.name, nameKey: v.nameKey, order: v.order, createdAt: v.createdAt }])); });
@@ -379,7 +381,13 @@ function trialPaperOf(e) {
 }
 function sortStudents(list) { return list.sort((a, b) => (a.order || 999) - (b.order || 999) || (a.createdAt || 0) - (b.createdAt || 0)); }
 
-const base = IS_DEMO ? demoApi : fireApi;
+// Mọi hàm demo đợi dữ liệu demo tải xong; hàm watch* trả về hàm huỷ ngay lập tức.
+function lazyDemo(api) {
+  return Object.fromEntries(Object.entries(api).map(([name, fn]) => [name, name.startsWith("watch")
+    ? (...args) => { let off = null; let stop = false; demoReady.then(() => { if (!stop) off = fn(...args); }); return () => { stop = true; off?.(); }; }
+    : (...args) => demoReady.then(() => fn(...args))]));
+}
+const base = IS_DEMO ? lazyDemo(demoApi) : fireApi;
 
 // Xem thử: cần đăng nhập quản trị trên trình duyệt này (Firebase Auth chỉ tải khi xem thử).
 let adminCheck = null;
