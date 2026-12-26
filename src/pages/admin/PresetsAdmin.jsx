@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronDown, ExternalLink, ListChecks, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, Download, ExternalLink, ListChecks, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { api } from "../../lib/store";
 import { isRobotics } from "../../lib/subjects";
 import { LINK_KEYS, NO_PRESENTATION, defaultOutcomes, presetKey } from "../../lib/presets";
+import { TOOLS_KEY, toolsOf } from "../../lib/tools";
 import { isActive } from "../../lib/visibility";
 import { isUrl } from "../../lib/text";
 import { GroupEmoji } from "../../components/Badges";
@@ -56,6 +57,40 @@ function OutcomesField({ code, value, onChange }) {
   );
 }
 
+// Phần mềm cần cài của môn, hiện ở đầu trang Tài nguyên. Chưa sửa thì dùng danh sách mặc định.
+function ToolsField({ items, own, onChange, onReset }) {
+  const [open, setOpen] = useState(false);
+  const patch = (i, k, v) => onChange(items.map((t, j) => (j === i ? { ...t, [k]: v } : t)));
+  const input = "min-w-0 rounded-md border border-line bg-white px-2 py-1.5 outline-none focus:border-ink";
+  return (
+    <div className="border-b border-line text-[13px]">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-2 text-left">
+        <Download size={14} className="shrink-0 text-ink-soft" />
+        <span className="font-semibold">Phần mềm cần cài</span>
+        <span className="truncate text-[11px] text-ink-soft">{items.length ? `${items.length} mục` : "chưa có"} · {own ? "đã sửa" : "mặc định"}</span>
+        <ChevronDown size={14} className={`ml-auto shrink-0 text-ink-soft transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="space-y-2 px-4 pb-3">
+          {items.map((t, i) => (
+            <div key={i} className="grid gap-1.5 rounded-lg border border-line bg-paper/60 p-2 md:grid-cols-[1fr_1.4fr_1.6fr_1fr_auto]">
+              <input aria-label="Tên phần mềm" className={input} placeholder="Tên" value={t.name || ""} onChange={(e) => patch(i, "name", e.target.value)} />
+              <input aria-label="Link tải" className={`${input} ${t.url && !isUrl(t.url) ? "!border-coral" : ""}`} placeholder="https://" value={t.url || ""} onChange={(e) => patch(i, "url", e.target.value)} />
+              <input aria-label="Ghi chú" className={input} placeholder="Ghi chú" value={t.note || ""} onChange={(e) => patch(i, "note", e.target.value)} />
+              <input aria-label="Lệnh cài" className={`${input} font-mono`} placeholder="Lệnh cài (nếu có)" value={t.cmd || ""} onChange={(e) => patch(i, "cmd", e.target.value)} />
+              <button type="button" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label={`Xoá ${t.name || "mục này"}`} title="Xoá" className="grid place-items-center px-2 py-1.5 text-ink-soft hover:text-coral"><Trash2 size={14} /></button>
+            </div>
+          ))}
+          <div className="flex items-center gap-4 text-xs text-ink-soft">
+            <button type="button" onClick={() => onChange([...items, { name: "", url: "", note: "" }])} className="flex items-center gap-1 font-semibold hover:text-ink"><Plus size={13} /> Thêm phần mềm</button>
+            {own && <button type="button" onClick={onReset} className="flex items-center gap-1 font-semibold hover:text-ink"><RotateCcw size={12} /> Về mặc định</button>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function PresetsAdmin() {
   const { classes, presets, setPresets } = useAdmin();
   const [draft, setDraft] = useState(presets);
@@ -72,10 +107,23 @@ export default function PresetsAdmin() {
   }, [classes]);
 
   const set = (code, k, v) => setDraft((d) => ({ ...d, [code]: { ...(d[code] || {}), [k]: v } }));
+  const setTools = (group, items) => setDraft((d) => {
+    const all = { ...(d[TOOLS_KEY] || {}) };
+    if (items) all[group] = items; else delete all[group];
+    const { [TOOLS_KEY]: _, ...rest } = d;
+    return Object.keys(all).length ? { ...rest, [TOOLS_KEY]: all } : rest;
+  });
   const save = async () => {
-    const bad = Object.values(draft).flatMap((p) => LINK_KEYS.map((k) => p[k])).filter((u) => u && !isUrl(u));
+    const { [TOOLS_KEY]: toolDraft = {}, ...links } = draft;
+    // Bỏ dòng để trống hoàn toàn; dòng còn lại phải có tên và link đúng.
+    const tools = Object.fromEntries(Object.entries(toolDraft).map(([g, items]) => [g, items
+      .map((t) => Object.fromEntries(["name", "url", "note", "cmd"].filter((k) => t[k]?.trim()).map((k) => [k, t[k].trim()])))
+      .filter((t) => Object.keys(t).length)]));
+    if (Object.values(tools).flat().some((t) => !t.name || !isUrl(t.url))) return toast.err("Mỗi phần mềm cần có tên và link bắt đầu bằng https://");
+    const bad = Object.values(links).flatMap((p) => LINK_KEYS.map((k) => p[k])).filter((u) => u && !isUrl(u));
     if (bad.length) return toast.err("Có link chưa đúng (cần bắt đầu bằng https://)");
-    const clean = Object.fromEntries(Object.entries(draft).map(([c, p]) => [c, Object.fromEntries([...LINK_KEYS, "outcomes"].filter((k) => p[k]?.trim()).map((k) => [k, p[k].trim()]))]).filter(([, p]) => Object.keys(p).length));
+    const clean = Object.fromEntries(Object.entries(links).map(([c, p]) => [c, Object.fromEntries([...LINK_KEYS, "outcomes"].filter((k) => p[k]?.trim()).map((k) => [k, p[k].trim()]))]).filter(([, p]) => Object.keys(p).length));
+    if (Object.keys(tools).length) clean[TOOLS_KEY] = tools;
     setBusy(true);
     try { await api.savePresets(clean); setPresets(clean); setDraft(clean); toast.ok("Đã lưu mẫu"); } catch (e) { toast.err(e.message); }
     setBusy(false);
@@ -99,6 +147,7 @@ export default function PresetsAdmin() {
               <h2 className="font-display text-lg font-bold">{b.group}</h2>
               {b.cols[0]?.robot && <span className="text-xs text-ink-soft">· môn robot, chỉ cần link tài nguyên và giải bài</span>}
             </div>
+            {b.group !== "Mã khác" && <ToolsField items={toolsOf(b.group, draft)} own={!!draft[TOOLS_KEY]?.[b.group]} onChange={(v) => setTools(b.group, v)} onReset={() => setTools(b.group, null)} />}
             <div className={`grid divide-line max-md:divide-y md:divide-x ${b.cols.length > 1 ? "md:grid-cols-3" : ""}`}>
               {b.cols.map((c, i) => {
                 const p = draft[c.code] || {};

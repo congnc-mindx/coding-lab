@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowUpRight, BookOpen, FolderOpen, KeyRound, Rocket } from "lucide-react";
+import { ArrowUpRight, BookOpen, Check, Copy, Download, FolderOpen, KeyRound, Rocket } from "lucide-react";
 import { useSite } from "../../hooks/useSite";
 import { LEVEL_SUFFIX, LEVELS, SUBJECT_GROUPS, SUBJECT_PREFIX, RESOURCE_KINDS } from "../../lib/constants";
 import { isRobotics } from "../../lib/subjects";
 import { track } from "../../lib/store";
+import { toolsOf } from "../../lib/tools";
 import SubjectChips from "../../components/SubjectChips";
 import { GroupEmoji } from "../../components/Badges";
 import { groupStyle } from "../../lib/constants";
@@ -24,6 +25,41 @@ function Row({ href, icon: Icon, title, desc }) {
   );
 }
 
+// Lệnh cài đặt: bấm để chép.
+function CopyCmd({ cmd }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(cmd); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* trình duyệt chặn chép: vẫn đọc được lệnh */ }
+  };
+  return (
+    <button type="button" onClick={copy} aria-label={`Chép lệnh ${cmd}`} className="flex w-full items-center gap-2 border-t border-line bg-paper px-4 py-2 text-left font-mono text-xs transition hover:text-accent">
+      <span className="text-mint">$</span><span className="min-w-0 flex-1 break-all">{cmd}</span>
+      {done ? <span className="flex shrink-0 items-center gap-1 text-mint"><Check size={13} /> Đã chép</span> : <Copy size={13} className="shrink-0 text-ink-soft" />}
+    </button>
+  );
+}
+
+// Phần mềm cần cài của môn đang chọn, dùng chung cho cả 3 khoá.
+function Tools({ group, items, color }) {
+  if (!items.length) return null;
+  return (
+    <section className="mb-8" aria-labelledby="tools-title">
+      <h2 id="tools-title" className="flex items-center gap-2 font-display text-xl font-bold"><Download size={18} style={{ color }} /> Cần cài đặt cho môn {group}</h2>
+      <div className="mt-3 grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((t, i) => (
+          <div key={`${t.url}-${i}`} className="overflow-hidden rounded-xl border border-line bg-white transition hover:border-ink" style={{ borderLeft: `4px solid ${color}` }}>
+            <a href={t.url} target="_blank" rel="noreferrer" onClick={() => track("click_resource", "", "")} className="group flex items-start gap-3 px-4 py-3">
+              <span className="min-w-0 flex-1"><span className="block font-semibold group-hover:text-accent">{t.name}</span>{t.note && <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">{t.note}</span>}</span>
+              <ArrowUpRight size={16} className="mt-1 shrink-0 transition group-hover:text-accent" />
+            </a>
+            {t.cmd && <CopyCmd cmd={t.cmd} />}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // Tài nguyên môn học (công khai): tài liệu của từng môn, mỗi môn 3 khoá Basic / Advanced / Intensive.
 export default function LibraryPage() {
   const { presets, resources } = useSite();
@@ -39,9 +75,10 @@ export default function LibraryPage() {
       <div className="mb-8 border-b border-line pb-5">
         <p className="kicker">Tài nguyên</p>
         <h1 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">Tài nguyên môn học</h1>
-        <p className="mt-2 max-w-2xl text-ink-soft">Chọn môn để lấy sách bài học, sản phẩm tham khảo, hình ảnh và file làm bài của từng khoá.</p>
+        <p className="mt-2 max-w-2xl text-ink-soft">Chọn môn để lấy phần mềm cần cài, sách bài học, sản phẩm tham khảo, hình ảnh và file làm bài của từng khoá.</p>
       </div>
       <div className="mb-6"><SubjectChips value={group} onChange={(v) => setParams({ mon: v }, { replace: true })} options={SUBJECT_GROUPS} /></div>
+      <Tools group={group} items={toolsOf(group, presets)} color={g.color} />
       <div className="grid gap-4 md:grid-cols-3">
         {LEVELS.map((l) => {
           const code = `${SUBJECT_PREFIX[group]}${LEVEL_SUFFIX[l.id]}`;
