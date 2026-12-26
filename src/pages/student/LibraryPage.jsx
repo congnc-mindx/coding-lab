@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowUpRight, BookOpen, Check, Copy, Download, FolderOpen, KeyRound, Rocket } from "lucide-react";
+import { ArrowUpRight, BookOpen, Check, CodeXml, Copy, Database, Download, FolderOpen, Gamepad2, GitBranch, Globe, KeyRound, LayoutTemplate, NotebookPen, Package, Puzzle, Rocket, Terminal } from "lucide-react";
 import { useSite } from "../../hooks/useSite";
 import { LEVEL_SUFFIX, LEVELS, SUBJECT_GROUPS, SUBJECT_PREFIX, RESOURCE_KINDS } from "../../lib/constants";
 import { isRobotics } from "../../lib/subjects";
@@ -13,7 +13,9 @@ import { groupStyle } from "../../lib/constants";
 function Row({ href, icon: Icon, title, desc }) {
   if (!href) return (
     <div className="flex items-center gap-3 border-t border-line px-4 py-3 text-ink-soft first:border-0">
-      <Icon size={17} className="shrink-0" /><span className="font-semibold">{title}</span><span className="ml-auto font-mono text-xs">sắp có</span>
+      <Icon size={17} className="shrink-0" />
+      <span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span>{desc && <span className="block truncate text-xs">{desc}</span>}</span>
+      <span className="shrink-0 font-mono text-xs">sắp có</span>
     </div>
   );
   return (
@@ -25,36 +27,66 @@ function Row({ href, icon: Icon, title, desc }) {
   );
 }
 
-// Lệnh cài đặt: bấm để chép.
+// Màu môn pha với màu chữ: đủ đậm ở nền sáng, đủ sáng ở nền tối.
+const tint = (c) => `color-mix(in srgb, ${c} 72%, var(--color-ink))`;
+
+// Biểu tượng theo loại phần mềm, để mục nào cũng cùng một kiểu.
+const TOOL_ICONS = [
+  [/chrome|edge|firefox/i, Globe], [/designer|figma|canva/i, LayoutTemplate], [/github|gitlab/i, GitBranch],
+  [/firebase|sql|database/i, Database], [/colab|kaggle|notebook/i, NotebookPen], [/pyqt|thư viện/i, Package],
+  [/tiện ích|live server|extension/i, Puzzle], [/visual studio|vs code/i, CodeXml], [/python|node/i, Terminal],
+  [/game ?maker/i, Gamepad2], [/web/i, Globe],
+];
+const toolIcon = (name = "") => TOOL_ICONS.find(([re]) => re.test(name))?.[1] || Download;
+
+// Nút chép lệnh cài.
 function CopyCmd({ cmd }) {
   const [done, setDone] = useState(false);
   const copy = async () => {
     try { await navigator.clipboard.writeText(cmd); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* trình duyệt chặn chép: vẫn đọc được lệnh */ }
   };
   return (
-    <button type="button" onClick={copy} aria-label={`Chép lệnh ${cmd}`} className="flex w-full items-center gap-2 border-t border-line bg-paper px-4 py-2 text-left font-mono text-xs transition hover:text-accent">
-      <span className="text-mint">$</span><span className="min-w-0 flex-1 break-all">{cmd}</span>
-      {done ? <span className="flex shrink-0 items-center gap-1 text-mint"><Check size={13} /> Đã chép</span> : <Copy size={13} className="shrink-0 text-ink-soft" />}
+    <button type="button" onClick={copy} aria-label={`Chép lệnh ${cmd}`} title="Bấm để chép lệnh"
+      className="relative z-10 inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-paper px-2 py-1 font-mono text-[11px] text-ink transition hover:border-ink">
+      <span className="truncate">{cmd}</span>
+      {done ? <Check size={12} className="shrink-0 text-mint" /> : <Copy size={12} className="shrink-0 text-ink-soft" />}
+      <span className="sr-only" aria-live="polite">{done ? "Đã chép" : ""}</span>
     </button>
   );
 }
 
-// Phần mềm cần cài của môn đang chọn, dùng chung cho cả 3 khoá.
+// Số cột theo số mục để hàng luôn đầy, không có ô trống.
+const TOOL_COLS = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-2 lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "sm:grid-cols-2 lg:grid-cols-3" };
+
+// Phần mềm cần cài của môn đang chọn: một khung chung, các ô cao bằng nhau, cùng kiểu với thẻ khoá bên dưới.
 function Tools({ group, items, color }) {
-  if (!items.length) return null;
+  const n = items.length;
+  if (!n) return null;
+  // Từ 3 mục trở lên, trên máy tính mỗi ô xếp dọc; ít mục hoặc trên điện thoại thì xếp ngang thành dòng.
+  const tall = n >= 3;
   return (
-    <section className="mb-8" aria-labelledby="tools-title">
-      <h2 id="tools-title" className="flex items-center gap-2 font-display text-xl font-bold"><Download size={18} style={{ color }} /> Cần cài đặt cho môn {group}</h2>
-      <div className="mt-3 grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((t, i) => (
-          <div key={`${t.url}-${i}`} className="overflow-hidden rounded-xl border border-line bg-white transition hover:border-ink" style={{ borderLeft: `4px solid ${color}` }}>
-            <a href={t.url} target="_blank" rel="noreferrer" onClick={() => track("click_resource", "", "")} className="group flex items-start gap-3 px-4 py-3">
-              <span className="min-w-0 flex-1"><span className="block font-semibold group-hover:text-accent">{t.name}</span>{t.note && <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">{t.note}</span>}</span>
-              <ArrowUpRight size={16} className="mt-1 shrink-0 transition group-hover:text-accent" />
-            </a>
-            {t.cmd && <CopyCmd cmd={t.cmd} />}
-          </div>
-        ))}
+    <section className="chunk mb-4 overflow-hidden" aria-labelledby="tools-title">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3" style={{ background: `${color}14` }}>
+        <h2 id="tools-title" className="font-display text-xl font-bold">Cần cài đặt</h2>
+        <span className="font-mono text-xs text-ink-soft">{n} mục</span>
+      </div>
+      <div className="overflow-hidden">
+        <div className={`-mb-px -mr-px grid ${TOOL_COLS[n] ?? "sm:grid-cols-2 lg:grid-cols-4"}`}>
+          {items.map((t, i) => {
+            const Icon = toolIcon(t.name);
+            return (
+              <div key={`${t.url}-${i}`} className={`group relative flex gap-3 border-b border-r border-line px-4 py-3 transition hover:bg-paper ${tall ? "items-start lg:flex-col lg:py-4" : "items-center"}`}>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg" style={{ background: `${color}1f`, color: tint(color) }}><Icon size={18} /></span>
+                <div className={`min-w-0 flex-1 pr-6 ${tall ? "lg:pr-0" : ""}`}>
+                  <a href={t.url} target="_blank" rel="noreferrer" onClick={() => track("click_resource", "", "")} className="block font-semibold leading-snug after:absolute after:inset-0 group-hover:text-accent">{t.name}</a>
+                  {t.note && <p className="mt-1 text-xs leading-relaxed text-ink-soft">{t.note}</p>}
+                  {t.cmd && <div className="mt-2"><CopyCmd cmd={t.cmd} /></div>}
+                </div>
+                <ArrowUpRight size={16} className={`pointer-events-none absolute right-4 text-ink-soft transition group-hover:text-accent ${tall ? "top-4" : "top-1/2 -translate-y-1/2"}`} />
+              </div>
+            );
+          })}
+        </div>
       </div>
     </section>
   );
@@ -88,7 +120,7 @@ export default function LibraryPage() {
             <section key={l.id} id={`khoa-${l.id}`} className={`chunk overflow-hidden scroll-mt-24 transition ${khoa === l.id ? "ring-2 ring-offset-2 ring-offset-paper" : ""}`} style={khoa === l.id ? { "--tw-ring-color": l.hex } : undefined}>
               <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3" style={{ borderTop: `4px solid ${l.hex}`, background: `${g.color}14` }}>
                 <h2 className="font-display text-xl font-bold">{l.label}</h2>
-                <span className="flex min-w-0 items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs font-semibold" style={{ color: g.color, borderColor: `${g.color}66`, background: `${g.color}1f` }}>
+                <span className="flex min-w-0 items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs font-semibold" style={{ color: tint(g.color), borderColor: `${g.color}66`, background: `${g.color}1f` }}>
                   <GroupEmoji group={group} size={20} /><span className="truncate">{group}</span>
                 </span>
               </div>

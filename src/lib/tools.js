@@ -1,9 +1,14 @@
 // Phần mềm, trang web cần chuẩn bị cho từng môn, hiện ở trang Tài nguyên.
 // Quản trị sửa được ở Mẫu theo mã lớp; môn nào chưa sửa thì dùng danh sách mặc định này.
 // cmd: lệnh cài gõ trong Terminal (nếu có), học sinh bấm để chép.
-const VSCODE = { name: "Visual Studio Code", url: "https://code.visualstudio.com/download", note: "Phần mềm viết code, có bản Windows và macOS" };
-const PYTHON = { name: "Python 3.14", url: "https://www.python.org/downloads/latest/python3.14", note: "Chạy được PyQt6. Khi cài trên Windows, nhớ tích ô Add python.exe to PATH" };
-const PY_EXT = { name: "Tiện ích Python cho VS Code", url: "https://marketplace.visualstudio.com/items?itemName=ms-python.python", note: "Chạy và sửa lỗi Python ngay trong VS Code" };
+const VSCODE = { name: "Visual Studio Code", url: "https://code.visualstudio.com/download", note: "Phần mềm viết code cho Windows và Mac" };
+const PYTHON = { name: "Python 3.14", url: "https://www.python.org/downloads/latest/python3.14", note: "Trên Windows, nhớ tích ô Add python.exe to PATH" };
+const PY_EXT = { name: "Tiện ích Python", url: "https://marketplace.visualstudio.com/items?itemName=ms-python.python", note: "Chạy và sửa lỗi Python trong VS Code" };
+// Các môn robot (PRE, ARM) học trên bộ VEX GO.
+const VEX_GO = [
+  { name: "VEXcode GO trên web", url: "https://codego.vex.com/", note: "Mở bằng Chrome hoặc Edge, máy cần có Bluetooth" },
+  { name: "VEXcode GO cài trên máy", url: "https://www.vexrobotics.com/vexcode/install/go", note: "Ứng dụng cho Windows, Mac, iPad, Android" },
+];
 
 export const DEFAULT_TOOLS = {
   Scratch: [
@@ -17,23 +22,25 @@ export const DEFAULT_TOOLS = {
     PYTHON,
     VSCODE,
     PY_EXT,
-    { name: "PyQt6", url: "https://pypi.org/project/PyQt6/", note: "Thư viện làm giao diện, cài bằng lệnh sau khi có Python", cmd: "pip install PyQt6" },
-    { name: "Qt Designer", url: "https://build-system.fman.io/qt-designer-download", note: "Kéo thả giao diện, lưu thành file .ui" },
+    { name: "PyQt6", url: "https://pypi.org/project/PyQt6/", note: "Thư viện làm giao diện, cài bằng lệnh", cmd: "pip install PyQt6" },
+    { name: "Qt Designer", url: "https://build-system.fman.io/qt-designer-download", note: "Kéo thả giao diện, lưu file .ui" },
   ],
   JavaScript: [
     VSCODE,
-    { name: "Live Server", url: "https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer", note: "Tiện ích VS Code, tự tải lại trang khi lưu code" },
-    { name: "Google Chrome", url: "https://www.google.com/chrome/", note: "Trình duyệt để chạy thử và xem lỗi" },
-    { name: "GitHub", url: "https://github.com/signup", note: "Tạo tài khoản để lưu code và đưa web lên mạng" },
-    { name: "Firebase", url: "https://console.firebase.google.com/", note: "Khoá Intensive: đăng nhập và lưu dữ liệu" },
+    { name: "Live Server", url: "https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer", note: "Tiện ích VS Code, tự tải lại trang khi lưu" },
+    { name: "Google Chrome", url: "https://www.google.com/chrome/", note: "Trình duyệt để chạy thử, xem lỗi" },
+    { name: "GitHub", url: "https://github.com/signup", note: "Lưu code và đưa web lên mạng" },
+    { name: "Firebase", url: "https://console.firebase.google.com/", note: "Khoá Intensive: đăng nhập, lưu dữ liệu" },
   ],
   "Computer Science": [
     PYTHON,
     VSCODE,
     PY_EXT,
-    { name: "Google Colab", url: "https://colab.research.google.com/", note: "Khoá Advanced, Intensive: viết notebook trên web" },
-    { name: "Kaggle", url: "https://www.kaggle.com/code", note: "Khoá Advanced, Intensive: lấy dữ liệu và viết notebook" },
+    { name: "Google Colab", url: "https://colab.research.google.com/", note: "Khoá Advanced, Intensive: viết notebook" },
+    { name: "Kaggle", url: "https://www.kaggle.com/code", note: "Khoá Advanced, Intensive: lấy dữ liệu" },
   ],
+  PRE: VEX_GO,
+  ARM: VEX_GO,
 };
 
 // Lưu chung tài liệu với mẫu theo mã lớp, dưới khoá TOOLS: { [tên môn]: [...] }
