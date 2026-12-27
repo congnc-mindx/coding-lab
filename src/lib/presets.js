@@ -2,10 +2,10 @@
 import { sessionDatesOf } from "./progress";
 import { todayISO } from "./schedule";
 
-export const LINK_KEYS = ["slidesUrl", "productUrl", "resourceUrl", "slidesGuideUrl"];
-// Link hướng dẫn làm slides dùng chung cho mọi môn; mã nào có link riêng thì dùng link riêng.
+export const LINK_KEYS = ["slidesUrl", "productUrl", "resourceUrl"];
+// Link hướng dẫn làm slides, dùng chung cho mọi môn có thuyết trình.
 export const GUIDE_KEY = "GUIDE";
-export const guideOf = (code, presets) => (NO_PRESENTATION.includes(code) ? "" : presets?.[code]?.slidesGuideUrl || presets?.[GUIDE_KEY] || "");
+export const guideOf = (code, presets) => (NO_PRESENTATION.includes(code) ? "" : presets?.[GUIDE_KEY] || "");
 export const presetKey = (c) => (c?.subjectCode || String(c?.code || "").toUpperCase().match(/^[A-Z]+/)?.[0] || "").toUpperCase();
 export function withPreset(cls, presets) {
   const p = presets?.[presetKey(cls)] || {};
@@ -26,7 +26,8 @@ export function hasPresentation(cls, presets) {
 // Yêu cầu đầu ra tối thiểu cho bài thuyết trình buổi 14 (mỗi dòng một yêu cầu).
 // Quản trị sửa được ở Mẫu theo mã lớp; để trống thì dùng nội dung mặc định này.
 const COMMON = [
-  "Slides 5–8 trang: ý tưởng, cách dùng hoặc cách chơi, phần lập trình khó nhất, điều em học được",
+  "Slides tối thiểu 8 trang, làm ở nhà. Bắt buộc có: chào mừng, bố cục, giới thiệu bản thân, chạy thử dự án, cảm ơn",
+  "Các trang còn lại tự chọn: quá trình làm sản phẩm, khó khăn, định hướng, Q&A",
   "Thuyết trình 3–5 phút, chạy thử sản phẩm trực tiếp trước lớp",
 ];
 export const DEFAULT_OUTCOMES = {

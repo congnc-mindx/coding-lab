@@ -17,15 +17,15 @@ const SUBJECTS = [
 ];
 const LEVEL_NAMES = ["Basic", "Advanced", "Intensive"];
 const LABELS = { slidesUrl: "Sách", productUrl: "Sản phẩm", resourceUrl: "Tài nguyên", slidesGuideUrl: "HD slides" };
-const TITLES = { slidesUrl: "Sách bài học", productUrl: "Sản phẩm tham khảo", resourceUrl: "Tài nguyên môn học", slidesGuideUrl: "Hướng dẫn làm slides (để trống thì dùng link chung)" };
+const TITLES = { slidesUrl: "Sách bài học", productUrl: "Sản phẩm tham khảo", resourceUrl: "Tài nguyên môn học", slidesGuideUrl: "Hướng dẫn làm slides" };
 
 // Ô link 1 dòng: nhãn ngắn bên trái, nút mở thử bên phải.
-function LinkField({ k, value, onChange, placeholder = "https://" }) {
+function LinkField({ k, value, onChange }) {
   const bad = value && !isUrl(value);
   return (
     <label title={TITLES[k]} className={`flex items-center overflow-hidden rounded-lg border bg-white text-[13px] focus-within:border-ink ${bad ? "border-coral" : "border-line"}`}>
       <span className={`w-[84px] shrink-0 self-stretch whitespace-nowrap border-r border-line px-2 py-1.5 text-[11px] font-semibold leading-5 ${value && !bad ? "bg-mint/10 text-[#167a5c]" : "bg-paper text-ink-soft"}`}>{LABELS[k]}</span>
-      <input className="min-w-0 flex-1 bg-transparent px-2 py-1.5 outline-none placeholder:text-ink-soft/50" placeholder={placeholder} value={value || ""} onChange={(e) => onChange(e.target.value)} />
+      <input className="min-w-0 flex-1 bg-transparent px-2 py-1.5 outline-none placeholder:text-ink-soft/50" placeholder="https://" value={value || ""} onChange={(e) => onChange(e.target.value)} />
       {isUrl(value) && <a href={value} target="_blank" rel="noreferrer" className="shrink-0 px-2 text-ink-soft hover:text-ink" title="Mở thử"><ExternalLink size={13} /></a>}
     </label>
   );
@@ -143,7 +143,7 @@ export default function PresetsAdmin() {
       </div>
       <div className="mt-2 space-y-3">
         <section className="chunk flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-          <div className="min-w-[220px] flex-1"><h2 className="font-display text-lg font-bold">Hướng dẫn làm slides</h2><p className="text-xs text-ink-soft">Link chung cho mọi môn có thuyết trình, hiện ở trang lớp và trang Tài nguyên. Môn nào cần file riêng thì điền ở ô HD slides.</p></div>
+          <div className="min-w-[220px] flex-1"><h2 className="font-display text-lg font-bold">Hướng dẫn làm slides</h2><p className="text-xs text-ink-soft">Link chung cho mọi môn có thuyết trình, hiện ở trang lớp và trang Tài nguyên.</p></div>
           <div className="w-full md:w-[420px]"><LinkField k="slidesGuideUrl" value={draft[GUIDE_KEY]} onChange={(v) => setDraft(({ [GUIDE_KEY]: _, ...d }) => (v ? { ...d, [GUIDE_KEY]: v } : d))} /></div>
         </section>
         {blocks.map((b) => (
@@ -157,7 +157,7 @@ export default function PresetsAdmin() {
             <div className={`grid divide-line max-md:divide-y md:divide-x ${b.cols.length > 1 ? "md:grid-cols-3" : ""}`}>
               {b.cols.map((c, i) => {
                 const p = draft[c.code] || {};
-                const keys = c.robot ? ["resourceUrl"] : LINK_KEYS.filter((k) => k !== "slidesGuideUrl" || !NO_PRESENTATION.includes(c.code));
+                const keys = c.robot ? ["resourceUrl"] : LINK_KEYS;
                 return (
                   <div key={c.code} className="space-y-1.5 px-4 py-3">
                     <div className="flex items-baseline gap-2">
@@ -165,7 +165,7 @@ export default function PresetsAdmin() {
                       <span className="text-xs font-semibold text-ink-soft">{b.group === "Mã khác" ? "" : LEVEL_NAMES[i] || ""}</span>
                       <span className="ml-auto font-mono text-[11px] text-ink-soft">{c.n ? `${c.n} lớp đang học` : "chưa có lớp"}</span>
                     </div>
-                    {keys.map((k) => <LinkField key={k} k={k} value={p[k]} placeholder={k === "slidesGuideUrl" && draft[GUIDE_KEY] ? "Dùng link chung" : undefined} onChange={(v) => set(c.code, k, v)} />)}
+                    {keys.map((k) => <LinkField key={k} k={k} value={p[k]} onChange={(v) => set(c.code, k, v)} />)}
                     {!c.robot && !NO_PRESENTATION.includes(c.code) && <OutcomesField code={c.code} value={p.outcomes} onChange={(v) => set(c.code, "outcomes", v)} />}
                   </div>
                 );
