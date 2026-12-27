@@ -14,6 +14,7 @@ const ExamPage = lazy(() => import("./pages/student/ExamPage"));
 // Đổi đề (khác đường dẫn) thì dựng lại trang làm bài từ đầu, không mang theo trạng thái đề trước.
 function KeyedExam() { const { pathname } = useLocation(); return <ExamPage key={pathname} />; }
 const LibraryPage = lazy(() => import("./pages/student/LibraryPage"));
+const SlidesGuidePage = lazy(() => import("./pages/student/SlidesGuidePage"));
 const EvaluationPage = lazy(() => import("./pages/student/EvaluationPage"));
 const TrialPage = lazy(() => import("./pages/student/TrialPage"));
 const AdminApp = lazy(() => import("./pages/admin/AdminApp"));
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="lop/:id" element={<ClassPage />} />
             <Route path="lop/:id/de/:cp" element={<Suspense fallback={load}><KeyedExam /></Suspense>} />
             <Route path="tai-lieu" element={<Suspense fallback={load}><LibraryPage /></Suspense>} />
+            <Route path="huong-dan-slides" element={<Suspense fallback={load}><SlidesGuidePage /></Suspense>} />
             <Route path="hoc-thu" element={<Suspense fallback={load}><TrialPage /></Suspense>} />
             <Route path="hoc-thu/danh-gia" element={<Suspense fallback={load}><EvaluationPage /></Suspense>} />
             <Route path="hoc-thu/:trialId" element={<Suspense fallback={load}><KeyedExam /></Suspense>} />

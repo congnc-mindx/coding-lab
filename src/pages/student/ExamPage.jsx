@@ -12,10 +12,11 @@ import Spinner from "../../components/Spinner";
 import NotFound from "./NotFound";
 import StudentPicker from "../../components/StudentPicker";
 import useExamGuard from "../../hooks/useExamGuard";
+import useWake from "../../hooks/useWake";
 import { Modal, Segmented } from "../../components/ui";
 import { nameKey } from "../../lib/names";
 import { hideKey, showKey } from "../../lib/store";
-import { isOpenNow, roomLive } from "../../lib/assign";
+import { isOpenNow, roomLive, teamAssignment } from "../../lib/assign";
 import Lobby, { fmtTime } from "./Lobby";
 import { pointsOf, runTests, scoreSubmission } from "../../lib/grading";
 import { saveAttempt } from "../../lib/attempts";
@@ -152,15 +153,18 @@ export default function ExamPage() {
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
 
-  if (loading) return <div className="py-24"><Spinner label="Đang mở đề..." /></div>;
   const { cls } = data || {};
+  // Giờ mở phòng của bài này; tới giờ thì trang tự chuyển sang phòng chờ.
+  const team = cp.includes("-") ? (cls?.teams || []).find((t) => `s14-${t.id}` === cp) : null;
+  const a = team ? teamAssignment(cls, team) : cls?.assignments?.[baseCp];
+  useWake([a?.openAt, a?.closeAt]);
+
+  if (loading) return <div className="py-24"><Spinner label="Đang mở đề..." /></div>;
   const paper = curPaper;
   if (!cls || !meta) return <NotFound />;
   if (!paper && !isClass) return <NotFound />;
   if (!paper) {
     // Chưa bắt đầu: phòng chờ mở trong giờ học của buổi kiểm tra (theo lịch Salary Tracker).
-    const team = cp.includes("-") ? (cls.teams || []).find((t) => `s14-${t.id}` === cp) : null;
-    const a = team ? { examId: team.examId, openAt: team.openAt, closeAt: team.closeAt, info: { title: team.examTitle } } : cls.assignments?.[baseCp];
     if (!isOpenNow(a) && !live) return (
       <div className="mx-auto grid max-w-lg place-items-center px-5 py-20 text-center">
         <div className="grid h-16 w-16 place-items-center rounded-full bg-cream text-ink-soft"><Lock size={26} /></div>

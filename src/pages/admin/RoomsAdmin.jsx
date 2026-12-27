@@ -4,15 +4,15 @@ import { motion } from "motion/react";
 import { CalendarClock, DoorOpen, Play, RotateCcw, Users } from "lucide-react";
 import { api } from "../../lib/store";
 import { CLASS_CHECKPOINTS, checkpointOf } from "../../lib/constants";
-import { isOpenNow, roomLive, windowOf, LOBBY_BEFORE } from "../../lib/assign";
+import { isOpenNow, roomLive, windowOf } from "../../lib/assign";
 import { isActive } from "../../lib/visibility";
+import useWake from "../../hooks/useWake";
 import { toast } from "../../components/Toaster";
 import { useAdmin } from "./AdminApp";
 import { confirmBox } from "./ui";
 
 const time = (t) => new Date(t).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 const day = (t) => new Date(t).toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit" });
-const startOf = (a) => (a.openAt ? a.openAt + LOBBY_BEFORE * 60000 : null);
 
 // Các buổi kiểm tra hôm nay (theo lịch Salary Tracker) hoặc đang mở phòng chờ.
 export function useRooms() {
@@ -25,7 +25,7 @@ export function useRooms() {
       const a = c.assignments?.[cp.id];
       if (!a?.examId) return;
       const w = windowOf(c, cp.id);
-      const start = w.startAt || startOf(a);
+      const start = w.startAt || a.openAt;
       if (isOpenNow(a) || today(a.openAt) || today(start)) out.push({ cls: c, cp, a, start });
     }));
     return out.sort((x, y) => (x.start || 0) - (y.start || 0));
@@ -38,7 +38,7 @@ export function useUpcoming() {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0); const from = t0.getTime() + 86400000; const to = from + 7 * 86400000;
     const out = [];
     classes.filter(isActive).forEach((c) => CLASS_CHECKPOINTS.forEach((cp) => {
-      const a = c.assignments?.[cp.id]; const start = windowOf(c, cp.id).startAt || startOf(a || {});
+      const a = c.assignments?.[cp.id]; const start = windowOf(c, cp.id).startAt || a?.openAt;
       if (a?.examId && start && start >= from && start < to) out.push({ cls: c, cp, a, start });
     }));
     return out.sort((x, y) => x.start - y.start);
@@ -55,10 +55,12 @@ function RoomCard({ cls, cp, a, start }) {
   const exam = exams.find((e) => e.id === a.examId);
   const dur = exam?.durationMin || a.info?.durationMin || 0;
   const live = roomLive(room);
+  useWake([a.openAt, a.closeAt]);
   const open = isOpenNow(a);
+  const ended = !open && a.closeAt && Date.now() >= a.closeAt;
   const end = live && dur ? room.startedAt + dur * 60000 : null;
   const over = end && Date.now() > end;
-  const status = live ? (over ? { t: "Hết giờ", c: "bg-cream text-ink" } : { t: "Đang làm bài", c: "bg-mint text-white" }) : open ? { t: "Phòng chờ đang mở", c: "bg-sun text-ink" } : { t: `Mở lúc ${time(a.openAt)}`, c: "bg-cream text-ink-soft" };
+  const status = live ? (over ? { t: "Hết giờ", c: "bg-cream text-ink" } : { t: "Đang làm bài", c: "bg-mint text-white" }) : open ? { t: "Phòng chờ đang mở", c: "bg-sun text-ink" } : { t: ended ? "Đã qua giờ" : a.openAt ? `Mở lúc ${time(a.openAt)}` : "Chưa có lịch", c: "bg-cream text-ink-soft" };
   const names = [...lobby].sort((x, y) => (x.at || 0) - (y.at || 0));
 
   const begin = async () => {
@@ -101,7 +103,7 @@ function RoomCard({ cls, cp, a, start }) {
           <ul className="mt-2 flex max-h-36 flex-wrap gap-1.5 overflow-auto">
             {names.map((x) => <motion.li key={x.key} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-semibold"><span className="h-1.5 w-1.5 rounded-full bg-mint" />{x.name}</motion.li>)}
           </ul>
-        ) : <p className="mt-1 text-sm text-ink-soft">{open || live ? "Chưa có học sinh nào vào phòng chờ." : "Phòng chờ chưa mở."}</p>}
+        ) : <p className="mt-1 text-sm text-ink-soft">{open || live ? "Chưa có học sinh nào vào phòng chờ." : ended ? "Phòng chờ đã đóng." : "Phòng chờ chưa mở."}</p>}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-line bg-cream/40 p-3">
@@ -127,7 +129,7 @@ export default function RoomsAdmin() {
   return (
     <div>
       <h1 className="font-display text-4xl font-extrabold">Phòng thi</h1>
-      <p className="mt-1 text-sm text-ink-soft">Phòng chờ mở trước giờ học {LOBBY_BEFORE} phút (theo lịch Salary Tracker). Học sinh chọn tên, vào phòng chờ; bấm <b>Bắt đầu làm bài</b> thì đề mới hiện.</p>
+      <p className="mt-1 text-sm text-ink-soft">Phòng chờ tự mở đúng giờ vào học (theo lịch Salary Tracker). Học sinh chọn tên, vào phòng chờ; bấm <b>Bắt đầu làm bài</b> thì đề mới hiện.</p>
 
       <h2 className="mt-7 font-display text-xl font-bold">Hôm nay</h2>
       {rooms.length ? (

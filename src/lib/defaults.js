@@ -40,7 +40,7 @@ export const DEFAULT_SITE = {
   faqVersion: 2,
   faq: [
     { id: "f1", q: "Không thấy lớp của mình?", a: "Gõ đúng mã lớp đã được gửi trong nhóm (ví dụ PTB17) vào ô Vào lớp. Vẫn chưa thấy thì nhắn vào nhóm lớp." },
-    { id: "f2", q: "Khi nào làm được bài kiểm tra?", a: "Vào buổi 5, 9 và 14. Phòng làm bài mở trước giờ học 1 tiếng: chọn tên, vào phòng chờ, giáo viên bấm Bắt đầu thì đề hiện ngay, không cần tải lại trang." },
+    { id: "f2", q: "Khi nào làm được bài kiểm tra?", a: "Vào buổi 5, 9 và 14. Phòng làm bài mở đúng giờ vào học: chọn tên, vào phòng chờ, giáo viên bấm Bắt đầu thì đề hiện ngay, không cần tải lại trang." },
     { id: "f3", q: "Nộp bài xong khi nào có điểm?", a: "Có ngay sau khi bấm Nộp bài: máy tự chấm trắc nghiệm và chạy thử code. Câu tự luận hoặc sản phẩm thì giáo viên chấm sau." },
     { id: "f6", q: "Xem đáp án ở đâu?", a: "Trong trang kết quả, bấm Xem đáp án & hướng dẫn giải. Với bài kiểm tra của lớp, đáp án hiện khi buổi kiểm tra kết thúc." },
     { id: "f7", q: "Thấy bài bị chấm sai?", a: "Trong trang đáp án, bấm Khiếu nại câu này và ghi lý do. Giáo viên xem lại và cập nhật điểm nếu đúng." },
@@ -86,7 +86,7 @@ export function mergeSite(saved) {
   const OLD = { heroTitle: "Đề, slide và tài liệu của từng lớp", heroSubtitle: "Đề checkpoint, slide bài học và tài nguyên của từng lớp. Gõ mã lớp để vào xem.", footerNote: "Nơi các lớp xem đề checkpoint, slide và tài liệu học." };
   if (s.footerNote === "Nơi các lớp xem đề checkpoint, sách bài học và tài liệu học.") s.footerNote = DEFAULT_SITE.footerNote;
   Object.entries(OLD).forEach(([k, v]) => { if (s[k] === v) s[k] = DEFAULT_SITE[k]; });
-  if (Array.isArray(s.faq)) s.faq = s.faq.map((f) => (f.id === "f2" && /ôn lại slide/.test(f.a) ? DEFAULT_SITE.faq.find((x) => x.id === "f2") : f));
+  if (Array.isArray(s.faq)) s.faq = s.faq.map((f) => (f.id === "f2" && /ôn lại slide|trước giờ học 1 tiếng/.test(f.a) ? DEFAULT_SITE.faq.find((x) => x.id === "f2") : f));
   // Cập nhật câu hỏi cũ về cách nộp bài (nay nộp trực tuyến).
   if (Array.isArray(s.faq)) {
     s.faq = s.faq.map((f) => (f.id === "f3" && /Lưu bài làm/.test(f.a) ? DEFAULT_SITE.faq.find((x) => x.id === "f3") : f));

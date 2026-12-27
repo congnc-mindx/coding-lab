@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, BellRing, Check, CircleCheck, Fold
 import useAsync from "../../hooks/useAsync";
 import { useSite } from "../../hooks/useSite";
 import { pushRecent } from "../../hooks/usePrefs";
+import useWake from "../../hooks/useWake";
 import { api, track } from "../../lib/store";
 import { CLASS_CHECKPOINTS, groupStyle } from "../../lib/constants";
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
@@ -16,9 +17,9 @@ import Spinner from "../../components/Spinner";
 import { toast } from "../../components/Toaster";
 import { scrollToId } from "../../components/SmoothScroll";
 import NotFound from "./NotFound";
-import { isOpenNow, LOBBY_BEFORE } from "../../lib/assign";
+import { isOpenNow, teamAssignment } from "../../lib/assign";
 import { isRobotics } from "../../lib/subjects";
-import { SHOWDOWN_URL, finalUnlocked, hasPresentation, outcomesOf, withPreset } from "../../lib/presets";
+import { GUIDE_PATH, SHOWDOWN_URL, finalUnlocked, hasPresentation, outcomesOf, withPreset } from "../../lib/presets";
 
 // Đã xem thông báo mở phần buổi 14 chưa (nhớ theo từng lớp trên máy học sinh).
 const seenKey = (id) => `lm-final-seen-${id}`;
@@ -42,6 +43,7 @@ function LoadError({ text = "Chưa kết nối được máy chủ.", onRetry })
 
 function CheckpointCard({ cls, cp, progress, final }) {
   const a = cls.assignments?.[cp.id];
+  useWake([a?.openAt, a?.closeAt]);
   const open = isOpenNow(a);
   if (final && !open) {
     const when = dateOfSession(cls, cp.session);
@@ -62,9 +64,8 @@ function CheckpointCard({ cls, cp, progress, final }) {
   }
   const when = cp.session ? dateOfSession(cls, cp.session) : null;
   const passed = cp.session && progress.session > cp.session;
-  const startAt = a?.openAt ? a.openAt + LOBBY_BEFORE * 60000 : null;
   const hm = (t) => new Date(t).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-  const status = open ? "Vào phòng làm bài" : a?.examId && startAt && startAt > Date.now() && cls.startTime ? `Mở lúc ${hm(a.openAt)} · ${fmtDate(new Date(startAt))}` : a?.examId ? (when && !passed ? `Mở trong buổi · ${fmtDate(when)}` : "Mở trong buổi kiểm tra") : passed ? "Buổi này đã qua" : when ? `Dự kiến ${fmtDate(when)}` : "Chưa có lịch";
+  const status = open ? "Vào phòng làm bài" : a?.examId && a.openAt > Date.now() && cls.startTime ? `Mở lúc ${hm(a.openAt)} · ${fmtDate(new Date(a.openAt))}` : a?.examId ? (when && !passed ? `Mở trong buổi · ${fmtDate(when)}` : "Mở trong buổi kiểm tra") : passed ? "Buổi này đã qua" : when ? `Dự kiến ${fmtDate(when)}` : "Chưa có lịch";
   const inner = (
     <>
       <div className="flex items-center justify-between">
@@ -184,7 +185,7 @@ function FinalSection({ cls, rows, onSlides }) {
               <li key={i} className="flex gap-2.5 text-[15px] leading-6"><CircleCheck size={18} className="mt-0.5 shrink-0 text-mint" /><span>{o}</span></li>
             ))}
           </ul>
-          {cls.slidesGuideUrl && <a href={cls.slidesGuideUrl} target="_blank" rel="noreferrer" onClick={() => track("click_resource", cls.id)} className="btn btn-ghost mt-5 w-full sm:w-auto"><Presentation size={16} /> Hướng dẫn làm slides <ArrowUpRight size={15} /></a>}
+          <Link to={GUIDE_PATH} state={{ classId: cls.id, code: cls.code }} onClick={() => track("click_resource", cls.id)} className="btn btn-ghost mt-5 w-full sm:w-auto"><Presentation size={16} /> Hướng dẫn làm slides <ArrowRight size={15} /></Link>
         </div>
         <div className="min-w-0">
           {cls.slidesOpen && rows.length > 0 && (
@@ -239,6 +240,8 @@ function FinalNotice({ go, close }) {
 
 function TeamsSection({ cls, teams }) {
   const list = (teams || []).filter((t) => t.members?.length);
+  const win = list[0] ? teamAssignment(cls, list[0]) : null;
+  useWake([win?.openAt, win?.closeAt]);
   return (
     <>
       <Reveal className="mt-12"><p className="kicker">03 — Cuối khoá</p><h2 className="mt-2 font-display text-2xl font-extrabold">Các nhóm cuối khoá</h2></Reveal>
@@ -257,7 +260,8 @@ function TeamsSection({ cls, teams }) {
                 {t.members.map((m) => <li key={m} className="text-[15px]">{m}</li>)}
               </ul>
               {t.examId && (() => {
-                const open = isOpenNow({ examId: t.examId, openAt: t.openAt, closeAt: t.closeAt });
+                const ta = teamAssignment(cls, t);
+                const open = isOpenNow(ta);
                 const c = CLASS_CHECKPOINTS.find((x) => x.id === "s14");
                 return (
                   <div className="mt-4 border-t border-line pt-3">
@@ -265,7 +269,7 @@ function TeamsSection({ cls, teams }) {
                     <p className="mt-0.5 font-semibold">{t.examTitle || "Đề của nhóm"}</p>
                     {open
                       ? <Link to={`/lop/${cls.id}/de/s14-${t.id}`} className="btn btn-primary mt-3 w-full !py-2 text-sm">Làm đề của nhóm <ArrowRight size={15} /></Link>
-                      : <p className="mt-1 text-xs text-ink-soft">Đề mở trong buổi 14{t.openAt ? ` · ${fmtDate(new Date(t.openAt))}` : ""}</p>}
+                      : <p className="mt-1 text-xs text-ink-soft">Đề mở trong buổi 14{ta.openAt ? ` · ${fmtDate(new Date(ta.openAt))}` : ""}</p>}
                   </div>
                 );
               })()}
@@ -277,18 +281,22 @@ function TeamsSection({ cls, teams }) {
   );
 }
 
-function LinkRow({ href, icon: Icon, title, desc, onClick }) {
-  const ok = !!href;
+// href: mở trang ngoài ở tab mới; to: đi tới một trang trong web.
+function LinkRow({ href, to, state, icon: Icon, title, desc, onClick }) {
+  const ok = !!(href || to);
+  const Go = to ? ArrowRight : ArrowUpRight;
+  const cn = "group flex items-center gap-3 border-t border-line px-5 py-4 transition first:border-0 hover:bg-paper";
   const body = (
     <>
       <Icon size={18} className="shrink-0 text-ink-soft" />
       <span className="font-semibold">{title}</span>
       <span className="hidden flex-1 truncate text-sm text-ink-soft sm:block">{ok ? desc : "Sẽ cập nhật sớm"}</span>
-      {ok ? <ArrowUpRight size={17} className="ml-auto shrink-0 transition group-hover:text-accent" /> : <span className="ml-auto font-mono text-xs text-ink-soft">sắp có</span>}
+      {ok ? <Go size={17} className="ml-auto shrink-0 transition group-hover:text-accent" /> : <span className="ml-auto font-mono text-xs text-ink-soft">sắp có</span>}
     </>
   );
+  if (to) return <Link to={to} state={state} onClick={onClick} className={cn}>{body}</Link>;
   return ok
-    ? <a href={href} target="_blank" rel="noreferrer" onClick={onClick} className="group flex items-center gap-3 border-t border-line px-5 py-4 transition first:border-0 hover:bg-paper">{body}</a>
+    ? <a href={href} target="_blank" rel="noreferrer" onClick={onClick} className={cn}>{body}</a>
     : <div className="flex items-center gap-3 border-t border-line px-5 py-4 opacity-60 first:border-0">{body}</div>;
 }
 
@@ -368,7 +376,7 @@ export default function ClassPage() {
         {!robot && <LinkRow href={cls.slidesUrl} icon={BookOpen} title="Sách bài học" desc="Nội dung các buổi đã học" onClick={() => track("click_slides", cls.id)} />}
         {!robot && <LinkRow href={cls.productUrl} icon={Rocket} title="Sản phẩm tham khảo" desc="Bài của các khoá trước, xem để lấy ý tưởng" onClick={() => track("click_product", cls.id)} />}
         <LinkRow href={cls.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="File mẫu, hình ảnh, âm thanh, bài giải" onClick={() => track("click_resource", cls.id)} />
-        {present && cls.slidesGuideUrl && <LinkRow href={cls.slidesGuideUrl} icon={Presentation} title="Hướng dẫn làm slides" desc="Dùng cho bài thuyết trình buổi 14" onClick={() => track("click_resource", cls.id)} />}
+        {present && <LinkRow to={GUIDE_PATH} state={{ classId: cls.id, code: cls.code }} icon={Presentation} title="Hướng dẫn làm slides" desc="Dùng cho bài thuyết trình buổi 14" onClick={() => track("click_resource", cls.id)} />}
         {extra.map((r) => <LinkRow key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={`Tài liệu chung môn ${cls.group}`} onClick={() => track("click_resource", cls.id)} />)}
       </div>
 

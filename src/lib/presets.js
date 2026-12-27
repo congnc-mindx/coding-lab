@@ -3,15 +3,13 @@ import { sessionDatesOf } from "./progress";
 import { todayISO } from "./schedule";
 
 export const LINK_KEYS = ["slidesUrl", "productUrl", "resourceUrl"];
-// Link hướng dẫn làm slides, dùng chung cho mọi môn có thuyết trình.
-export const GUIDE_KEY = "GUIDE";
-export const guideOf = (code, presets) => (NO_PRESENTATION.includes(code) ? "" : presets?.[GUIDE_KEY] || "");
+// Trang hướng dẫn làm slides trong web, dùng chung cho mọi môn có thuyết trình.
+export const GUIDE_PATH = "/huong-dan-slides";
 export const presetKey = (c) => (c?.subjectCode || String(c?.code || "").toUpperCase().match(/^[A-Z]+/)?.[0] || "").toUpperCase();
 export function withPreset(cls, presets) {
   const p = presets?.[presetKey(cls)] || {};
   const out = { ...cls };
   LINK_KEYS.forEach((k) => { if (!out[k] && p[k]) out[k] = p[k]; });
-  out.slidesGuideUrl = guideOf(presetKey(cls), presets);
   return out;
 }
 

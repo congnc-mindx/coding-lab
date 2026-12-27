@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, ChevronDown, Download, ExternalLink, ListChecks, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { api } from "../../lib/store";
 import { isRobotics } from "../../lib/subjects";
-import { GUIDE_KEY, LINK_KEYS, NO_PRESENTATION, defaultOutcomes, presetKey } from "../../lib/presets";
+import { LINK_KEYS, NO_PRESENTATION, defaultOutcomes, presetKey } from "../../lib/presets";
 import { TOOLS_KEY, toolsOf } from "../../lib/tools";
 import { isActive } from "../../lib/visibility";
 import { isUrl } from "../../lib/text";
@@ -16,8 +16,8 @@ const SUBJECTS = [
   ["JavaScript", ["JSB", "JSA", "JSI"]], ["Computer Science", ["CSB", "CSA", "CSI"]], ["PRE", ["PREB", "PREA", "PREI"]], ["ARM", ["ARM"]],
 ];
 const LEVEL_NAMES = ["Basic", "Advanced", "Intensive"];
-const LABELS = { slidesUrl: "Sách", productUrl: "Sản phẩm", resourceUrl: "Tài nguyên", slidesGuideUrl: "HD slides" };
-const TITLES = { slidesUrl: "Sách bài học", productUrl: "Sản phẩm tham khảo", resourceUrl: "Tài nguyên môn học", slidesGuideUrl: "Hướng dẫn làm slides" };
+const LABELS = { slidesUrl: "Sách", productUrl: "Sản phẩm", resourceUrl: "Tài nguyên" };
+const TITLES = { slidesUrl: "Sách bài học", productUrl: "Sản phẩm tham khảo", resourceUrl: "Tài nguyên môn học" };
 
 // Ô link 1 dòng: nhãn ngắn bên trái, nút mở thử bên phải.
 function LinkField({ k, value, onChange }) {
@@ -114,17 +114,15 @@ export default function PresetsAdmin() {
     return Object.keys(all).length ? { ...rest, [TOOLS_KEY]: all } : rest;
   });
   const save = async () => {
-    const { [TOOLS_KEY]: toolDraft = {}, [GUIDE_KEY]: guideDraft = "", ...links } = draft;
-    const guide = guideDraft.trim();
+    const { [TOOLS_KEY]: toolDraft = {}, ...links } = draft;
     // Bỏ dòng để trống hoàn toàn; dòng còn lại phải có tên và link đúng.
     const tools = Object.fromEntries(Object.entries(toolDraft).map(([g, items]) => [g, items
       .map((t) => Object.fromEntries(["name", "url", "note", "cmd"].filter((k) => t[k]?.trim()).map((k) => [k, t[k].trim()])))
       .filter((t) => Object.keys(t).length)]));
     if (Object.values(tools).flat().some((t) => !t.name || !isUrl(t.url))) return toast.err("Mỗi phần mềm cần có tên và link bắt đầu bằng https://");
-    const bad = Object.values(links).flatMap((p) => LINK_KEYS.map((k) => p[k])).concat(guide).filter((u) => u && !isUrl(u));
+    const bad = Object.values(links).flatMap((p) => LINK_KEYS.map((k) => p[k])).filter((u) => u && !isUrl(u));
     if (bad.length) return toast.err("Có link chưa đúng (cần bắt đầu bằng https://)");
     const clean = Object.fromEntries(Object.entries(links).map(([c, p]) => [c, Object.fromEntries([...LINK_KEYS, "outcomes", "solutionUrl"].filter((k) => p[k]?.trim()).map((k) => [k, p[k].trim()]))]).filter(([, p]) => Object.keys(p).length));
-    if (guide) clean[GUIDE_KEY] = guide;
     if (Object.keys(tools).length) clean[TOOLS_KEY] = tools;
     setBusy(true);
     try { await api.savePresets(clean); setPresets(clean); setDraft(clean); toast.ok("Đã lưu mẫu"); } catch (e) { toast.err(e.message); }
@@ -142,10 +140,6 @@ export default function PresetsAdmin() {
         <button onClick={save} disabled={!dirty || busy} className="btn btn-primary"><Check size={16} /> {busy ? "Đang lưu..." : "Lưu mẫu"}</button>
       </div>
       <div className="mt-2 space-y-3">
-        <section className="chunk flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-          <div className="min-w-[220px] flex-1"><h2 className="font-display text-lg font-bold">Hướng dẫn làm slides</h2><p className="text-xs text-ink-soft">Link chung cho mọi môn có thuyết trình, hiện ở trang lớp và trang Tài nguyên.</p></div>
-          <div className="w-full md:w-[420px]"><LinkField k="slidesGuideUrl" value={draft[GUIDE_KEY]} onChange={(v) => setDraft(({ [GUIDE_KEY]: _, ...d }) => (v ? { ...d, [GUIDE_KEY]: v } : d))} /></div>
-        </section>
         {blocks.map((b) => (
           <section key={b.group} className="chunk overflow-hidden">
             <div className="flex items-center gap-2.5 border-b border-line bg-paper/60 px-4 py-2">

@@ -1,30 +1,33 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { ArrowUpRight, BookOpen, Check, CodeXml, Copy, Database, Download, FolderOpen, Gamepad2, GitBranch, Globe, LayoutTemplate, NotebookPen, Package, Presentation, Puzzle, Rocket, Terminal } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight, ArrowUpRight, BookOpen, Check, CodeXml, Copy, Database, Download, FolderOpen, Gamepad2, GitBranch, Globe, LayoutTemplate, NotebookPen, Package, Presentation, Puzzle, Rocket, Terminal } from "lucide-react";
 import { useSite } from "../../hooks/useSite";
 import { LEVEL_SUFFIX, LEVELS, SUBJECT_GROUPS, SUBJECT_PREFIX, RESOURCE_KINDS } from "../../lib/constants";
 import { isRobotics } from "../../lib/subjects";
 import { track } from "../../lib/store";
 import { toolsOf } from "../../lib/tools";
-import { guideOf } from "../../lib/presets";
+import { GUIDE_PATH, NO_PRESENTATION } from "../../lib/presets";
 import SubjectChips from "../../components/SubjectChips";
 import { GroupEmoji } from "../../components/Badges";
 import { groupStyle } from "../../lib/constants";
 
-function Row({ href, icon: Icon, title, desc }) {
-  if (!href) return (
+// href: mở trang ngoài ở tab mới; to: đi tới một trang trong web.
+function Row({ href, to, icon: Icon, title, desc }) {
+  if (!href && !to) return (
     <div className="flex items-center gap-3 border-t border-line px-4 py-3 text-ink-soft first:border-0">
       <Icon size={17} className="shrink-0" />
       <span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span>{desc && <span className="block truncate text-xs">{desc}</span>}</span>
       <span className="shrink-0 font-mono text-xs">sắp có</span>
     </div>
   );
+  const Go = to ? ArrowRight : ArrowUpRight;
+  const Tag = to ? Link : "a";
   return (
-    <a href={href} target="_blank" rel="noreferrer" onClick={() => track("click_resource", "", "")} className="group flex items-center gap-3 border-t border-line px-4 py-3 transition first:border-0 hover:bg-paper">
+    <Tag {...(to ? { to } : { href, target: "_blank", rel: "noreferrer" })} onClick={() => track("click_resource", "", "")} className="group flex items-center gap-3 border-t border-line px-4 py-3 transition first:border-0 hover:bg-paper">
       <Icon size={17} className="shrink-0 text-ink-soft" />
       <span className="min-w-0 flex-1"><span className="block font-semibold group-hover:text-accent">{title}</span>{desc && <span className="block truncate text-xs text-ink-soft">{desc}</span>}</span>
-      <ArrowUpRight size={16} className="shrink-0 transition group-hover:text-accent" />
-    </a>
+      <Go size={16} className="shrink-0 transition group-hover:text-accent" />
+    </Tag>
   );
 }
 
@@ -129,7 +132,7 @@ export default function LibraryPage() {
                 {!robot && <Row href={p.slidesUrl} icon={BookOpen} title="Sách bài học" desc="Nội dung các buổi học" />}
                 <Row href={p.productUrl} icon={Rocket} title="Sản phẩm tham khảo" desc="Bài của các khoá trước" />
                 <Row href={p.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="Hình ảnh, âm thanh, file mẫu" />
-                {!robot && guideOf(code, presets) && <Row href={guideOf(code, presets)} icon={Presentation} title="Hướng dẫn làm slides" desc="Dùng cho bài thuyết trình buổi 14" />}
+                {!robot && !NO_PRESENTATION.includes(code) && <Row to={GUIDE_PATH} icon={Presentation} title="Hướng dẫn làm slides" desc="Dùng cho bài thuyết trình buổi 14" />}
                 {extra.map((r) => <Row key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={RESOURCE_KINDS.find((k) => k.id === r.kind)?.label} />)}
               </div>
             </section>
