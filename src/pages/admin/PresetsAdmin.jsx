@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, ChevronDown, Download, ExternalLink, ListChecks, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { api } from "../../lib/store";
 import { isRobotics } from "../../lib/subjects";
-import { LINK_KEYS, NO_PRESENTATION, defaultOutcomes, presetKey } from "../../lib/presets";
+import { GUIDE_KEY, LINK_KEYS, NO_PRESENTATION, defaultOutcomes, presetKey } from "../../lib/presets";
 import { TOOLS_KEY, toolsOf } from "../../lib/tools";
 import { isActive } from "../../lib/visibility";
 import { isUrl } from "../../lib/text";
@@ -16,16 +16,16 @@ const SUBJECTS = [
   ["JavaScript", ["JSB", "JSA", "JSI"]], ["Computer Science", ["CSB", "CSA", "CSI"]], ["PRE", ["PREB", "PREA", "PREI"]], ["ARM", ["ARM"]],
 ];
 const LEVEL_NAMES = ["Basic", "Advanced", "Intensive"];
-const LABELS = { slidesUrl: "Sách", productUrl: "Sản phẩm", resourceUrl: "Tài nguyên", solutionUrl: "Giải bài" };
-const TITLES = { slidesUrl: "Sách bài học", productUrl: "Sản phẩm tham khảo", resourceUrl: "Tài nguyên môn học", solutionUrl: "Thư mục giải bài (lời giải bài tập, đề kiểm tra)" };
+const LABELS = { slidesUrl: "Sách", productUrl: "Sản phẩm", resourceUrl: "Tài nguyên", slidesGuideUrl: "HD slides" };
+const TITLES = { slidesUrl: "Sách bài học", productUrl: "Sản phẩm tham khảo", resourceUrl: "Tài nguyên môn học", slidesGuideUrl: "Hướng dẫn làm slides (để trống thì dùng link chung)" };
 
 // Ô link 1 dòng: nhãn ngắn bên trái, nút mở thử bên phải.
-function LinkField({ k, value, onChange }) {
+function LinkField({ k, value, onChange, placeholder = "https://" }) {
   const bad = value && !isUrl(value);
   return (
     <label title={TITLES[k]} className={`flex items-center overflow-hidden rounded-lg border bg-white text-[13px] focus-within:border-ink ${bad ? "border-coral" : "border-line"}`}>
       <span className={`w-[84px] shrink-0 self-stretch whitespace-nowrap border-r border-line px-2 py-1.5 text-[11px] font-semibold leading-5 ${value && !bad ? "bg-mint/10 text-[#167a5c]" : "bg-paper text-ink-soft"}`}>{LABELS[k]}</span>
-      <input className="min-w-0 flex-1 bg-transparent px-2 py-1.5 outline-none placeholder:text-ink-soft/50" placeholder="https://" value={value || ""} onChange={(e) => onChange(e.target.value)} />
+      <input className="min-w-0 flex-1 bg-transparent px-2 py-1.5 outline-none placeholder:text-ink-soft/50" placeholder={placeholder} value={value || ""} onChange={(e) => onChange(e.target.value)} />
       {isUrl(value) && <a href={value} target="_blank" rel="noreferrer" className="shrink-0 px-2 text-ink-soft hover:text-ink" title="Mở thử"><ExternalLink size={13} /></a>}
     </label>
   );
@@ -114,15 +114,17 @@ export default function PresetsAdmin() {
     return Object.keys(all).length ? { ...rest, [TOOLS_KEY]: all } : rest;
   });
   const save = async () => {
-    const { [TOOLS_KEY]: toolDraft = {}, ...links } = draft;
+    const { [TOOLS_KEY]: toolDraft = {}, [GUIDE_KEY]: guideDraft = "", ...links } = draft;
+    const guide = guideDraft.trim();
     // Bỏ dòng để trống hoàn toàn; dòng còn lại phải có tên và link đúng.
     const tools = Object.fromEntries(Object.entries(toolDraft).map(([g, items]) => [g, items
       .map((t) => Object.fromEntries(["name", "url", "note", "cmd"].filter((k) => t[k]?.trim()).map((k) => [k, t[k].trim()])))
       .filter((t) => Object.keys(t).length)]));
     if (Object.values(tools).flat().some((t) => !t.name || !isUrl(t.url))) return toast.err("Mỗi phần mềm cần có tên và link bắt đầu bằng https://");
-    const bad = Object.values(links).flatMap((p) => LINK_KEYS.map((k) => p[k])).filter((u) => u && !isUrl(u));
+    const bad = Object.values(links).flatMap((p) => LINK_KEYS.map((k) => p[k])).concat(guide).filter((u) => u && !isUrl(u));
     if (bad.length) return toast.err("Có link chưa đúng (cần bắt đầu bằng https://)");
-    const clean = Object.fromEntries(Object.entries(links).map(([c, p]) => [c, Object.fromEntries([...LINK_KEYS, "outcomes"].filter((k) => p[k]?.trim()).map((k) => [k, p[k].trim()]))]).filter(([, p]) => Object.keys(p).length));
+    const clean = Object.fromEntries(Object.entries(links).map(([c, p]) => [c, Object.fromEntries([...LINK_KEYS, "outcomes", "solutionUrl"].filter((k) => p[k]?.trim()).map((k) => [k, p[k].trim()]))]).filter(([, p]) => Object.keys(p).length));
+    if (guide) clean[GUIDE_KEY] = guide;
     if (Object.keys(tools).length) clean[TOOLS_KEY] = tools;
     setBusy(true);
     try { await api.savePresets(clean); setPresets(clean); setDraft(clean); toast.ok("Đã lưu mẫu"); } catch (e) { toast.err(e.message); }
@@ -140,18 +142,22 @@ export default function PresetsAdmin() {
         <button onClick={save} disabled={!dirty || busy} className="btn btn-primary"><Check size={16} /> {busy ? "Đang lưu..." : "Lưu mẫu"}</button>
       </div>
       <div className="mt-2 space-y-3">
+        <section className="chunk flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+          <div className="min-w-[220px] flex-1"><h2 className="font-display text-lg font-bold">Hướng dẫn làm slides</h2><p className="text-xs text-ink-soft">Link chung cho mọi môn có thuyết trình, hiện ở trang lớp và trang Tài nguyên. Môn nào cần file riêng thì điền ở ô HD slides.</p></div>
+          <div className="w-full md:w-[420px]"><LinkField k="slidesGuideUrl" value={draft[GUIDE_KEY]} onChange={(v) => setDraft(({ [GUIDE_KEY]: _, ...d }) => (v ? { ...d, [GUIDE_KEY]: v } : d))} /></div>
+        </section>
         {blocks.map((b) => (
           <section key={b.group} className="chunk overflow-hidden">
             <div className="flex items-center gap-2.5 border-b border-line bg-paper/60 px-4 py-2">
               <GroupEmoji group={b.group} size={28} />
               <h2 className="font-display text-lg font-bold">{b.group}</h2>
-              {b.cols[0]?.robot && <span className="text-xs text-ink-soft">· môn robot, chỉ cần link tài nguyên và giải bài</span>}
+              {b.cols[0]?.robot && <span className="text-xs text-ink-soft">· môn robot, chỉ cần link tài nguyên</span>}
             </div>
             {b.group !== "Mã khác" && <ToolsField items={toolsOf(b.group, draft)} own={!!draft[TOOLS_KEY]?.[b.group]} onChange={(v) => setTools(b.group, v)} onReset={() => setTools(b.group, null)} />}
             <div className={`grid divide-line max-md:divide-y md:divide-x ${b.cols.length > 1 ? "md:grid-cols-3" : ""}`}>
               {b.cols.map((c, i) => {
                 const p = draft[c.code] || {};
-                const keys = c.robot ? ["resourceUrl", "solutionUrl"] : LINK_KEYS;
+                const keys = c.robot ? ["resourceUrl"] : LINK_KEYS.filter((k) => k !== "slidesGuideUrl" || !NO_PRESENTATION.includes(c.code));
                 return (
                   <div key={c.code} className="space-y-1.5 px-4 py-3">
                     <div className="flex items-baseline gap-2">
@@ -159,7 +165,7 @@ export default function PresetsAdmin() {
                       <span className="text-xs font-semibold text-ink-soft">{b.group === "Mã khác" ? "" : LEVEL_NAMES[i] || ""}</span>
                       <span className="ml-auto font-mono text-[11px] text-ink-soft">{c.n ? `${c.n} lớp đang học` : "chưa có lớp"}</span>
                     </div>
-                    {keys.map((k) => <LinkField key={k} k={k} value={p[k]} onChange={(v) => set(c.code, k, v)} />)}
+                    {keys.map((k) => <LinkField key={k} k={k} value={p[k]} placeholder={k === "slidesGuideUrl" && draft[GUIDE_KEY] ? "Dùng link chung" : undefined} onChange={(v) => set(c.code, k, v)} />)}
                     {!c.robot && !NO_PRESENTATION.includes(c.code) && <OutcomesField code={c.code} value={p.outcomes} onChange={(v) => set(c.code, "outcomes", v)} />}
                   </div>
                 );

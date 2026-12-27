@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowUpRight, BookOpen, Check, CodeXml, Copy, Database, Download, FolderOpen, Gamepad2, GitBranch, Globe, KeyRound, LayoutTemplate, NotebookPen, Package, Puzzle, Rocket, Terminal } from "lucide-react";
+import { ArrowUpRight, BookOpen, Check, CodeXml, Copy, Database, Download, FolderOpen, Gamepad2, GitBranch, Globe, LayoutTemplate, NotebookPen, Package, Presentation, Puzzle, Rocket, Terminal } from "lucide-react";
 import { useSite } from "../../hooks/useSite";
 import { LEVEL_SUFFIX, LEVELS, SUBJECT_GROUPS, SUBJECT_PREFIX, RESOURCE_KINDS } from "../../lib/constants";
 import { isRobotics } from "../../lib/subjects";
 import { track } from "../../lib/store";
 import { toolsOf } from "../../lib/tools";
+import { guideOf } from "../../lib/presets";
 import SubjectChips from "../../components/SubjectChips";
 import { GroupEmoji } from "../../components/Badges";
 import { groupStyle } from "../../lib/constants";
@@ -128,7 +129,7 @@ export default function LibraryPage() {
                 {!robot && <Row href={p.slidesUrl} icon={BookOpen} title="Sách bài học" desc="Nội dung các buổi học" />}
                 <Row href={p.productUrl} icon={Rocket} title="Sản phẩm tham khảo" desc="Bài của các khoá trước" />
                 <Row href={p.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="Hình ảnh, âm thanh, file mẫu" />
-                <Row href={p.solutionUrl} icon={KeyRound} title="Giải bài" desc="Lời giải bài tập và đề đã làm" />
+                {!robot && guideOf(code, presets) && <Row href={guideOf(code, presets)} icon={Presentation} title="Hướng dẫn làm slides" desc="Dùng cho bài thuyết trình buổi 14" />}
                 {extra.map((r) => <Row key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={RESOURCE_KINDS.find((k) => k.id === r.kind)?.label} />)}
               </div>
             </section>

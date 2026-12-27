@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, BellRing, Check, CircleCheck, FolderOpen, KeyRound, Lock, BookOpen, Presentation, Rocket, Trophy, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BellRing, Check, CircleCheck, FolderOpen, Link2, Lock, BookOpen, Presentation, Rocket, Trophy, X } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
 import { useSite } from "../../hooks/useSite";
 import { pushRecent } from "../../hooks/usePrefs";
@@ -11,6 +11,7 @@ import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
 import { scheduleText } from "../../components/ClassCard";
 import Reveal, { rise, stagger } from "../../components/Reveal";
+import SlidesLinkModal from "../../components/SlidesLinkModal";
 import Spinner from "../../components/Spinner";
 import { toast } from "../../components/Toaster";
 import { scrollToId } from "../../components/SmoothScroll";
@@ -132,7 +133,7 @@ function RankTable({ rows }) {
   );
 }
 
-function ProjectsTable({ cls, students, present }) {
+function ProjectsTable({ cls, students, present, onSlides }) {
   const rows = students.filter((r) => r.name);
   if (!present) return (
     <section className="mt-12">
@@ -146,11 +147,12 @@ function ProjectsTable({ cls, students, present }) {
       <p className="mt-2 font-mono text-xs text-ink-soft">Điểm thang 10, tự chấm khi nộp bài; câu tự luận được chấm thêm sau.</p>
     </section>
   );
-  return <FinalSection cls={cls} rows={rows} />;
+  return <FinalSection cls={cls} rows={rows} onSlides={onSlides} />;
 }
 
 // Buổi 14: thuyết trình sản phẩm cuối khoá. Mở sau bài checkpoint 2 (buổi 9).
-function FinalSection({ cls, rows }) {
+function FinalSection({ cls, rows, onSlides }) {
+  const [paste, setPaste] = useState(null); // { id } khi đang mở hộp dán link
   const { presets } = useSite();
   const unlocked = finalUnlocked(cls);
   const c = CLASS_CHECKPOINTS.find((x) => x.id === "s14");
@@ -182,8 +184,15 @@ function FinalSection({ cls, rows }) {
               <li key={i} className="flex gap-2.5 text-[15px] leading-6"><CircleCheck size={18} className="mt-0.5 shrink-0 text-mint" /><span>{o}</span></li>
             ))}
           </ul>
+          {cls.slidesGuideUrl && <a href={cls.slidesGuideUrl} target="_blank" rel="noreferrer" onClick={() => track("click_resource", cls.id)} className="btn btn-ghost mt-5 w-full sm:w-auto"><Presentation size={16} /> Hướng dẫn làm slides <ArrowUpRight size={15} /></a>}
         </div>
         <div className="min-w-0">
+          {cls.slidesOpen && rows.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-mint/40 bg-mint/10 px-4 py-2.5">
+              <p className="min-w-0 flex-1 text-sm"><b>Đang nhận link slides.</b> Dán link Canva của mình vào bảng.</p>
+              <button type="button" onClick={() => setPaste({})} className="btn btn-primary !px-3 !py-1.5 !text-sm"><Link2 size={15} /> Dán link</button>
+            </div>
+          )}
           {rows.length > 0 ? (
             <div className="overflow-x-auto rounded-xl border border-line bg-white">
               <table className="w-full min-w-[560px] text-left text-sm">
@@ -196,7 +205,9 @@ function FinalSection({ cls, rows }) {
                       <td className="px-4 py-3 font-mono font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
                       <td className="px-4 py-3 font-semibold">{r.name}</td>
                       <td className="px-4 py-3">{r.product || <span className="text-ink-soft/50">—</span>}</td>
-                      <td className="px-4 py-3"><Ext href={r.slidesUrl} label="Mở" onClick={() => track("click_slides", cls.id)} /></td>
+                      <td className="px-4 py-3">{cls.slidesOpen && !r.slidesUrl
+                        ? <button type="button" onClick={() => setPaste({ id: r.id })} aria-label={`Dán link slides của ${r.name}`} className="whitespace-nowrap font-medium text-accent hover:underline">Dán link</button>
+                        : <Ext href={r.slidesUrl} label="Mở" onClick={() => track("click_slides", cls.id)} />}</td>
                       <td className="px-4 py-3"><Ext href={r.productUrl} label="Xem" onClick={() => track("click_product", cls.id)} /></td>
                     </tr>
                   ))}
@@ -206,7 +217,8 @@ function FinalSection({ cls, rows }) {
           ) : (
             <p className="rounded-xl border border-dashed border-line px-5 py-6 text-center text-sm text-ink-soft">Thứ tự thuyết trình sẽ được cập nhật sớm.</p>
           )}
-          <p className="mt-2 text-xs text-ink-soft">Thứ tự dòng là thứ tự lên thuyết trình. Gửi tên dự án, link slides và link sản phẩm cho thầy cô trước buổi 14.</p>
+          <p className="mt-2 text-xs text-ink-soft">Thứ tự dòng là thứ tự lên thuyết trình. {cls.slidesOpen ? "Gửi tên dự án và link sản phẩm" : "Gửi tên dự án, link slides và link sản phẩm"} cho thầy cô trước buổi 14.</p>
+          {paste && <SlidesLinkModal cls={cls} rows={rows} studentId={paste.id} onClose={() => setPaste(null)} onSaved={(id, url) => { onSlides(id, url); setPaste(null); }} />}
         </div>
       </div>
     </section>
@@ -299,7 +311,7 @@ export default function ClassPage() {
   }, [fetched, id]); // eslint-disable-line react-hooks/exhaustive-deps
   const raw = cached || (fetched?.id === id ? fetched : null);
   const cls = raw ? withPreset(raw, presets) : null;
-  const { data: students, error: studentsError, reload: reloadStudents } = useAsync(() => api.listStudents(id), [id]);
+  const { data: students, setData: setStudents, error: studentsError, reload: reloadStudents } = useAsync(() => api.listStudents(id), [id]);
   const [seen, setSeen] = useState(() => isSeen(id));
   useEffect(() => setSeen(isSeen(id)), [id]);
   useEffect(() => { if (cls) { pushRecent(cls); track("view_class", cls.id); document.title = `Lớp ${cls.code}`; } }, [cls?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -355,12 +367,12 @@ export default function ClassPage() {
       <div className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
         {!robot && <LinkRow href={cls.slidesUrl} icon={BookOpen} title="Sách bài học" desc="Nội dung các buổi đã học" onClick={() => track("click_slides", cls.id)} />}
         {!robot && <LinkRow href={cls.productUrl} icon={Rocket} title="Sản phẩm tham khảo" desc="Bài của các khoá trước, xem để lấy ý tưởng" onClick={() => track("click_product", cls.id)} />}
-        <LinkRow href={cls.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="File mẫu, hình ảnh, âm thanh" onClick={() => track("click_resource", cls.id)} />
-        <LinkRow href={cls.solutionUrl} icon={KeyRound} title="Giải bài" desc="Lời giải bài tập và đề đã làm, xem sau khi tự làm" onClick={() => track("click_resource", cls.id)} />
+        <LinkRow href={cls.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="File mẫu, hình ảnh, âm thanh, bài giải" onClick={() => track("click_resource", cls.id)} />
+        {present && cls.slidesGuideUrl && <LinkRow href={cls.slidesGuideUrl} icon={Presentation} title="Hướng dẫn làm slides" desc="Dùng cho bài thuyết trình buổi 14" onClick={() => track("click_resource", cls.id)} />}
         {extra.map((r) => <LinkRow key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={`Tài liệu chung môn ${cls.group}`} onClick={() => track("click_resource", cls.id)} />)}
       </div>
 
-      {robot ? <TeamsSection cls={cls} teams={cls.teams} /> : studentsError ? <LoadError text="Chưa tải được danh sách học sinh." onRetry={reloadStudents} /> : <ProjectsTable cls={cls} students={students || []} present={present} />}
+      {robot ? <TeamsSection cls={cls} teams={cls.teams} /> : studentsError ? <LoadError text="Chưa tải được danh sách học sinh." onRetry={reloadStudents} /> : <ProjectsTable cls={cls} students={students || []} present={present} onSlides={(sid, slidesUrl) => setStudents((l) => l.map((s) => (s.id === sid ? { ...s, slidesUrl } : s)))} />}
 
       <Reveal className="no-print mt-10">
         <p className="max-w-2xl border-l-2 border-accent pl-4 text-sm leading-relaxed text-ink-soft">

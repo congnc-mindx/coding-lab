@@ -2,12 +2,16 @@
 import { sessionDatesOf } from "./progress";
 import { todayISO } from "./schedule";
 
-export const LINK_KEYS = ["slidesUrl", "productUrl", "resourceUrl", "solutionUrl"];
+export const LINK_KEYS = ["slidesUrl", "productUrl", "resourceUrl", "slidesGuideUrl"];
+// Link hướng dẫn làm slides dùng chung cho mọi môn; mã nào có link riêng thì dùng link riêng.
+export const GUIDE_KEY = "GUIDE";
+export const guideOf = (code, presets) => (NO_PRESENTATION.includes(code) ? "" : presets?.[code]?.slidesGuideUrl || presets?.[GUIDE_KEY] || "");
 export const presetKey = (c) => (c?.subjectCode || String(c?.code || "").toUpperCase().match(/^[A-Z]+/)?.[0] || "").toUpperCase();
 export function withPreset(cls, presets) {
   const p = presets?.[presetKey(cls)] || {};
   const out = { ...cls };
   LINK_KEYS.forEach((k) => { if (!out[k] && p[k]) out[k] = p[k]; });
+  out.slidesGuideUrl = guideOf(presetKey(cls), presets);
   return out;
 }
 

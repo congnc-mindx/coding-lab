@@ -241,6 +241,8 @@ function TeamsEditor({ names, teams, onChange, exams = [] }) {
   );
 }
 
+// Link slides không sửa ở form thì không ghi lại, để giữ link học sinh vừa tự dán trong lúc form đang mở.
+const keepPasted = (r, saved) => { const { slidesUrl, ...rest } = r; return saved.some((s) => s.id === r.id && s.slidesUrl === slidesUrl) ? rest : r; };
 const toRow = (r) => ({ id: r.id, name: r.name || "", product: r.product || "", slidesUrl: r.slidesUrl || "", productUrl: r.productUrl || "" });
 
 function ClassEditor({ cls, onClose }) {
@@ -267,8 +269,8 @@ function ClassEditor({ cls, onClose }) {
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
   const teamsDirty = JSON.stringify(form.teams || []) !== JSON.stringify(cls.teams || []);
-  const dirty = teamsDirty || ["hidden", "finalOpen", "slidesUrl", "productUrl", "resourceUrl", "solutionUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? "")) || studentsDirty;
-  const bad = ["slidesUrl", "productUrl", "resourceUrl", "solutionUrl"].filter((k) => form[k] && !isUrl(form[k])).concat((students || []).flatMap((r) => [r.slidesUrl, r.productUrl]).filter((u) => u && !isUrl(u)));
+  const dirty = teamsDirty || ["hidden", "finalOpen", "slidesOpen", "slidesUrl", "productUrl", "resourceUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? "")) || studentsDirty;
+  const bad = ["slidesUrl", "productUrl", "resourceUrl"].filter((k) => form[k] && !isUrl(form[k])).concat((students || []).flatMap((r) => [r.slidesUrl, r.productUrl]).filter((u) => u && !isUrl(u)));
   const p = estimateSession(form);
 
   const save = async () => {
@@ -287,7 +289,7 @@ function ClassEditor({ cls, onClose }) {
     }
     if (twins.length && !(await confirmBox(`Lớp có hai học sinh cùng tên ${[...new Set(twins)].join(", ")}. Lưu thành hai học sinh riêng? Nên thêm họ hoặc tên đệm để các em chọn đúng tên khi làm bài.`, { title: "Trùng tên học sinh", ok: "Lưu riêng", danger: false }))) return;
     setSaving(true);
-    const patch = { hidden: !!form.hidden, finalOpen: !!form.finalOpen, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), solutionUrl: (form.solutionUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
+    const patch = { hidden: !!form.hidden, finalOpen: !!form.finalOpen, slidesOpen: !!form.slidesOpen, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
     if (robot && students) { const ok = new Set((students || []).map((r) => formatName(r.name))); const win = windowOf(form, "s14");
       patch.teams = (form.teams || []).map((t, i) => { const ex = examById[t.examId]; return { id: t.id, name: t.name.trim() || `Nhóm ${i + 1}`, members: t.members.filter((m) => ok.has(m)), examId: ex ? ex.id : "", examTitle: ex ? ex.title : "", openAt: win.openAt, closeAt: win.closeAt }; });
       const gone = (cls.teams || []).filter((t) => !patch.teams.some((x) => x.id === t.id)).map((t) => ({ teamId: t.id, exam: null }));
@@ -298,7 +300,7 @@ function ClassEditor({ cls, onClose }) {
       if (studentsDirty) {
         const keep = new Set(rows.map((r) => r.id));
         const removed = studentsSaved.map((r) => r.id).filter((id) => !keep.has(id));
-        const { rosterSkip } = await api.saveStudents(cls.id, rows, removed);
+        const { rosterSkip } = await api.saveStudents(cls.id, rows.map((r) => keepPasted(r, studentsSaved)), removed);
         setClasses((list) => list.map((c) => (c.id === cls.id ? { ...c, rosterSkip } : c))); setForm((f) => ({ ...f, rosterSkip }));
         const fresh = rows.map(toRow);
         setStudents(fresh); setStudentsSaved(fresh);
@@ -374,8 +376,10 @@ function ClassEditor({ cls, onClose }) {
 
         {!robot && hasPresentation(cls) && (
           <section className="chunk-sm flex flex-wrap items-center gap-3 p-4">
-            <Toggle checked={!!form.finalOpen || finalUnlocked({ ...form, finalOpen: false })} disabled={finalUnlocked({ ...form, finalOpen: false })} onChange={(v) => setForm((f) => ({ ...f, finalOpen: v }))} label="Mở phần thuyết trình buổi 14 cho học sinh" />
+            <Toggle checked={!!form.finalOpen || finalUnlocked({ ...form, finalOpen: false })} disabled={finalUnlocked({ ...form, finalOpen: false })} onChange={(v) => setForm((f) => ({ ...f, finalOpen: v, slidesOpen: v && f.slidesOpen }))} label="Mở phần thuyết trình buổi 14 cho học sinh" />
             <span className="text-xs text-ink-soft">{finalUnlocked({ ...form, finalOpen: false }) ? "Đã tự mở vì bài checkpoint 2 (buổi 9) đã xong." : "Tự mở sau bài checkpoint 2 (buổi 9); bật để mở sớm."} Yêu cầu đầu ra sửa ở Mẫu theo mã lớp.</span>
+            <Toggle checked={!!form.slidesOpen} onChange={(v) => setForm((f) => ({ ...f, slidesOpen: v, finalOpen: f.finalOpen || (v && !finalUnlocked(f)) }))} label="Cho học sinh tự dán link Canva" />
+            <span className="text-xs text-ink-soft">Bật thì học sinh dán link slides vào bảng ở trang lớp. Nhận đủ link thì tắt để khoá lại.</span>
           </section>
         )}
         {students ? <ProjectsEditor rows={students} onChange={setStudents} onInherit={() => setInherit(true)} robot={robot} />
@@ -398,8 +402,7 @@ function ClassEditor({ cls, onClose }) {
           <p className="-mt-2 text-xs text-ink-soft">Để trống thì dùng link của mẫu <b>{presetKey(cls) || "—"}</b> (Quản trị → Mẫu theo mã lớp).</p>
           {!robot && linkField("slidesUrl", "Sách bài học", "Link sách bài học (student book) của khoá")}
           {!robot && linkField("productUrl", "Sản phẩm tham khảo", "Thư mục Drive / GitHub tổng hợp bài các khoá trước")}
-          {linkField("resourceUrl", "Tài nguyên môn học", "Hình ảnh, âm thanh, file mẫu học sinh cần tải")}
-          {linkField("solutionUrl", "Giải bài", "Thư mục Drive chứa lời giải các bài tập, đề kiểm tra")}
+          {linkField("resourceUrl", "Tài nguyên môn học", "Hình ảnh, âm thanh, file mẫu, bài giải")}
         </section>
         {cls.syncedAt && <p className="text-xs text-ink-soft">Đồng bộ lần cuối từ Salary Tracker: {new Date(cls.syncedAt).toLocaleString("vi-VN")}</p>}
       </div>
