@@ -96,6 +96,20 @@ function Tools({ group, items, color }) {
   );
 }
 
+// Hướng dẫn làm slides: một mục chung cho cả môn. Khoá không thuyết trình thì ghi rõ.
+// Computer Science chưa chốt cách thuyết trình nên tạm chưa hiện.
+const NO_GUIDE = ["Computer Science"];
+function SlidesGuide({ group }) {
+  const prefix = SUBJECT_PREFIX[group];
+  if (isRobotics({ code: prefix }) || NO_GUIDE.includes(group)) return null;
+  const skip = LEVELS.filter((l) => NO_PRESENTATION.includes(`${prefix}${LEVEL_SUFFIX[l.id]}`)).map((l) => l.label);
+  return (
+    <section className="chunk mt-4 overflow-hidden">
+      <Row to={GUIDE_PATH} icon={Presentation} title="Hướng dẫn làm slides" desc={`Thuyết trình buổi 14, ${skip.length ? `trừ khoá ${skip.join(", ")}` : "dùng cho mọi khoá"}`} />
+    </section>
+  );
+}
+
 // Tài nguyên môn học (công khai): tài liệu của từng môn, mỗi môn 3 khoá Basic / Advanced / Intensive.
 export default function LibraryPage() {
   const { presets, resources } = useSite();
@@ -132,13 +146,13 @@ export default function LibraryPage() {
                 {!robot && <Row href={p.slidesUrl} icon={BookOpen} title="Sách bài học" desc="Nội dung các buổi học" />}
                 <Row href={p.productUrl} icon={Rocket} title="Sản phẩm tham khảo" desc="Bài của các khoá trước" />
                 <Row href={p.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="Hình ảnh, âm thanh, file mẫu" />
-                {!robot && !NO_PRESENTATION.includes(code) && <Row to={GUIDE_PATH} icon={Presentation} title="Hướng dẫn làm slides" desc="Dùng cho bài thuyết trình buổi 14" />}
                 {extra.map((r) => <Row key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={RESOURCE_KINDS.find((k) => k.id === r.kind)?.label} />)}
               </div>
             </section>
           );
         })}
       </div>
+      <SlidesGuide group={group} />
     </div>
   );
 }
