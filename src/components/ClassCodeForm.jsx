@@ -17,8 +17,8 @@ export default function ClassCodeForm({ autoFocus = false, onDone, showRecent = 
     const code = cleanCode(q);
     if (!code) return setMsg("Nhập mã lớp trước nhé.");
     setBusy(true); setMsg("");
-    const c = await api.findClassByCode(code);
-    setBusy(false);
+    let c;
+    try { c = await api.findClassByCode(code); } catch { return setMsg("Chưa kết nối được máy chủ. Kiểm tra mạng rồi thử lại."); } finally { setBusy(false); }
     if (!c) return setMsg(`Chưa thấy lớp ${code}. Kiểm tra lại mã lớp đã được gửi trong nhóm.`);
     track("search", c.id); onDone?.(); nav(`/lop/${c.id}`);
   };

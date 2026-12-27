@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 export default function Drawer({ open, onClose, title, children, footer, width = "max-w-2xl" }) {
   useEffect(() => {
     if (!open) return;
-    const on = (e) => e.key === "Escape" && onClose();
+    const on = (e) => e.key === "Escape" && !e.defaultPrevented && onClose();
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, [open, onClose]);

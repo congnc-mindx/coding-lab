@@ -33,7 +33,8 @@ export default function Select({ value, onChange, options, placeholder = "Chọn
     const r = btn.current?.getBoundingClientRect(); if (!r) return;
     const below = window.innerHeight - r.bottom; const h = Math.min(320, shown.length * 40 + (canSearch ? 52 : 8));
     const up = below < h + 12 && r.top > below;
-    setPos({ left: r.left, width: Math.max(r.width, 200), top: up ? undefined : r.bottom + 6, bottom: up ? window.innerHeight - r.top + 6 : undefined });
+    const width = Math.min(Math.max(r.width, 200), window.innerWidth - 16);
+    setPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), width, top: up ? undefined : r.bottom + 6, bottom: up ? window.innerHeight - r.top + 6 : undefined });
   };
   useLayoutEffect(() => { if (open) place(); }, [open, q]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

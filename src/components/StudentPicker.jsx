@@ -38,27 +38,31 @@ function NameInput({ value, onChange, onSubmit, busy, action }) {
  * - Các buổi sau: chọn tên đã có; chưa có thì nhập mới.
  * - Học thử / thử đề: chỉ nhập tên, không lưu.
  */
-export default function StudentPicker({ classId, cp, save, value, onChange }) {
+export default function StudentPicker({ classId, prevId, cp, save, value, onChange }) {
   const [roster, setRoster] = useState(null);
   const [mode, setMode] = useState(cp === "s5" || !save ? "new" : "pick");
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [failed, setFailed] = useState(false);
   const memKey = `lm-me:${classId}`;
 
-  useEffect(() => {
+  const load = () => {
     if (!save) { setRoster([]); return; }
-    api.listStudents(classId).then((list) => {
+    setFailed(false);
+    api.listStudents(classId).then((all) => {
+      const list = all.filter((s) => s.name);
       setRoster(list);
-      const mine = localStorage.getItem(memKey);
+      // Lớp vừa lên khoá: máy này từng chọn tên ở lớp trước thì chọn lại đúng tên đó.
+      const mine = localStorage.getItem(memKey) || (prevId && localStorage.getItem(`lm-me:${prevId}`));
       const found = list.find((s) => s.id === mine);
-      if (found && !value) onChange(found.name);
+      if (found && !value) choose(found);
       // Đã có danh sách lớp (kể cả nhập sẵn trước buổi 5) thì chọn tên luôn, chưa có thì ghi tên mới.
       setMode(list.length ? "pick" : "new");
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classId, save]);
+    }).catch(() => setFailed(true));
+  };
+  useEffect(load, [classId, save]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choose = (s) => { localStorage.setItem(memKey, s.id); onChange(s.name); setMsg(""); };
   const register = async (name) => {
@@ -72,7 +76,7 @@ export default function StudentPicker({ classId, cp, save, value, onChange }) {
       setRoster((r) => [...(r || []), s]); choose(s);
     } catch (e) {
       setMsg(e.code === "student/exists" ? "Tên này đã có trong danh sách lớp, hãy chọn tên bên dưới." : "Chưa lưu được tên, thử lại sau ít phút.");
-      if (e.code === "student/exists") { setMode("pick"); setRoster(await api.listStudents(classId)); }
+      if (e.code === "student/exists") { setMode("pick"); load(); }
     }
     setBusy(false);
   };
@@ -84,6 +88,15 @@ export default function StudentPicker({ classId, cp, save, value, onChange }) {
       <Check size={16} className="text-mint" />
       <span className="text-sm">Làm bài với tên <b>{value}</b></span>
       <button type="button" onClick={() => { onChange(""); localStorage.removeItem(memKey); }} className="ml-auto text-xs font-semibold text-ink-soft hover:text-ink">Đổi tên</button>
+    </div>
+  );
+
+  // Không đọc được danh sách thì không cho ghi tên mới, tránh một học sinh thành hai tên.
+  if (failed) return (
+    <div className="rounded-lg border border-line bg-white px-3 py-3 text-sm">
+      <p className="font-semibold">Chưa tải được danh sách lớp.</p>
+      <p className="mt-0.5 text-ink-soft">Kiểm tra mạng rồi thử lại.</p>
+      <button type="button" onClick={load} className="btn btn-ghost mt-3 !py-1.5 !text-sm">Thử lại</button>
     </div>
   );
 

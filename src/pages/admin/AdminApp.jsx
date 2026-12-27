@@ -12,6 +12,7 @@ import { startPreview } from "../../lib/preview";
 import { planAssignments } from "../../lib/assign";
 import { isActive } from "../../lib/visibility";
 import PresetsAdmin from "./PresetsAdmin";
+import InheritModal from "./InheritModal";
 import { HAS_SALARY, IS_DEMO, isAdminUser } from "../../lib/firebase";
 import { auth, getSalary } from "../../lib/firebaseAuth";
 import { api } from "../../lib/store";
@@ -143,6 +144,7 @@ function Shell({ user, onLogout }) {
   useEffect(() => { examsRef.current = exams; }, [exams]);
 
   const reload = useCallback(async () => {
+    let list = null;
     try {
       const [c, e, pr] = await Promise.all([api.listAllClasses(), api.listExams(), api.getPresets()]);
       setPresets(pr);
@@ -160,9 +162,10 @@ function Shell({ user, onLogout }) {
       added.forEach((x) => byId.set(x.id, x));
       const allExams = [...byId.values()];
       examsRef.current = allExams; setExams(allExams);
-      await reconcileAll(c.map((x) => (typeof x.hidden === "boolean" ? x : { ...x, hidden: false })), allExams);
+      list = await reconcileAll(c.map((x) => (typeof x.hidden === "boolean" ? x : { ...x, hidden: false })), allExams);
     } catch (er) { toast.err(er.code === "permission-denied" ? `Firestore CodingLab từ chối — UID trong Rules phải là ${auth?.currentUser?.uid || ""}` : er.message); }
     setLoading(false);
+    return list;
   }, []);
   useEffect(() => { reload(); }, [reload]);
 
@@ -179,13 +182,33 @@ function Shell({ user, onLogout }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Lớp mới còn thiếu học sinh so với lớp cũ (tìm thấy khi đồng bộ): chờ quản trị xem và chọn.
+  const [roster, setRoster] = useState({ review: [], errors: [] });
+  const [queue, setQueue] = useState(null); // { items, i } khi đang xem lần lượt từng lớp
+  const openReview = (items = roster.review) => items.length && setQueue({ items, i: 0 });
+  const nextReview = () => setQueue((s) => (s && s.i + 1 < s.items.length ? { ...s, i: s.i + 1 } : null));
+  const reviewDone = (item, r) => {
+    setClasses((l) => l.map((c) => (c.id === item.to ? { ...c, ...r.patch } : c)));
+    setRoster((s) => ({ ...s, review: s.review.filter((x) => x !== item) }));
+    nextReview();
+  };
+  // Vừa kế thừa ở trang sửa lớp thì lớp đó không còn chờ xem.
+  const clearReview = (id) => setRoster((s) => ({ ...s, review: s.review.filter((x) => x.to !== id) }));
+
   const sync = async (quiet = false) => {
     setSyncing(true);
     try {
       const r = await api.syncFromSalary();
       setSalaryOk(true);
       if (!quiet || r.added) toast.ok(`Đồng bộ xong: ${r.added} lớp mới, ${r.updated} lớp cập nhật`);
-      await reload();
+      const list = await reload();
+      const code = (id) => list?.find((c) => c.id === id)?.code || id;
+      const { copied, review, errors } = r.inherit;
+      setRoster({ review, errors: errors.map((x) => ({ ...x, code: code(x.to) })) });
+      if (copied.length === 1) toast.ok(`Đã chép ${copied[0].count} học sinh từ ${code(copied[0].from)} sang ${code(copied[0].to)}`);
+      else if (copied.length) toast.ok(`Đã chép danh sách học sinh cho ${copied.length} lớp: ${copied.map((x) => code(x.to)).join(", ")}`);
+      if (errors.length) toast.err(`Chưa kế thừa được học sinh cho ${errors.map((x) => code(x.to)).join(", ")}. ${errors[0].message}`);
+      if (!quiet) openReview(review);
     } catch (er) {
       if (er.code === "salary/login") { setSalaryOk(false); if (!quiet) setAskSalary(true); }
       else if (er.code === "salary/denied") toast.err("Salary Tracker từ chối đọc lớp — kiểm tra VITE_SALARY_OWNER_UID và Rules bên salary-tracker");
@@ -195,7 +218,7 @@ function Shell({ user, onLogout }) {
     setSyncing(false);
   };
 
-  const ctx = { classes, setClasses, exams, setExams, presets, setPresets, reload, loading, user, reconcile, reconcileAll };
+  const ctx = { classes, setClasses, exams, setExams, presets, setPresets, reload, loading, user, reconcile, reconcileAll, roster, openReview, clearReview };
   return (
     <AdminCtx.Provider value={ctx}>
       <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[250px_1fr]">
@@ -232,6 +255,10 @@ function Shell({ user, onLogout }) {
           </div>
         </aside>
         {askSalary && HAS_SALARY && <SalaryLogin onClose={() => setAskSalary(false)} onDone={() => { setAskSalary(false); setSalaryOk(true); sync(); }} />}
+        {queue && (() => {
+          const item = queue.items[queue.i]; const target = classes.find((c) => c.id === item.to);
+          return target && <InheritModal key={item.to} review target={target} sourceId={item.from} classes={classes} kicker={queue.items.length > 1 ? `Lớp ${queue.i + 1}/${queue.items.length}` : ""} onDone={(r) => reviewDone(item, r)} onClose={nextReview} />;
+        })()}
         {menu && <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" onClick={() => setMenu(false)} />}
         <main className="min-w-0">
           <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-white px-4 py-2 lg:hidden">

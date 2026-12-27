@@ -24,6 +24,21 @@ const seenKey = (id) => `lm-final-seen-${id}`;
 const isSeen = (id) => { try { return localStorage.getItem(seenKey(id)) === "1"; } catch { return true; } };
 const markSeen = (id) => { try { localStorage.setItem(seenKey(id), "1"); } catch { /* bỏ qua */ } };
 
+// Nhớ lớp cũ đã dẫn tới lớp mới, để mở lại lớp mới trước ngày khai giảng.
+const fromKey = (id) => `lm-from:${id}`;
+const cameFrom = (id) => { try { return localStorage.getItem(fromKey(id)); } catch { return null; } };
+const rememberFrom = (id, old) => { try { localStorage.setItem(fromKey(id), old); } catch { /* chế độ riêng tư: lần sau mở lại từ link cũ */ } };
+
+function LoadError({ text = "Chưa kết nối được máy chủ.", onRetry }) {
+  return (
+    <div className="chunk mx-auto mt-10 max-w-md p-6 text-center">
+      <p className="font-display text-lg font-bold">{text}</p>
+      <p className="mt-1 text-sm text-ink-soft">Kiểm tra mạng rồi thử lại.</p>
+      <button type="button" onClick={onRetry} className="btn btn-ghost mt-4">Thử lại</button>
+    </div>
+  );
+}
+
 function CheckpointCard({ cls, cp, progress, final }) {
   const a = cls.assignments?.[cp.id];
   const open = isOpenNow(a);
@@ -269,19 +284,28 @@ export default function ClassPage() {
   const { id } = useParams();
   const { resources, classes, presets } = useSite();
   const cached = classes.find((c) => c.id === id);
-  const { data: fetched, loading } = useAsync(() => (cached ? Promise.resolve(cached) : api.resolveClass(id)), [id, !!cached]);
+  const { data: fetched, loading, error, reload } = useAsync(async () => {
+    if (cached) return cached;
+    const found = await api.resolveClass(id);
+    if (found) return found;
+    // Lớp mới chưa khai giảng chỉ xem được khi đi từ lớp cũ: tải lại trang thì đi lại từ lớp cũ đã nhớ.
+    const from = cameFrom(id);
+    return from ? api.resolveClass(from) : null;
+  }, [id, !!cached]);
   const nav = useNavigate();
   // Dấu trang lớp cũ: lớp đã lên khoá thì chuyển sang lớp mới.
   useEffect(() => {
-    if (fetched && fetched.id !== id) { pushRecent(fetched, id); toast.info(`Lớp đã lên khoá mới: ${fetched.code}`); nav(`/lop/${fetched.id}`, { replace: true }); }
+    if (fetched && fetched.id !== id) { rememberFrom(fetched.id, id); pushRecent(fetched, id); toast.info(`Lớp đã lên khoá mới: ${fetched.code}`); nav(`/lop/${fetched.id}`, { replace: true }); }
   }, [fetched, id]); // eslint-disable-line react-hooks/exhaustive-deps
   const raw = cached || (fetched?.id === id ? fetched : null);
   const cls = raw ? withPreset(raw, presets) : null;
-  const { data: students } = useAsync(() => api.listStudents(id), [id]);
+  const { data: students, error: studentsError, reload: reloadStudents } = useAsync(() => api.listStudents(id), [id]);
   const [seen, setSeen] = useState(() => isSeen(id));
   useEffect(() => setSeen(isSeen(id)), [id]);
   useEffect(() => { if (cls) { pushRecent(cls); track("view_class", cls.id); document.title = `Lớp ${cls.code}`; } }, [cls?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cls && loading) return <div className="py-24"><Spinner /></div>;
+  if (!cls && error) return <LoadError onRetry={reload} />;
+  if (!cls && fetched) return <div className="py-24"><Spinner /></div>;
   if (!cls) return <NotFound text="Không tìm thấy lớp này, hoặc lớp chưa mở trên trang." />;
 
   const g = groupStyle(cls.group); const p = estimateSession(cls);
@@ -336,7 +360,7 @@ export default function ClassPage() {
         {extra.map((r) => <LinkRow key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={`Tài liệu chung môn ${cls.group}`} onClick={() => track("click_resource", cls.id)} />)}
       </div>
 
-      {robot ? <TeamsSection cls={cls} teams={cls.teams} /> : <ProjectsTable cls={cls} students={students || []} present={present} />}
+      {robot ? <TeamsSection cls={cls} teams={cls.teams} /> : studentsError ? <LoadError text="Chưa tải được danh sách học sinh." onRetry={reloadStudents} /> : <ProjectsTable cls={cls} students={students || []} present={present} />}
 
       <Reveal className="no-print mt-10">
         <p className="max-w-2xl border-l-2 border-accent pl-4 text-sm leading-relaxed text-ink-soft">

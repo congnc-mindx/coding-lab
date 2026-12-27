@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, Eye, EyeOff, ExternalLink, Lock, Pencil, Plus, RefreshCw, Search, Shuffle, Sparkles, Trash2, Unlock, Wand2 } from "lucide-react";
+import { Check, ChevronDown, Eye, EyeOff, ExternalLink, Lock, Pencil, Plus, RefreshCw, Shuffle, Sparkles, Trash2, Unlock, Users } from "lucide-react";
 import { api } from "../../lib/store";
 import { ADMIN_DEFAULTS } from "../../lib/salarySync";
 import { checkpointOf, CHECKPOINTS, CLASS_CHECKPOINTS, DIFFICULTIES, LEVELS, STRENGTHS, SUBJECT_GROUPS, difficultyOf, levelOf, strengthOf } from "../../lib/constants";
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { isUrl, normalize } from "../../lib/text";
-import { isActive } from "../../lib/visibility";
+import { isFinished, statusOf } from "../../lib/visibility";
+import { rosterError, uniqueId } from "../../lib/inherit";
 import { isOpenNow, pickExam, windowOf } from "../../lib/assign";
 import { finalUnlocked, hasPresentation, presetKey } from "../../lib/presets";
 import { isRobotics } from "../../lib/subjects";
@@ -17,6 +18,7 @@ import { scheduleText } from "../../components/ClassCard";
 import Markdown from "../../components/Markdown";
 import { toast } from "../../components/Toaster";
 import { useAdmin } from "./AdminApp";
+import InheritModal from "./InheritModal";
 import { Drawer, Field, Seg, Select, Toggle, confirmBox } from "./ui";
 import { promptDialog } from "../../components/ui/Modal";
 import { Checkbox, SearchInput } from "../../components/ui";
@@ -83,10 +85,18 @@ function ExamSlot({ cls, cp, exams, examById, onMode, onOpen }) {
   );
 }
 
+const progressText = (c) => {
+  const p = estimateSession(c);
+  if (p.finished) return "Đã xong";
+  if (p.started) return `Buổi ${p.session}/${p.total}`;
+  const first = dateOfSession(c, 1);
+  return first ? `Khai giảng ${fmtDate(first)}` : "Chưa có lịch";
+};
+
 const rid = () => Math.random().toString(36).slice(2, 9);
 
 // Bảng sản phẩm cuối khoá: thứ tự dòng = thứ tự thuyết trình. Dán được thẳng từ Excel.
-function ProjectsEditor({ rows, onChange, robot }) {
+function ProjectsEditor({ rows, onChange, onInherit, robot }) {
   const [paste, setPaste] = useState(null);
   const set = (id, k, v) => onChange(rows.map((r) => (r.id === id ? { ...r, [k]: v } : r)));
   const move = (i, d) => { const j = i + d; if (j < 0 || j >= rows.length) return; const n = [...rows]; [n[i], n[j]] = [n[j], n[i]]; onChange(n); };
@@ -126,6 +136,7 @@ function ProjectsEditor({ rows, onChange, robot }) {
     <section className="chunk-sm p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="mr-auto font-display text-xl font-extrabold">{robot ? "Học sinh của lớp" : "Học sinh & dự án cuối khoá"}</h4>
+        <button type="button" onClick={onInherit} className="btn btn-ghost !px-3 !py-1.5 !text-sm"><Users size={14} /> Kế thừa học sinh</button>
         <button type="button" onClick={() => setPaste(paste === null ? "" : null)} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Dán danh sách</button>
         {!robot && <button type="button" onClick={shuffle} disabled={rows.length < 2} className="btn btn-ghost !px-3 !py-1.5 !text-sm">Bốc thăm thứ tự</button>}
       </div>
@@ -230,15 +241,28 @@ function TeamsEditor({ names, teams, onChange, exams = [] }) {
   );
 }
 
+const toRow = (r) => ({ id: r.id, name: r.name || "", product: r.product || "", slidesUrl: r.slidesUrl || "", productUrl: r.productUrl || "" });
+
 function ClassEditor({ cls, onClose }) {
-  const { exams, setClasses, presets, reconcile } = useAdmin();
+  const { classes, exams, setClasses, presets, reconcile, clearReview } = useAdmin();
   const preset = presets?.[presetKey(cls)] || {};
   const examById = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, e])), [exams]);
   const [form, setForm] = useState(() => ({ ...cls, teams: cls.teams || [] }));
   const robot = isRobotics(cls);
   const [students, setStudents] = useState(null);
   const [studentsSaved, setStudentsSaved] = useState([]);
-  useEffect(() => { api.listStudents(cls.id).then((l) => { const rows = l.map((r) => ({ id: r.id, name: r.name || "", product: r.product || "", slidesUrl: r.slidesUrl || "", productUrl: r.productUrl || "" })); setStudents(rows); setStudentsSaved(rows); }); }, [cls.id]);
+  const [studentsErr, setStudentsErr] = useState("");
+  const [inherit, setInherit] = useState(false);
+  const loadStudents = () => { setStudentsErr(""); api.listStudents(cls.id).then((l) => { const rows = l.map(toRow); setStudents(rows); setStudentsSaved(rows); }).catch((e) => setStudentsErr(rosterError(e))); };
+  useEffect(loadStudents, [cls.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Thêm các em vừa kế thừa vào bảng đang mở, giữ nguyên những chỗ đang sửa dở.
+  const inherited = (r) => {
+    const known = new Set(studentsSaved.map((s) => s.id));
+    const rows = [...r.added, ...r.existed].filter((s) => !known.has(s.id)).map(toRow);
+    setStudents((l) => [...l, ...rows]); setStudentsSaved((l) => [...l, ...rows]);
+    setForm((f) => ({ ...f, ...r.patch })); setClasses((l) => l.map((c) => (c.id === cls.id ? { ...c, ...r.patch } : c)));
+    clearReview(cls.id); setInherit(false);
+  };
   const studentsDirty = students && JSON.stringify(students) !== JSON.stringify(studentsSaved);
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
@@ -249,9 +273,22 @@ function ClassEditor({ cls, onClose }) {
 
   const save = async () => {
     if (bad.length) return toast.err("Có đường link chưa đúng (cần bắt đầu bằng https://)");
+    // Mã của học sinh mới không được trùng mã đang có, nếu không sẽ ghi đè lên em kia.
+    let rows = null; let twins = [];
+    if (studentsDirty) {
+      const named = students.filter((r) => r.name.trim());
+      const taken = new Set(named.filter((r) => !r._new).map((r) => r.id));
+      rows = named.map((r, i) => {
+        const name = formatName(r.name); const key = nameKey(name) || rid();
+        const id = r._new ? uniqueId(key, taken) : r.id; taken.add(id);
+        return { id, name, nameKey: r._new ? id : undefined, order: i + 1, product: r.product.trim(), slidesUrl: r.slidesUrl.trim(), productUrl: r.productUrl.trim() };
+      });
+      twins = rows.filter((r, i) => named[i]._new && rows.some((x) => x !== r && x.name === r.name)).map((r) => r.name);
+    }
+    if (twins.length && !(await confirmBox(`Lớp có hai học sinh cùng tên ${[...new Set(twins)].join(", ")}. Lưu thành hai học sinh riêng? Nên thêm họ hoặc tên đệm để các em chọn đúng tên khi làm bài.`, { title: "Trùng tên học sinh", ok: "Lưu riêng", danger: false }))) return;
     setSaving(true);
     const patch = { hidden: !!form.hidden, finalOpen: !!form.finalOpen, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), solutionUrl: (form.solutionUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
-    if (robot) { const ok = new Set((students || []).map((r) => formatName(r.name))); const win = windowOf(form, "s14");
+    if (robot && students) { const ok = new Set((students || []).map((r) => formatName(r.name))); const win = windowOf(form, "s14");
       patch.teams = (form.teams || []).map((t, i) => { const ex = examById[t.examId]; return { id: t.id, name: t.name.trim() || `Nhóm ${i + 1}`, members: t.members.filter((m) => ok.has(m)), examId: ex ? ex.id : "", examTitle: ex ? ex.title : "", openAt: win.openAt, closeAt: win.closeAt }; });
       const gone = (cls.teams || []).filter((t) => !patch.teams.some((x) => x.id === t.id)).map((t) => ({ teamId: t.id, exam: null }));
       await api.setTeamPapers(cls.id, [...patch.teams.map((t) => ({ teamId: t.id, exam: examById[t.examId] || null, meta: win })), ...gone]); }
@@ -259,19 +296,16 @@ function ClassEditor({ cls, onClose }) {
     try {
       await api.saveClass(cls.id, patch); setClasses((list) => list.map((c) => (c.id === cls.id ? { ...c, ...patch } : c))); if (patch.teams) setForm((f) => ({ ...f, teams: patch.teams }));
       if (studentsDirty) {
-        const rows = students.filter((r) => r.name.trim()).map((r, i) => {
-          const name = formatName(r.name);
-          return { id: r._new ? nameKey(name) || rid() : r.id, name, nameKey: r._new ? nameKey(name) : undefined, order: i + 1, product: r.product.trim(), slidesUrl: r.slidesUrl.trim(), productUrl: r.productUrl.trim() };
-        });
         const keep = new Set(rows.map((r) => r.id));
         const removed = studentsSaved.map((r) => r.id).filter((id) => !keep.has(id));
-        await api.saveStudents(cls.id, rows, removed);
-        const fresh = rows.map(({ id, name, product, slidesUrl, productUrl }) => ({ id, name, product, slidesUrl, productUrl }));
+        const { rosterSkip } = await api.saveStudents(cls.id, rows, removed);
+        setClasses((list) => list.map((c) => (c.id === cls.id ? { ...c, rosterSkip } : c))); setForm((f) => ({ ...f, rosterSkip }));
+        const fresh = rows.map(toRow);
         setStudents(fresh); setStudentsSaved(fresh);
       }
       toast.ok("Đã lưu");
     }
-    catch (e) { toast.err(e.message); }
+    catch (e) { toast.err(rosterError(e)); }
     setSaving(false);
   };
   // Đổi cách giao đề một buổi: tự động theo lực học / không giao / chọn đề cụ thể.
@@ -293,7 +327,7 @@ function ClassEditor({ cls, onClose }) {
   };
   const changeStrength = async (strength) => {
     await api.saveClass(form.id, { strength });
-    const next = await reconcile({ ...form, strength });
+    const next = isFinished(form) ? { ...form, strength } : await reconcile({ ...form, strength });
     setForm(next); setClasses((l) => l.map((x) => (x.id === next.id ? next : x)));
   };
   const remove = async () => {
@@ -320,7 +354,7 @@ function ClassEditor({ cls, onClose }) {
         <section className="chunk-sm grid gap-4 p-4 sm:grid-cols-2">
           <div className="sm:col-span-2 flex flex-wrap items-center gap-4">
             <Toggle checked={!form.hidden} onChange={(v) => setForm((f) => ({ ...f, hidden: !v }))} label={form.hidden ? "Đang ẩn với học sinh" : "Đang hiện với học sinh"} />
-            <span className="text-xs text-ink-soft">{form.group} · {form.campus} · {scheduleText(form)} · {p.finished ? "đã xong" : `buổi ${p.session}/${p.total}`}</span>
+            <span className="text-xs text-ink-soft">{form.group} · {form.campus} · {scheduleText(form)} · {progressText(form)}</span>
           </div>
           {cls.manual && <>
             <Field label="Mã lớp"><input className="field uppercase" value={form.code} onChange={set("code")} /></Field>
@@ -344,7 +378,10 @@ function ClassEditor({ cls, onClose }) {
             <span className="text-xs text-ink-soft">{finalUnlocked({ ...form, finalOpen: false }) ? "Đã tự mở vì bài checkpoint 2 (buổi 9) đã xong." : "Tự mở sau bài checkpoint 2 (buổi 9); bật để mở sớm."} Yêu cầu đầu ra sửa ở Mẫu theo mã lớp.</span>
           </section>
         )}
-        {students ? <ProjectsEditor rows={students} onChange={setStudents} robot={robot} /> : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
+        {students ? <ProjectsEditor rows={students} onChange={setStudents} onInherit={() => setInherit(true)} robot={robot} />
+          : studentsErr ? <section className="chunk-sm flex flex-wrap items-center gap-3 p-4 text-sm"><p className="min-w-0 flex-1"><b>Chưa tải được danh sách học sinh.</b> {studentsErr}</p><button type="button" onClick={loadStudents} className="btn btn-ghost !py-1.5 !text-sm">Thử lại</button></section>
+          : <p className="text-sm text-ink-soft">Đang tải danh sách học sinh...</p>}
+        {inherit && <InheritModal target={cls} classes={classes} drafts={students.filter((r) => r._new && r.name.trim()).map((r) => r.name)} onDone={inherited} onClose={() => setInherit(false)} />}
         {robot && students && <TeamsEditor exams={exams.filter((e) => e.group === form.group && e.checkpoint !== "trial").sort((a, b) => (a.checkpoint === "s14" ? 0 : 1) - (b.checkpoint === "s14" ? 0 : 1) || a.title.localeCompare(b.title))} names={[...new Set(students.map((r) => formatName(r.name)).filter(Boolean))]} teams={form.teams || []} onChange={(t) => setForm((f) => ({ ...f, teams: t }))} />}
 
         <section>
@@ -375,7 +412,7 @@ function BulkBar({ ids, clear }) {
   const patchAll = async (patch, msg) => {
     await api.bulkUpdateClasses(ids, patch);
     const updated = [];
-    for (const c of classes.filter((x) => ids.includes(x.id))) updated.push(patch.strength ? await reconcile({ ...c, ...patch }) : { ...c, ...patch });
+    for (const c of classes.filter((x) => ids.includes(x.id))) updated.push(patch.strength && !isFinished(c) ? await reconcile({ ...c, ...patch }) : { ...c, ...patch });
     setClasses((l) => l.map((c) => updated.find((u) => u.id === c.id) || c)); toast.ok(msg);
   };
   return (
@@ -391,24 +428,28 @@ function BulkBar({ ids, clear }) {
 }
 
 export default function ClassesAdmin({ onSync, syncing }) {
-  const { classes, exams, setClasses, reconcile } = useAdmin();
+  const { classes, exams, setClasses, reconcile, roster, openReview } = useAdmin();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
   const [level, setLevel] = useState("all");
   const [vis, setVis] = useState("all");
   const [sel, setSel] = useState([]);
+  const [status, setStatus] = useState("active");
   const editId = params.get("edit");
   const editing = classes.find((c) => c.id === editId) || null;
   const examById = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, e])), [exams]);
 
-  const list = classes
+  const matched = classes
     .filter((c) => !q || normalize(`${c.code} ${c.group} ${c.campus}`).includes(normalize(q)))
     .filter((c) => level === "all" || c.level === level)
-    .filter(isActive)
     .filter((c) => vis === "all" || (vis === "on" ? !c.hidden : c.hidden))
     .sort((a, b) => a.code.localeCompare(b.code));
+  const count = matched.reduce((n, c) => { n[statusOf(c)]++; return n; }, { active: 0, upcoming: 0, finished: 0 });
+  const list = status === "all" ? matched : matched.filter((c) => statusOf(c) === status);
+  const statusTabs = [["active", "Đang học", count.active], ["upcoming", "Sắp khai giảng", count.upcoming], ["finished", "Đã hoàn thành", count.finished], ["all", "Tất cả", matched.length]]
+    .map(([id, label, n]) => ({ id, label: <>{label} <span className="font-mono text-xs opacity-60">{n}</span></> }));
 
-  const quickStrength = async (c, strength) => { await api.saveClass(c.id, { strength }); const next = await reconcile({ ...c, strength }); setClasses((l) => l.map((x) => (x.id === c.id ? next : x))); };
+  const quickStrength = async (c, strength) => { await api.saveClass(c.id, { strength }); const next = isFinished(c) ? { ...c, strength } : await reconcile({ ...c, strength }); setClasses((l) => l.map((x) => (x.id === c.id ? next : x))); };
   const quickShow = async (c, show) => { const hidden = !show; await api.saveClass(c.id, { hidden }); setClasses((l) => l.map((x) => (x.id === c.id ? { ...x, hidden } : x))); };
   const addManual = async () => {
     const code = await promptDialog({ title: "Thêm lớp thủ công", text: "Nhập mã lớp, ví dụ TRIAL-PT 21/12.", placeholder: "Mã lớp" });
@@ -422,23 +463,35 @@ export default function ClassesAdmin({ onSync, syncing }) {
   return (
     <div className="pb-24">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Lớp học & giao đề</h1><p className="text-sm text-ink-soft">Các lớp đang học, lấy từ Salary Tracker. Lớp chưa khai giảng hoặc đã xong không hiện ở đây và trên web.</p></div>
+        <div className="flex-1"><h1 className="font-display text-3xl font-extrabold">Lớp học & giao đề</h1><p className="text-sm text-ink-soft">Lấy từ Salary Tracker. Học sinh chỉ thấy lớp đang học và không bị ẩn.</p></div>
         <button onClick={addManual} className="btn btn-ghost"><Plus size={16} /> Lớp thủ công</button>
         <button onClick={onSync} disabled={syncing} className="btn btn-sun"><RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> Đồng bộ</button>
       </div>
 
-      <div className="chunk mt-5 flex flex-wrap items-center gap-3 p-3">
+      {(roster.review.length > 0 || roster.errors.length > 0) && (
+        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-accent/40 bg-accent-soft px-4 py-3 text-sm">
+          <div className="min-w-[200px] flex-1">
+            {roster.review.length > 0 && <p><b>{roster.review.length} lớp mới còn thiếu học sinh của khoá trước:</b> {roster.review.map((x) => classes.find((c) => c.id === x.to)?.code).filter(Boolean).join(", ")}</p>}
+            {roster.errors.length > 0 && <p className="text-coral"><b>Chưa kiểm tra được {roster.errors.map((x) => x.code).join(", ")}.</b> {roster.errors[0].message}</p>}
+          </div>
+          {roster.review.length > 0 ? <button type="button" onClick={() => openReview()} className="btn btn-primary !py-1.5 !text-sm">Xem và chọn</button> : <button type="button" onClick={onSync} disabled={syncing} className="btn btn-ghost !py-1.5 !text-sm">Đồng bộ lại</button>}
+        </div>
+      )}
+
+      <div className="mt-5"><Seg className="!grid w-full grid-cols-2 sm:!inline-flex sm:w-auto" value={status} onChange={(v) => { setStatus(v); setSel([]); }} options={statusTabs} /></div>
+      <div className="chunk mt-3 flex flex-wrap items-center gap-3 p-3">
         <SearchInput className="min-w-[200px] flex-1" placeholder="Tìm mã lớp, môn, cơ sở..." value={q} onChange={setQ} />
         <Seg value={level} onChange={setLevel} options={[{ id: "all", label: "Mọi khoá" }, ...LEVELS]} />
-        <Seg value={vis} onChange={setVis} options={[{ id: "all", label: "Tất cả" }, { id: "on", label: "Đang hiện" }, { id: "off", label: "Đang ẩn" }]} />
+        <Seg value={vis} onChange={setVis} options={[{ id: "all", label: "Ẩn và hiện" }, { id: "on", label: "Đang hiện" }, { id: "off", label: "Đang ẩn" }]} />
       </div>
 
-      <div className="chunk mt-4 overflow-hidden">
+      <div className="mt-4 min-h-[60vh]">
+      <div className="chunk overflow-hidden">
         <div className="hidden grid-cols-[32px_1.3fr_1fr_190px_1.6fr_92px_44px] items-center gap-3 border-b border-ink bg-cream px-4 py-2 text-xs font-bold uppercase tracking-wide text-ink-soft lg:grid">
           <Checkbox ariaLabel="Chọn tất cả" checked={list.length > 0 && list.every((c) => sel.includes(c.id))} indeterminate={sel.length > 0 && !(list.length > 0 && list.every((c) => sel.includes(c.id)))} onChange={(v) => setSel(v ? list.map((c) => c.id) : [])} />
           <span>Lớp</span><span>Lịch · tiến độ</span><span>Lực học</span><span>Checkpoint</span><span>Hiện</span><span />
         </div>
-        <motion.div layout>
+        <motion.div key={status}>
           <AnimatePresence initial={false}>
             {list.map((c) => {
               const p = estimateSession(c);
@@ -449,11 +502,11 @@ export default function ClassesAdmin({ onSync, syncing }) {
                   <div onClick={(e) => e.stopPropagation()}><Checkbox checked={sel.includes(c.id)} onChange={() => toggle(c.id)} ariaLabel={`Chọn ${c.code}`} /></div>
                   <button className="flex min-w-0 items-center gap-3 text-left">
                     <GroupEmoji group={c.group} size={36} />
-                    <div className="min-w-0"><div className="font-display text-lg font-bold leading-tight">{c.code}</div><div className="flex items-center gap-1.5 text-xs text-ink-soft">{c.group} <LevelPill level={c.level} className="!py-0 !text-[10px]" /></div></div>
+                    <div className="min-w-0"><div className="font-display text-lg font-bold leading-tight">{c.code}</div><div className="flex items-center gap-1.5 text-xs text-ink-soft">{c.group} <LevelPill level={c.level} className="!py-0 !text-[10px]" /></div><div className="mt-0.5 truncate text-xs text-ink-soft lg:hidden">{progressText(c)}</div></div>
                   </button>
                   <div className="hidden text-xs text-ink-soft lg:block">
                     <div>{c.campus} · {scheduleText(c)}</div>
-                    <div className="mt-1 flex items-center gap-2"><div className="h-1.5 w-20 overflow-hidden rounded-full bg-cream"><div className="h-full bg-violet" style={{ width: `${(Math.min(p.session, p.total) / p.total) * 100}%` }} /></div>{p.finished ? "Đã xong" : p.started ? `B${p.session}/${p.total}` : "Chưa khai giảng"}</div>
+                    <div className="mt-1 flex items-center gap-2"><div className="h-1.5 w-20 overflow-hidden rounded-full bg-cream"><div className="h-full bg-violet" style={{ width: `${(Math.min(p.session, p.total) / p.total) * 100}%` }} /></div>{p.started && !p.finished ? `B${p.session}/${p.total}` : progressText(c)}</div>
                   </div>
                   <div className="hidden lg:block" onClick={(e) => e.stopPropagation()}><Seg size="sm" value={c.strength || "average"} onChange={(v) => quickStrength(c, v)} options={STRENGTHS.map((s) => ({ id: s.id, label: s.label === "Trung bình" ? "TB" : s.label, color: s.color }))} /></div>
                   <div className="col-span-3 col-start-2 flex flex-wrap gap-1.5 lg:col-span-1 lg:col-start-auto">
@@ -474,8 +527,9 @@ export default function ClassesAdmin({ onSync, syncing }) {
               );
             })}
           </AnimatePresence>
-          {!list.length && <div className="p-10 text-center text-sm text-ink-soft">Không có lớp nào khớp bộ lọc.</div>}
+          {!list.length && <div className="p-10 text-center text-sm text-ink-soft">{matched.length ? "Không có lớp nào ở mục này." : "Không có lớp nào khớp bộ lọc."}</div>}
         </motion.div>
+      </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink-soft">
         {DIFFICULTIES.map((d) => <span key={d.id} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: d.color }} />Đề {d.label.toLowerCase()}</span>)}

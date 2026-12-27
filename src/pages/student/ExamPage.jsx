@@ -117,6 +117,8 @@ export default function ExamPage() {
   const [started, setStarted] = useState(() => !!sessionStorage.getItem(startKey) || !!localStorage.getItem(`lm-ans:${id}:${cp}:done`));
   const [size, setSize] = useState(1);
   const [student, setStudent] = useState(() => { try { return JSON.parse(localStorage.getItem(`lm-ans:${trialId ? `trial-${trialId}` : params.id}:${trialId ? "trial" : params.cp}`) || "{}").__name || ""; } catch { return ""; } });
+  // Mã học sinh trong danh sách lớp (hai em trùng tên vẫn có mã riêng); máy chưa lưu mã thì lấy theo tên.
+  const studentKey = student ? localStorage.getItem(`lm-me:${params.id}`) || nameKey(student) : "";
   const [focus, setFocus] = useState(false);
   const [finished, setFinished] = useState(false);
   const [askSubmit, setAskSubmit] = useState(false);
@@ -168,8 +170,8 @@ export default function ExamPage() {
       </div>
     );
     return <Lobby cls={cls} meta={meta} info={a?.info || {}} back={back} classId={params.id} baseCp={baseCp} student={student} setStudent={setStudent}
-      waiting={waiting} lobby={lobby} live={live}
-      onJoin={async () => { await api.joinLobby(params.id, cp, nameKey(student), student); sessionStorage.setItem(waitKey, "1"); try { const k = `lm-ans:${id}:${cp}`; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || "{}"), __name: student })); } catch { /* ẩn danh */ } setWaiting(true); }}
+      waiting={waiting} lobby={lobby} live={live} me={studentKey}
+      onJoin={async () => { await api.joinLobby(params.id, cp, studentKey, student); sessionStorage.setItem(waitKey, "1"); try { const k = `lm-ans:${id}:${cp}`; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || "{}"), __name: student })); } catch { /* ẩn danh */ } setWaiting(true); }}
       onLeave={() => { sessionStorage.removeItem(waitKey); setWaiting(false); }} />;
   }
 
@@ -242,7 +244,7 @@ export default function ExamPage() {
                     <p className="text-sm"><b>Đã bắt đầu lúc {fmtTime(room.startedAt)}.</b> {fixedEnd ? `Cả lớp nộp bài trước ${fmtTime(fixedEnd)}.` : "Bấm bắt đầu để làm bài."}</p>
                   </motion.div>
                 )}
-                <StudentPicker classId={params.id || id} cp={baseCp} save={!examId && !trialId} value={student} onChange={setStudent} />
+                <StudentPicker classId={params.id || id} prevId={cls.previousId} cp={baseCp} save={!examId && !trialId} value={student} onChange={setStudent} />
                 <motion.button whileTap={{ scale: 0.98 }} onClick={start} disabled={!student} className="btn btn-sun mt-5 w-full py-3 text-base">
                   <Rocket size={17} /> Bắt đầu làm bài
                 </motion.button>
@@ -275,11 +277,11 @@ export default function ExamPage() {
                 gradeNow={trialId && paper.key ? async (answers) => { const sc = await gradeTrial(paper.key, answers, trialId); if (sc) saveAttempt({ name: student, examId: trialId, title: paper.title, group: paper.group || "", level: paper.level || "", difficulty: paper.difficulty || "", score: sc }); return sc; } : null}
                 after={trialId ? <Link to="/hoc-thu/danh-gia" className="btn btn-ghost">Viết phiếu đánh giá</Link> : null}
                 full={full} levels={paper.levels} reviewAt={!trialId && !paper.open && paper.closeAt ? paper.closeAt : null}
-                complaintCtx={examId ? null : trialId ? { kind: "trial", examId: trialId, title: paper.title } : { kind: "class", classId: params.id, classCode: cls.code, subId: `${nameKey(student)}_${baseCp}`, checkpoint: baseCp, examId: paper.examId || "", title: paper.title }}
+                complaintCtx={examId ? null : trialId ? { kind: "trial", examId: trialId, title: paper.title } : { kind: "class", classId: params.id, classCode: cls.code, subId: `${studentKey}_${baseCp}`, checkpoint: baseCp, examId: paper.examId || "", title: paper.title }}
                 submitRef={submitRef}
                 gradeFirst={examId && paper.key ? (answers) => gradeWith(paper.key, answers) : !examId && paper.key ? (trialId ? async (answers) => { const sc = await gradeTrial(paper.key, answers, trialId); if (sc) saveAttempt({ name: student, examId: trialId, title: paper.title, group: paper.group || "", level: paper.level || "", difficulty: paper.difficulty || "", score: sc }); return sc; } : (answers) => gradeWith(paper.key, answers)) : null}
                 onSubmit={examId ? async () => { await new Promise((r) => setTimeout(r, 300)); return null; } : trialId ? (answers, sc) => api.submitTrial({ examId: trialId, title: paper.title, group: paper.group || "", name: student, answers, leaves: guard.count, durationSec: secs(), ...(sc ? { grade: { auto: sc.auto, total: sc.total, max: sc.max, pending: sc.pending, by: "auto" } } : {}) }) : async (answers, sc) => {
-                  const key = nameKey(student);
+                  const key = studentKey;
                   const grade = sc ? { auto: sc.auto, total: sc.total, max: sc.max, pending: sc.pending, by: "auto" } : null;
                   await api.submitExam(params.id, { studentKey: key, name: student, checkpoint: baseCp, examId: paper.examId || "", answers, leaves: guard.count, durationSec: secs(), ...(grade ? { grade } : {}) });
                   try { localStorage.setItem(`lm-paper:${params.id}:${params.cp}`, JSON.stringify({ ...paper, classCode: cls.code })); } catch { /* đầy */ }

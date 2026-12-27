@@ -2,19 +2,17 @@ import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, DoorOpen, Hourglass, LogOut } from "lucide-react";
 import StudentPicker from "../../components/StudentPicker";
-import { nameKey } from "../../lib/names";
 
 export const fmtTime = (t) => new Date(t).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
 // Phòng chờ: học sinh chọn / ghi tên trước, chờ giáo viên bấm Bắt đầu ở trang quản trị.
-export default function Lobby({ cls, meta, info, back, classId, baseCp, student, setStudent, waiting, lobby, live, onJoin, onLeave }) {
+export default function Lobby({ cls, meta, info, back, classId, baseCp, student, setStudent, waiting, lobby, live, me, onJoin, onLeave }) {
   const facts = [
     ["Thời gian", info.durationMin ? `${info.durationMin} phút` : "Theo hướng dẫn"],
     ["Trắc nghiệm", info.nChoice !== undefined ? `${info.nChoice} câu` : "—"],
     ["Thực hành / tự luận", info.nOther !== undefined ? `${info.nOther} câu` : "—"],
     ["Tổng điểm", info.total ? `${info.total} điểm` : "—"],
   ];
-  const me = nameKey(student || "");
   const others = lobby.filter((x) => x.key !== me).sort((a, b) => (a.at || 0) - (b.at || 0));
   return (
     <div className="mx-auto max-w-5xl px-5 pt-6">
@@ -44,7 +42,7 @@ export default function Lobby({ cls, meta, info, back, classId, baseCp, student,
             {!waiting ? (
               <motion.div key="name" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <h2 className="mb-3 font-display text-lg font-bold">Thông tin học sinh</h2>
-                <StudentPicker classId={classId} cp={baseCp} save value={student} onChange={setStudent} />
+                <StudentPicker classId={classId} prevId={cls.previousId} cp={baseCp} save value={student} onChange={setStudent} />
                 <motion.button whileTap={{ scale: 0.98 }} onClick={onJoin} disabled={!student} className="btn btn-sun mt-5 w-full py-3 text-base">
                   <DoorOpen size={17} /> Vào phòng chờ
                 </motion.button>

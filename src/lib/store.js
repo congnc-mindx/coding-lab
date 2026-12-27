@@ -1,5 +1,5 @@
 import {
-  addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp,
+  addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, getDocsFromServer, query, runTransaction, serverTimestamp,
   increment, limit, onSnapshot, setDoc, Timestamp, where, writeBatch,
 } from "firebase/firestore";
 import { roomLive } from "./assign";
@@ -7,8 +7,9 @@ import { db, IS_DEMO, SALARY_OWNER_UID } from "./firebase";
 import { normalizeGroup } from "./constants";
 import { DEFAULT_SITE, mergeSite } from "./defaults";
 import { ADMIN_DEFAULTS, mapCourse } from "./salarySync";
+import { identityOf, syncRosters } from "./inherit";
 import { parseQuiz, stripAnswers } from "./quiz";
-import { isActive, isVisible } from "./visibility";
+import { isActive, isFinished, isVisible } from "./visibility";
 import { isPreview } from "./preview";
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -29,6 +30,21 @@ let demo = null;
 const demoReady = IS_DEMO ? import("./demo").then((m) => { DEMO = m; demo = loadDemo(); }) : null;
 const saveDemo = () => { try { localStorage.setItem(KEY, JSON.stringify(demo)); } catch { /* đầy bộ nhớ */ } };
 const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 60));
+
+// Chép học sinh sang lớp mới (xem fireApi.inheritStudents).
+function demoInherit({ targetId, sourceId, students, skip = [], official, startOrder = 0 }) {
+  const cls = demo.classes[targetId];
+  if (!cls) return Promise.reject(Object.assign(new Error("Không còn lớp"), { code: "class/missing" }));
+  demo.students ||= {}; const list = (demo.students[targetId] ||= {});
+  const added = []; const existed = [];
+  students.forEach((s, i) => {
+    if (list[s.id]?.name) { existed.push(list[s.id]); return; }
+    list[s.id] = { ...(list[s.id] || {}), id: s.id, ...identityOf(s, startOrder + i + 1), createdAt: now() }; added.push(list[s.id]);
+  });
+  const patch = inheritPatch(cls, { sourceId, students, skip, official });
+  Object.assign(cls, patch); saveDemo();
+  return wait({ added, existed, patch });
+}
 
 const demoApi = {
   getSite: () => wait(mergeSite(demo.site)),
@@ -73,8 +89,11 @@ const demoApi = {
     demo.students ||= {}; demo.students[classId] ||= {};
     removed.forEach((id) => delete demo.students[classId][id]);
     rows.forEach((r) => { demo.students[classId][r.id] = { ...(demo.students[classId][r.id] || {}), ...r }; });
-    saveDemo(); return wait(true);
+    const cls = demo.classes[classId]; const rosterSkip = skipAfterSave(cls?.rosterSkip, rows, removed);
+    if (cls) cls.rosterSkip = rosterSkip;
+    saveDemo(); return wait({ rosterSkip });
   },
+  inheritStudents: demoInherit,
   logEvent: (type, classId = "", checkpoint = "") => { demo.events.push({ id: uid(), type, classId, checkpoint, at: now() }); demo.events = demo.events.slice(-3000); saveDemo(); return Promise.resolve(); },
 
   listAllClasses: () => wait(Object.values(demo.classes).map(fixClass)),
@@ -119,12 +138,11 @@ const demoApi = {
   saveResource: (r) => { const id = r.id || uid(); demo.resources[id] = { ...r, id }; saveDemo(); return wait(demo.resources[id]); },
   deleteResource: (id) => { delete demo.resources[id]; saveDemo(); return wait(true); },
   listEvents: (days = 30) => { const from = now() - days * 86400000; return wait(demo.events.filter((e) => e.at >= from)); },
-  syncFromSalary: () => mergeCourses(DEMO.DEMO_COURSES, null, Object.values(demo.classes), (id, data) => { demo.classes[id] = { ...(demo.classes[id] || {}), ...data, id }; })
-    .then((r) => {
-      // Lớp lên khoá: lớp mới chưa có học sinh thì chép danh sách học sinh của lớp cũ sang.
-      r.promoted.forEach(({ from, to }) => { demo.students ||= {}; if (!Object.keys(demo.students[to] || {}).length && demo.students[from]) demo.students[to] = Object.fromEntries(Object.entries(demo.students[from]).map(([k, v]) => [k, { id: k, name: v.name, nameKey: v.nameKey, order: v.order, createdAt: v.createdAt }])); });
-      saveDemo(); return r;
-    }),
+  syncFromSalary: async () => {
+    const { classes, ...r } = await mergeCourses(DEMO.DEMO_COURSES, null, Object.values(demo.classes), (id, data) => { demo.classes[id] = { ...(demo.classes[id] || {}), ...data, id }; });
+    saveDemo();
+    return wait({ ...r, inherit: await syncRosters(classes, { list: demoApi.listStudents, inherit: demoInherit }) });
+  },
   resetDemo: () => { localStorage.removeItem(KEY); demo = loadDemo(); return wait(true); },
 };
 
@@ -144,33 +162,53 @@ function paperOf(exam, open, meta = {}) {
   };
 }
 
-async function mergeCourses(courses, catalog, existing, write, holidays = []) {
+async function mergeCourses(courses, catalog, existing, save, holidays = []) {
   const byId = new Map(existing.map((c) => [c.id, c]));
+  const write = async (id, data) => { byId.set(id, { ...(byId.get(id) || {}), ...data, id }); await save(id, data); };
   let added = 0; let updated = 0;
-  for (const course of courses) {
-    if (!course?.id || !course.code) continue;
+  const valid = courses.filter((c) => c?.id && c.code);
+  for (const course of valid) {
     const id = encodeURIComponent(course.id);
     const mapped = { ...mapCourse(course, catalog, holidays), syncedAt: now() };
-    if (byId.has(id)) { updated++; await write(id, mapped, false); }
-    else { added++; await write(id, { ...ADMIN_DEFAULTS, ...mapped, createdAt: now() }, true); }
+    if (byId.has(id)) { updated++; await write(id, mapped); }
+    else { added++; await write(id, { ...ADMIN_DEFAULTS, ...mapped, createdAt: now() }); }
   }
   // Nối lớp cũ → lớp lên khoá, để link/dấu trang lớp cũ tự chuyển sang lớp mới.
-  const ids = new Set([...byId.keys(), ...courses.filter((c) => c?.id).map((c) => encodeURIComponent(c.id))]);
-  const promoted = [];
-  for (const course of courses) {
-    if (!course?.id || !course.previousCourseId) continue;
-    const to = encodeURIComponent(course.id); const from = encodeURIComponent(course.previousCourseId);
-    if (!ids.has(from)) continue;
-    promoted.push({ from, to });
-    if (byId.get(from)?.nextId !== to) await write(from, { nextId: to }, false);
+  const nextOf = new Map();
+  for (const course of valid) {
+    const to = encodeURIComponent(course.id); const from = byId.get(to).previousId;
+    if (from && from !== to && byId.has(from)) nextOf.set(from, [...(nextOf.get(from) || []), to]);
   }
-  return { added, updated, total: courses.length, promoted };
+  for (const [from, list] of nextOf) if (!list.includes(byId.get(from).nextId)) await write(from, { nextId: list[0] });
+  // Salary Tracker đã đổi lớp trước của lớp kế tiếp: bỏ liên kết cũ để không chuyển học sinh sang nhầm lớp.
+  const synced = new Set(valid.map((c) => encodeURIComponent(c.id)));
+  for (const c of [...byId.values()]) if (c.nextId && synced.has(c.nextId) && byId.get(c.nextId).previousId !== c.id) await write(c.id, { nextId: "" });
+  return { added, updated, total: courses.length, classes: [...byId.values()] };
+}
+
+// Học sinh giáo viên đã bỏ khỏi lớp (rosterSkip) không được tự thêm lại khi đồng bộ; thêm lại bằng tay thì gỡ khỏi danh sách này.
+function skipAfterSave(skip = [], rows, removed) {
+  const back = new Set(rows.map((r) => r.id));
+  return [...new Set([...skip, ...removed])].filter((id) => !back.has(id));
+}
+// official: nguồn là lớp trước theo Salary Tracker. Khi đó ghi dấu đã kế thừa và các em không chọn.
+// Kế thừa thủ công từ lớp khác không đụng tới quan hệ previousId / nextId.
+function inheritPatch(cls, { sourceId, students, skip, official }) {
+  const rosterSkip = skipAfterSave(cls.rosterSkip, students, official ? skip : []);
+  return official ? { rosterSkip, inheritedFrom: { ...(cls.inheritedFrom || {}), [sourceId]: now() } } : { rosterSkip };
 }
 
 /* --------------------------------- Firestore --------------------------------- */
 const snap = (s) => fixClass({ id: s.id, ...s.data() });
 function fixClass(c) { return c && c.group ? { ...c, group: normalizeGroup(c.group) } : c; }
 const toMs = (v) => (v?.toMillis ? v.toMillis() : v);
+// Lớp bị ẩn (Rules từ chối) coi như không có; mất mạng thì báo lỗi, không nhầm thành "không tìm thấy lớp".
+async function readClass(id) {
+  try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() ? snap(s) : null; }
+  catch (e) { if (e.code === "permission-denied") return null; throw e; }
+}
+// Firestore tự chờ mạng rất lâu; quá thời gian thì báo để giao diện không bị treo.
+const inTime = (p, ms = 20000) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error("Quá thời gian chờ"), { code: "roster/timeout" })), ms); })]).finally(() => clearTimeout(t)); };
 
 const fireApi = {
   async getSite() { const s = await getDoc(doc(db, "hubSite", "main")); return mergeSite(s.exists() ? s.data() : null); },
@@ -180,17 +218,11 @@ const fireApi = {
     try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() && isVisible(snap(s)) ? snap(s) : null; } catch { return null; }
   },
   // Như getPublicClass nhưng lớp đã kết thúc và có lớp lên khoá thì trả về lớp mới.
-  async resolveClass(id) {
-    const raw = async (x) => { try { const s = await getDoc(doc(db, "hubClasses", x)); return s.exists() ? snap(s) : null; } catch { return null; } };
-    return followNext(await raw(id), raw);
-  },
+  async resolveClass(id) { return followNext(await readClass(id), readClass); },
   // Tìm lớp theo đúng mã (không liệt kê các lớp khác).
   async findClassByCode(code) {
-    try {
-      const s = await getDocs(query(collection(db, "hubClasses"), where("hidden", "==", false), where("code", "==", code), limit(1)));
-      const c = s.docs[0] ? snap(s.docs[0]) : null;
-      return followNext(c, async (x) => { try { const d = await getDoc(doc(db, "hubClasses", x)); return d.exists() ? snap(d) : null; } catch { return null; } });
-    } catch { return null; }
+    const s = await getDocsFromServer(query(collection(db, "hubClasses"), where("hidden", "==", false), where("code", "==", code), limit(1)));
+    return followNext(s.docs[0] ? snap(s.docs[0]) : null, readClass);
   },
   // Điểm (thang 10) hiện ở bảng xếp hạng trang lớp.
   async setStudentScore(classId, key, cp, score) { try { await setDoc(doc(db, "hubClasses", classId, "students", key), { scores: { [cp]: score } }, { merge: true }); } catch { /* quản trị đồng bộ sau */ } return true; },
@@ -225,7 +257,8 @@ const fireApi = {
   async savePresets(byCode) { await setDoc(doc(db, "hubSite", "presets"), { byCode: clean(byCode) }); return true; },
   async getClassRaw(id) { try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() ? snap(s) : null; } catch { return null; } },
   async getPaperRaw(classId, cp) { try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() ? unTs(s.data()) : null; } catch { return null; } },
-  async listStudents(classId) { try { const s = await getDocs(collection(db, "hubClasses", classId, "students")); return sortStudents(s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: toMs(d.data().createdAt) }))); } catch { return []; } },
+  // Đọc thẳng từ máy chủ và báo lỗi khi đọc hỏng, để không nhầm "đọc lỗi" với "lớp chưa có học sinh".
+  async listStudents(classId) { const s = await inTime(getDocsFromServer(collection(db, "hubClasses", classId, "students"))); return sortStudents(s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: toMs(d.data().createdAt) }))); },
   async registerStudent(classId, name, key, order) {
     try { await setDoc(doc(db, "hubClasses", classId, "students", key), { name, nameKey: key, order, createdAt: serverTimestamp() }); return { id: key, name, order }; }
     catch (e) { if (e.code === "permission-denied") e.code = "student/exists"; throw e; }
@@ -242,10 +275,33 @@ const fireApi = {
   },
   async listLeaves(classId) { try { const s = await getDocs(collection(db, "hubClasses", classId, "flags")); return s.docs.map((d) => d.data()); } catch { return []; } },
   async saveStudents(classId, rows, removed) {
-    const b = writeBatch(db);
-    removed.forEach((id) => b.delete(doc(db, "hubClasses", classId, "students", id)));
-    rows.forEach((r) => { const { id, createdAt, ...data } = r; b.set(doc(db, "hubClasses", classId, "students", id), clean(data), { merge: true }); });
-    await b.commit(); return true;
+    const ref = doc(db, "hubClasses", classId);
+    return inTime(runTransaction(db, async (tx) => {
+      const cls = await tx.get(ref);
+      const rosterSkip = skipAfterSave(cls.data()?.rosterSkip, rows, removed);
+      removed.forEach((id) => tx.delete(doc(ref, "students", id)));
+      rows.forEach((r) => { const { id, createdAt, ...data } = r; tx.set(doc(ref, "students", id), clean(data), { merge: true }); });
+      if (cls.exists()) tx.set(ref, { rosterSkip }, { merge: true });
+      return { rosterSkip };
+    }));
+  },
+  // Chép học sinh sang lớp mới trong một giao dịch: em nào đã có ở lớp mới (kể cả vừa tự ghi tên) thì giữ nguyên.
+  // Chỉ ghi tên và thứ tự; lớp cũ không bị sửa.
+  async inheritStudents({ targetId, sourceId, students, skip = [], official, startOrder = 0 }) {
+    const ref = doc(db, "hubClasses", targetId);
+    return inTime(runTransaction(db, async (tx) => {
+      const [cls, ...docs] = await Promise.all([tx.get(ref), ...students.map((s) => tx.get(doc(ref, "students", s.id)))]);
+      if (!cls.exists()) throw Object.assign(new Error("Không còn lớp"), { code: "class/missing" });
+      const added = []; const existed = [];
+      students.forEach((s, i) => {
+        if (docs[i].data()?.name) { existed.push({ id: s.id, ...docs[i].data() }); return; }
+        const row = identityOf(s, startOrder + i + 1);
+        tx.set(docs[i].ref, { ...row, createdAt: serverTimestamp() }, { merge: true }); added.push({ id: s.id, ...row });
+      });
+      const patch = inheritPatch(cls.data(), { sourceId, students, skip, official });
+      tx.set(ref, patch, { merge: true });
+      return { added, existed, patch };
+    }));
   },
   async getExam(id) { try { const s = await getDoc(doc(db, "hubExams", id)); return s.exists() ? { id: s.id, ...s.data() } : null; } catch { return null; } },
   async logEvent(type, classId = "", checkpoint = "") {
@@ -336,15 +392,8 @@ const fireApi = {
       writes.slice(i, i + 400).forEach(([id, data]) => b.set(doc(db, "hubClasses", id), clean(data), { merge: true }));
       await b.commit().catch(tag("hub"));
     }
-    // Lớp lên khoá: lớp mới chưa có học sinh thì chép danh sách học sinh của lớp cũ (không chép điểm).
-    for (const { from, to } of result.promoted) {
-      const [src, dst] = await Promise.all([this.listStudents(from), this.listStudents(to)]);
-      if (!src.length || dst.length) continue;
-      const b = writeBatch(db);
-      src.forEach((st) => b.set(doc(db, "hubClasses", to, "students", st.id), { name: st.name, nameKey: st.nameKey || st.id, order: st.order ?? 0, createdAt: serverTimestamp() }));
-      await b.commit().catch(() => {});
-    }
-    return result;
+    const { classes, ...counts } = result;
+    return { ...counts, inherit: await syncRosters(classes, { list: this.listStudents, inherit: this.inheritStudents }) };
   },
   resetDemo: async () => true,
 };
@@ -352,14 +401,14 @@ const fireApi = {
 function clean(v) { return JSON.parse(JSON.stringify(v)); }
 // Lớp đã kết thúc (hoặc đang ẩn vì hết khoá) mà có lớp lên khoá → đi theo nextId tới lớp mới nhất.
 async function followNext(c, get) {
-  let cur = c; let hops = 0;
-  while (cur && cur.nextId && !isVisible(cur) && hops < 6) {
+  if (!c || c.hidden) return null;
+  let cur = c; const seen = new Set([c.id]);
+  while (cur.nextId && !isVisible(cur) && !seen.has(cur.nextId)) {
     const n = await get(cur.nextId); if (!n || n.hidden) break;
-    cur = n; hops++;
+    cur = n; seen.add(n.id);
   }
-  if (!cur || cur.hidden) return null;
-  // Lớp gốc phải đang mở; lớp tới qua lên khoá thì cho xem cả khi chưa khai giảng.
-  return hops || isVisible(cur) ? cur : null;
+  // Lớp gốc phải đang mở; lớp tới qua lên khoá thì cho xem cả khi chưa khai giảng (đã xong hoặc nối vòng thì không).
+  return isVisible(cur) || (seen.size > 1 && !isFinished(cur)) ? cur : null;
 }
 const baseOf = (cp) => String(cp).split("-")[0];
 // Phòng làm bài mở đọc đề trong thời gian làm bài + 60 phút (tối thiểu 3 tiếng) kể từ lúc bấm Bắt đầu.
