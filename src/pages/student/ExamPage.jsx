@@ -228,7 +228,7 @@ export default function ExamPage() {
               <div>
                 <h2 className="font-display text-lg font-bold">Lưu ý khi làm bài</h2>
                 <ul className="mt-3 space-y-2 text-[15px]">
-                  {["Đọc hết đề một lượt rồi mới bắt tay làm.", <>Bài làm mở toàn màn hình. Không mở tab hay ứng dụng khác: <b className="text-coral">mỗi lần rời trang đều được ghi lại.</b></>, "Không dán được nội dung từ ngoài vào ô trả lời.", paper.durationMin ? (isClass ? "Đồng hồ chạy từ lúc giáo viên bấm Bắt đầu, cả lớp hết giờ cùng lúc." : "Đồng hồ bắt đầu chạy khi bấm Bắt đầu làm bài.") : "Bài làm tự lưu trên máy đang dùng.", trialId ? "Làm xong bấm Nộp bài để xem điểm ngay." : "Làm xong bấm Nộp bài, bài được gửi thẳng lên hệ thống."].map((t, i) => (
+                  {["Đọc hết đề một lượt rồi mới bắt tay làm.", <>Bài làm mở toàn màn hình. Không mở tab hay ứng dụng khác: <b className="text-coral">mỗi lần rời trang đều được ghi lại.</b></>, "Không dán được nội dung từ ngoài vào ô trả lời, trừ link bài thực hành.", paper.durationMin ? (isClass ? "Đồng hồ chạy từ lúc giáo viên bấm Bắt đầu, cả lớp hết giờ cùng lúc." : "Đồng hồ bắt đầu chạy khi bấm Bắt đầu làm bài.") : "Bài làm tự lưu trên máy đang dùng.", trialId ? "Làm xong bấm Nộp bài để xem điểm ngay." : "Làm xong bấm Nộp bài, bài được gửi thẳng lên hệ thống."].map((t, i) => (
                     <li key={i} className="flex gap-3"><span className="w-6 shrink-0 pt-0.5 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</span><span>{t}</span></li>
                   ))}
                 </ul>

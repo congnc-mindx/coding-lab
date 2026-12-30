@@ -17,6 +17,11 @@ const LETTERS = "ABCDEFGH";
 const TYPE_LABEL = { choice: "Trắc nghiệm", code: "Viết code", web: "Làm trang web", task: "Thực hành" };
 // Không cho dán nội dung từ ngoài (ví dụ code chép từ ChatGPT) vào ô trả lời.
 const blockPaste = (e) => { e.preventDefault(); toast.err("Không dán được vào ô trả lời, hãy tự gõ"); };
+// Ô trả lời chữ: chỉ cho dán đúng một link (nộp bài thực hành), chữ khác vẫn phải tự gõ.
+const pasteLinkOnly = (e) => {
+  if (/^https?:\/\/\S{4,500}$/i.test((e.clipboardData?.getData("text") || "").trim())) return;
+  e.preventDefault(); toast.err("Ô này chỉ dán được link, nội dung khác hãy tự gõ");
+};
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const filled = (v) => String(v ?? "").trim() !== "";
 
@@ -55,7 +60,7 @@ function Question({ q, value, onChange, canRun }) {
         <div className="mt-3"><WebIDE value={value} onChange={onChange} starter={q.starter} chips={q.chips} steps={q.steps} tests={q.tests} base={q.base} onPaste={blockPaste} /></div>
       )}
       {q.type === "task" && <div className="mt-3"><TaskSteps steps={q.steps} value={value} onChange={onChange} /></div>}
-      {q.type === "text" && <textarea value={value || ""} onChange={(e) => onChange(e.target.value)} onPaste={blockPaste} onDrop={(e) => e.preventDefault()} rows={3} className="field mt-3" placeholder={/Đoán kết quả/.test(q.prompt) ? "Ghi đúng kết quả chương trình in ra" : "Câu trả lời"} />}
+      {q.type === "text" && <textarea value={value || ""} onChange={(e) => onChange(e.target.value)} onPaste={pasteLinkOnly} onDrop={(e) => e.preventDefault()} rows={3} className="field mt-3" placeholder={/Đoán kết quả/.test(q.prompt) ? "Ghi đúng kết quả chương trình in ra" : "Câu trả lời"} />}
     </section>
   );
 }

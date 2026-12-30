@@ -13,6 +13,8 @@ export const DEFAULT_TOOLS = {
   Scratch: [
     { name: "Scratch trên web", url: "https://scratch.mit.edu/projects/editor/", note: "Lập trình ngay trên trình duyệt, không cần cài" },
     { name: "Scratch cài trên máy", url: "https://scratch.mit.edu/download", note: "Dùng được khi không có mạng" },
+    { name: "MakeCode cho Micro:bit", url: "https://makecode.microbit.org/", note: "Khoá Intensive: lập trình và chạy thử Micro:bit" },
+    { name: "Scratch Link", url: "https://scratch.mit.edu/microbit", note: "Khoá Intensive: nối Micro:bit với Scratch, có kèm file HEX" },
   ],
   "Game Maker": [
     { name: "GameMaker 2", url: "https://gamemaker.io/en/download", note: "Chọn bản LTS cho Windows hoặc Mac, miễn phí để học" },

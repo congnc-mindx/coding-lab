@@ -3,8 +3,11 @@
 import { CLASS_CHECKPOINTS, checkpointOf, strengthOf } from "./constants";
 import { sessionDatesOf } from "./progress";
 
+// Đề Scratch Intensive theo giáo trình cũ (trước Micro:bit): không tự giao nữa, vẫn giữ để xem và chấm bài đã nộp.
+export const RETIRED_EXAMS = new Set(["si-checkpoint-1", "si-checkpoint-2", "si-checkpoint-1-easy", "si-checkpoint-2-easy"]);
+
 export function pickExam(exams, cls, cp) {
-  const pool = exams.filter((e) => e.group === cls.group && e.checkpoint === cp && (!e.level || !cls.level || e.level === cls.level));
+  const pool = exams.filter((e) => !RETIRED_EXAMS.has(e.id) && e.group === cls.group && e.checkpoint === cp && (!e.level || !cls.level || e.level === cls.level));
   if (!pool.length) return null;
   const want = strengthOf(cls.strength).suggest;
   const rank = { [want]: 0, medium: 1, easy: 2, hard: 3 };
@@ -52,8 +55,10 @@ export function planAssignments(cls, exams) {
   CLASS_CHECKPOINTS.forEach((cp) => {
     const cur = cls.assignments?.[cp.id] || {};
     const mode = cur.mode === "manual" || cur.mode === "none" ? cur.mode : "auto";
-    const exam = mode === "auto" ? pickExam(exams, cls, cp.id) : mode === "manual" ? exams.find((e) => e.id === cur.examId) || null : null;
     const win = windowOf(cls, cp.id);
+    // Lớp đã tới giờ kiểm tra bằng đề cũ thì giữ nguyên đề đó, để kết quả và bài đã nộp không bị lệch.
+    const keep = mode === "auto" && RETIRED_EXAMS.has(cur.examId) && win.openAt && win.openAt <= Date.now() ? exams.find((e) => e.id === cur.examId) : null;
+    const exam = keep || (mode === "auto" ? pickExam(exams, cls, cp.id) : mode === "manual" ? exams.find((e) => e.id === cur.examId) || null : null);
     const next = exam ? { examId: exam.id, mode, open: !!cur.open, openAt: win.openAt, closeAt: win.closeAt, ver: exam.updatedAt || 0, pv: PAPER_VERSION } : null;
     const same = next ? cur.examId === next.examId && cur.mode === next.mode && cur.openAt === next.openAt && cur.closeAt === next.closeAt && (cur.ver || 0) === next.ver && cur.pv === next.pv : !cur.examId;
     if (!same) out.push({ cp: cp.id, exam, meta: next, mode });

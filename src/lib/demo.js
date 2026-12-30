@@ -8,6 +8,7 @@ import ptjs from "../../exams/pt-js-checkpoints.json";
 import scgmweb from "../../exams/trial-sc-gm-web.json";
 import gmEasy from "../../exams/gm-easy-checkpoints.json";
 import sasics from "../../exams/sa-si-cs-checkpoints.json";
+import siMicrobit from "../../exams/si-microbit-checkpoints.json";
 import easyAll from "../../exams/easy-checkpoints.json";
 
 const iso = (offsetWeeks) => {
@@ -39,6 +40,7 @@ export const DEMO_EXAMS = [
   ...scgmweb,
   ...gmEasy,
   ...sasics,
+  ...siMicrobit,
   ...easyAll,
   ...csb,
   {

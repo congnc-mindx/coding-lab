@@ -18,24 +18,28 @@ const PARTS = [
     need: ["Danh sách các phần sẽ trình bày", "Đánh số để người nghe dễ theo dõi", "Tên phần trùng với tiêu đề từng trang"], tips: ["Chép tiêu đề các trang khung vào là xong", "5 đến 7 dòng là vừa"], avoid: "Thêm hoặc bớt trang nhưng quên sửa lại bố cục" },
   { no: 3, id: "me", title: "Giới thiệu bản thân", tag: "must", ease: 5, time: "10 phút", when: "Làm trong lượt 1. Trang này không phụ thuộc vào sản phẩm.",
     need: ["Tên, tuổi hoặc lớp, mã lớp đang học", "Hai, ba sở thích", "Một điều thú vị khi làm sản phẩm"], tips: ["Dùng ảnh, hình vẽ hoặc nhân vật thay cho chữ", "Kể một chi tiết riêng để mọi người nhớ"], avoid: "Ghi địa chỉ nhà, số điện thoại, email hoặc ngày sinh đầy đủ" },
-  { no: 5, id: "demo", title: "Chạy thử dự án", tag: "must", ease: 4, time: "15 phút", when: "Tạo trang ở lượt 1, chèn ảnh ở lượt 2 khi sản phẩm đã chạy được.",
+  { no: 6, id: "demo", title: "Chạy thử dự án", tag: "must", ease: 4, time: "15 phút", when: "Tạo trang ở lượt 1, chèn ảnh ở lượt 2 khi sản phẩm đã chạy được.",
     need: ["1 đến 3 ảnh chụp sản phẩm", "Cách chơi hoặc cách dùng, tối đa 4 dòng", "Link hoặc nút mở sản phẩm"], tips: ["Mở sẵn sản phẩm ở tab khác trước khi nói", "Quay sẵn một video ngắn để phòng khi lỗi mạng"], avoid: "Để trang chỉ có chữ \"Demo\", không có hình" },
-  { no: 8, id: "thanks", title: "Cảm ơn", tag: "must", ease: 5, time: "3 phút", when: "Làm trong lượt 1, chép từ trang chào mừng sang rồi đổi chữ.",
+  { no: 10, id: "thanks", title: "Cảm ơn", tag: "must", ease: 5, time: "3 phút", when: "Làm trong lượt 1, chép từ trang chào mừng sang rồi đổi chữ.",
     need: ["Một câu cảm ơn ngắn", "Một hình cho vui mắt"], tips: ["Kèm link sản phẩm để mọi người mở thử", "Dùng lại nền trang chào mừng cho đồng bộ"], avoid: "Viết lời cảm ơn thành một đoạn dài" },
-  { no: 9, id: "qa", title: "Q&A", tag: "easy", ease: 5, time: "3 phút", when: "Làm trong lượt 1. Có thể gộp chung với trang cảm ơn nếu đã đủ 8 trang.",
+  { no: 11, id: "qa", title: "Q&A", tag: "easy", ease: 5, time: "3 phút", when: "Làm trong lượt 1. Có thể gộp chung với trang cảm ơn nếu đã đủ 8 trang.",
     need: ["Một dòng mời đặt câu hỏi là đủ"], tips: ["Chuẩn bị trước câu trả lời cho \"Phần nào khó nhất?\"", "Chưa biết trả lời thì nói sẽ tìm hiểu thêm"], avoid: "Đoán bừa khi chưa chắc câu trả lời" },
   { no: 4, id: "process", title: "Quá trình làm sản phẩm", tag: "flex", ease: 3, time: "20 phút", when: "Lượt 1 chỉ cần tạo khung các mốc. Lượt 2 điền việc đã làm thật.",
     need: ["3 đến 5 mốc: tuần, buổi hoặc bước", "Mỗi mốc một việc chính", "Ảnh sản phẩm lúc đầu và lúc sau, nếu có"], tips: ["Dùng sơ đồ đường thời gian có sẵn trong Canva", "Nhìn lại ảnh chụp màn hình để nhớ thứ tự"], avoid: "Viết thành đoạn dài, hoặc chép quy trình trên mạng không đúng bài mình" },
-  { no: 6, id: "hard", title: "Khó khăn", tag: "flex", ease: 2, time: "20 phút", when: "Để dành đến lượt 2. Đây là trang ít bạn làm, nên rất dễ gây ấn tượng.",
+  { no: 5, id: "features", title: "Các tính năng", tag: "flex", ease: 4, time: "10 phút", when: "Lượt 1 ghi tên các tính năng định làm. Lượt 2 xoá cái chưa kịp làm, thêm hình.",
+    need: ["3 đến 5 tính năng chính", "Mỗi tính năng một dòng: dùng để làm gì", "Một hình nhỏ hoặc biểu tượng cho mỗi ý"], tips: ["Nhìn vào sản phẩm và hỏi: \"Người dùng làm được gì?\"", "Đánh dấu tính năng mình tự hào nhất để nói kỹ hơn"], avoid: "Liệt kê tính năng chưa làm xong như thể đã có" },
+  { no: 7, id: "pros", title: "Ưu, nhược điểm", tag: "flex", ease: 3, time: "10 phút", when: "Để dành đến lượt 2, sau khi có ít nhất một người dùng thử.",
+    need: ["2 hoặc 3 điểm sản phẩm làm tốt", "1 hoặc 2 điểm còn yếu", "Mỗi ý là một điều thấy được khi dùng thử"], tips: ["Chia trang làm hai cột cho dễ nhìn", "Lấy nhược điểm làm ý mở đầu cho trang định hướng"], avoid: "Ghi \"không có nhược điểm\", hoặc chỉ khen chung chung" },
+  { no: 8, id: "hard", title: "Khó khăn", tag: "flex", ease: 2, time: "20 phút", when: "Để dành đến lượt 2. Đây là trang ít bạn làm, nên rất dễ gây ấn tượng.",
     need: ["Một lỗi hoặc một việc khó nhớ nhất", "Đã thử những cách nào", "Cuối cùng sửa ra sao, học được gì"], tips: ["Theo 3 ô: Gặp gì, Đã thử, Cách sửa", "Chụp đúng đoạn code hoặc khối lệnh đã sửa"], avoid: "Chỉ ghi \"code khó\", không nói khó ở đâu" },
-  { no: 7, id: "next", title: "Định hướng", tag: "flex", ease: 3, time: "10 phút", when: "Để dành đến lượt 2, khi đã chơi thử và biết sản phẩm còn thiếu gì.",
+  { no: 9, id: "next", title: "Định hướng", tag: "flex", ease: 3, time: "10 phút", when: "Để dành đến lượt 2, khi đã chơi thử và biết sản phẩm còn thiếu gì.",
     need: ["Điều sản phẩm còn thiếu", "2 hoặc 3 ý muốn làm tiếp", "Mỗi ý là một việc cụ thể"], tips: ["Hỏi người chơi thử: \"Muốn có thêm gì?\"", "Bắt đầu bằng câu: \"Nếu có thêm 1 tháng...\""], avoid: "Viết chung chung như \"làm cho hay hơn\"" },
 ];
 const BY_NO = [...PARTS].sort((a, b) => a.no - b.no);
 
 const ROUNDS = [
   { title: "Lượt 1: Dựng khung", sub: "Làm sớm, khoảng 40 phút", color: "var(--color-mint)", steps: ["Tạo đủ 8 trang trống, đặt tiêu đề cho từng trang", "Chọn một phong cách: 2 phông chữ, 3 màu", "Làm xong các trang dễ: chào mừng, bố cục, giới thiệu bản thân, cảm ơn, Q&A"] },
-  { title: "Lượt 2: Điền nội dung", sub: "Khi sản phẩm đã gần xong", color: "var(--color-accent)", steps: ["Chụp ảnh sản phẩm, dán vào trang chạy thử", "Quay lại viết quá trình, khó khăn, định hướng", "Tập nói một lần, bấm giờ, bỏ bớt chữ thừa"] },
+  { title: "Lượt 2: Điền nội dung", sub: "Khi sản phẩm đã gần xong", color: "var(--color-accent)", steps: ["Chụp ảnh sản phẩm, dán vào trang chạy thử", "Quay lại viết quá trình, tính năng, ưu nhược điểm, khó khăn, định hướng", "Tập nói một lần, bấm giờ, bỏ bớt chữ thừa"] },
 ];
 const STYLES = [
   ["cover", "Kiểu game", "Nền tối, màu nổi, hình pixel. Hợp với Scratch, Game Maker."],
@@ -146,7 +150,7 @@ export default function SlidesGuidePage() {
           <h1 className="mt-2 font-display text-3xl font-extrabold leading-tight sm:text-5xl sm:leading-[1.1]">Làm slides thuyết trình cuối khoá</h1>
           <p className="mt-4 max-w-xl text-lg text-ink-soft">Phần nào dễ thì làm trước, phần nào khó thì để dành. Có gợi ý và ví dụ cho từng trang.</p>
           <p className="mt-5 flex items-center gap-3 rounded-lg bg-accent-soft px-4 py-3"><House size={20} className="shrink-0 text-accent" /><span>Làm slides là <b>nhiệm vụ ở nhà</b>, không làm tại lớp.</span></p>
-          <button type="button" onClick={() => scrollToId("ban-do")} className="btn btn-primary mt-5">Xem 9 phần <ArrowDown size={16} /></button>
+          <button type="button" onClick={() => scrollToId("ban-do")} className="btn btn-primary mt-5">Xem {PARTS.length} phần <ArrowDown size={16} /></button>
         </div>
         <Frame name="cover" />
       </section>
@@ -159,7 +163,7 @@ export default function SlidesGuidePage() {
       </div>
       <p className="mt-3 text-[15px]">Thời lượng nói: <b>3 đến 5 phút</b>, gồm cả phần chạy thử.</p>
 
-      <Head id="ban-do" kicker="9 phần" title="Phần nào dễ, phần nào khó?">Năm phần màu xanh lá là bắt buộc, chọn thêm ít nhất 3 trang nữa cho đủ 8. Càng nhiều sao càng dễ. Bấm vào một phần để xem ví dụ.</Head>
+      <Head id="ban-do" kicker={`${PARTS.length} phần`} title="Phần nào dễ, phần nào khó?">Năm phần màu xanh lá là bắt buộc, chọn thêm ít nhất 3 trang nữa cho đủ 8. Càng nhiều sao càng dễ. Bấm vào một phần để xem ví dụ.</Head>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {BY_NO.map((p) => (
           <button key={p.no} type="button" onClick={() => scrollToId(`phan-${p.no}`)} className="chunk flex items-center gap-3 p-4 text-left transition hover:border-ink">
@@ -168,7 +172,7 @@ export default function SlidesGuidePage() {
           </button>
         ))}
       </div>
-      <p className="mt-3 text-sm text-ink-soft">Có thể thêm trang khác như ý tưởng, cách chơi, công nghệ sử dụng, điểm mạnh và điểm yếu.</p>
+      <p className="mt-3 text-sm text-ink-soft">Có thể thêm trang khác như ý tưởng, cách chơi, công nghệ sử dụng, phân công trong nhóm.</p>
 
       <Head kicker="Cách làm" title="Dựng khung trước, điền nội dung sau">Không cần làm một mạch từ đầu đến cuối. Chia làm hai lượt sẽ nhẹ hơn nhiều.</Head>
       <div className="mt-4 grid gap-3 md:grid-cols-2">

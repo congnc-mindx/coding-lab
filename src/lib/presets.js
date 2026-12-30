@@ -25,13 +25,13 @@ export function hasPresentation(cls, presets) {
 // Quản trị sửa được ở Mẫu theo mã lớp; để trống thì dùng nội dung mặc định này.
 const COMMON = [
   "Slides tối thiểu 8 trang, làm ở nhà. Bắt buộc có: chào mừng, bố cục, giới thiệu bản thân, chạy thử dự án, cảm ơn",
-  "Các trang còn lại tự chọn: quá trình làm sản phẩm, khó khăn, định hướng, Q&A",
+  "Các trang còn lại tự chọn: quá trình làm sản phẩm, các tính năng, ưu và nhược điểm, khó khăn, định hướng, Q&A",
   "Thuyết trình 3–5 phút, chạy thử sản phẩm trực tiếp trước lớp",
 ];
 export const DEFAULT_OUTCOMES = {
   SB: ["Trò chơi hoặc câu chuyện Scratch hoàn chỉnh, chủ đề tự chọn", "Ít nhất 3 nhân vật và 1 phông nền phù hợp chủ đề", "Dùng sự kiện, vòng lặp và câu lệnh điều kiện", "Có biến (điểm hoặc thời gian) hiện trên sân khấu", "Có bản sao (clone) hoặc phát tin – nhận tin"],
   SA: ["Trò chơi Scratch có màn hình bắt đầu (menu) và màn hình kết thúc", "Nút bấm có hiệu ứng hover", "Dùng danh sách để lưu dữ liệu (điểm, bảng xếp hạng, vật phẩm...)", "Có ít nhất 1 thẻ lệnh My Blocks có tham số", "Điểm số hoặc thời gian hiển thị rõ ràng"],
-  SI: ["Dự án Scratch có timeline và sơ đồ giao diện khép kín", "Có hiệu ứng bắt đầu, hiệu ứng phá huỷ và hiệu ứng kết thúc", "Dùng ít nhất 1 phần mở rộng (Text to Speech, Pen, Music...)", "Hình ảnh, âm thanh đồng nhất một phong cách", "Nêu được chỗ đã dùng AI hỗ trợ và cách em kiểm tra lại"],
+  SI: ["Sản phẩm dùng Micro:bit giải quyết một vấn đề cụ thể, nói rõ ai dùng và dùng để làm gì", "Dùng ít nhất 2 cảm biến hoặc thiết bị (ánh sáng, âm thanh, từ trường, siêu âm, lửa, mưa, servo, LED...)", "Chương trình MakeCode có biến và câu lệnh điều kiện, chạy đúng khi thử nhiều lần", "Có mô hình lắp ráp chắc chắn, dây nối gọn gàng", "Làm theo nhóm: mỗi bạn trình bày được phần mình đã làm"],
   GB: ["Game Game Maker có room menu, room chơi và room kết thúc", "Nhân vật điều khiển được bằng bàn phím", "Có va chạm và tính điểm", "Dùng alarm để sinh vật thể hoặc kẻ địch", "Có âm thanh hoặc nhạc nền"],
   GA: ["Game Game Maker có trọng lực, nhảy và đứng được trên mặt đất", "Có kẻ địch hoặc chướng ngại vật, có cách thắng và thua", "Dùng biến toàn cục (điểm, mạng) hiện trên màn hình", "Dùng kế thừa (object cha – con) cho các đối tượng giống nhau", "Màn chơi vẽ bằng tileset, có camera đi theo nhân vật"],
   GI: ["Game viết bằng code GML", "Di chuyển và va chạm cả phương ngang và phương dọc", "Nhân vật hoặc kẻ địch dùng máy trạng thái (state)", "Hoạt ảnh đổi theo trạng thái (đứng, chạy, nhảy...)", "Có ít nhất 1 hàm (script) tự viết"],
