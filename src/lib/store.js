@@ -66,6 +66,8 @@ const demoApi = {
   listResources: () => wait(Object.values(demo.resources)),
   getPresets: () => wait(demo.presets || {}),
   savePresets: (byCode) => { demo.presets = byCode; saveDemo(); return wait(true); },
+  getMessages: () => wait(demo.messages || null),
+  saveMessages: (list) => { demo.messages = list; saveDemo(); return wait(true); },
   getClassRaw: (id) => wait(demo.classes[id] ? fixClass(demo.classes[id]) : null),
   getPaperRaw: (classId, cp) => wait(demo.papers[`${classId}/${cp}`] || null),
   getExam: (id) => wait(demo.exams[id] || null),
@@ -260,6 +262,9 @@ const fireApi = {
   async listResources() { const s = await getDocs(collection(db, "hubResources")); return s.docs.map(snap); },
   async getPresets() { try { const s = await getDoc(doc(db, "hubSite", "presets")); return s.exists() ? s.data().byCode || {} : {}; } catch { return {}; } },
   async savePresets(byCode) { await setDoc(doc(db, "hubSite", "presets"), { byCode: clean(byCode) }); return true; },
+  // Mẫu tin nhắn soạn sẵn của trang quản trị (null = chưa sửa, dùng mẫu mặc định).
+  async getMessages() { const s = await getDoc(doc(db, "hubSite", "messages")); return s.exists() ? s.data().list || null : null; },
+  async saveMessages(list) { await setDoc(doc(db, "hubSite", "messages"), { list: clean(list) }); return true; },
   async getClassRaw(id) { try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() ? snap(s) : null; } catch { return null; } },
   async getPaperRaw(classId, cp) { try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() ? unTs(s.data()) : null; } catch { return null; } },
   // Đọc thẳng từ máy chủ và báo lỗi khi đọc hỏng, để không nhầm "đọc lỗi" với "lớp chưa có học sinh".

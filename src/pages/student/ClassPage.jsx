@@ -12,6 +12,7 @@ import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
 import { scheduleText } from "../../components/ClassCard";
 import Reveal, { rise, stagger } from "../../components/Reveal";
+import SessionTimeline from "../../components/SessionTimeline";
 import SlidesLinkModal from "../../components/SlidesLinkModal";
 import Spinner from "../../components/Spinner";
 import { toast } from "../../components/Toaster";
@@ -370,6 +371,8 @@ export default function ClassPage() {
       <motion.div variants={stagger} initial="hidden" animate="show" className={`mt-4 grid gap-3 sm:grid-cols-2 ${cps.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         {cps.map((cp) => <CheckpointCard key={cp.id} cls={cls} cp={cp} progress={p} final={cp.id === "s14" && finalOpen ? { go: goFinal, fresh: !seen } : null} />)}
       </motion.div>
+
+      <SessionTimeline cls={cls} />
 
       <Reveal className="mt-12"><p className="kicker">02 — Tài liệu</p><h2 className="mt-2 font-display text-2xl font-extrabold">{robot ? "Tài nguyên môn học" : "Bài học & tài nguyên"}</h2></Reveal>
       <div className="mt-4 overflow-hidden rounded-xl border border-line bg-white">

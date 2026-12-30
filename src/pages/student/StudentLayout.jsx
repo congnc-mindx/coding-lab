@@ -11,7 +11,9 @@ import { scrollToId, scrollToTop, useSmoothScroll } from "../../components/Smoot
 import Logo from "../../components/Logo";
 import ThemeToggle from "../../components/ThemeToggle";
 import ClassCodeForm from "../../components/ClassCodeForm";
+import GuideBot from "../../components/GuideBot";
 import { Modal } from "../../components/ui";
+import { hiddenOn } from "../../lib/guide";
 
 // Lần đầu vào trang: hỏi mục đích để đưa thẳng tới đúng chỗ.
 function IntentModal() {
@@ -102,6 +104,9 @@ function Nav({ brand }) {
   );
 }
 
+// Phiếu đánh giá có thanh nút dính đáy màn hình nên đặt các nút nổi cao hơn.
+const cornerBottom = (pathname, up = 0) => `calc(${(pathname === "/hoc-thu/danh-gia" ? 5.5 : 1.25) + up}rem + env(safe-area-inset-bottom))`;
+
 // Nút lên đầu trang: nổi ở góc dưới bên phải, chỉ hiện khi đã cuộn xuống.
 function BackToTop() {
   const { pathname } = useLocation();
@@ -111,8 +116,8 @@ function BackToTop() {
     on(); window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
-  // Phiếu đánh giá có thanh nút dính đáy màn hình nên đặt nút cao hơn.
-  const bottom = `calc(${pathname === "/hoc-thu/danh-gia" ? "5.5rem" : "1.25rem"} + env(safe-area-inset-bottom))`;
+  // Nằm trên nút Trợ giúp (trang làm bài không có nút đó).
+  const bottom = cornerBottom(pathname, hiddenOn(pathname) ? 0 : 3.5);
   return (
     <AnimatePresence>
       {show && (
@@ -199,6 +204,7 @@ function PreviewBar() {
 export default function StudentLayout() {
   useSmoothScroll();
   const outlet = useOutlet();
+  const { pathname } = useLocation();
   const { scrollYProgress } = useScroll();
   // Hiện ngay dữ liệu lần trước (nếu có), rồi lặng lẽ cập nhật bản mới.
   const [data, setData] = useState(readCache);
@@ -230,6 +236,7 @@ export default function StudentLayout() {
         <Footer site={ctx.site} />
       </div>
       <BackToTop />
+      <GuideBot bottom={cornerBottom(pathname)} />
     </SiteContext.Provider>
   );
 }

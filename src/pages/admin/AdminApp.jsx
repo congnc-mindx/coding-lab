@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { NavLink, Route, Routes, Link, useLocation } from "react-router-dom";
 import { motion } from "motion/react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { BarChart3, ClipboardCheck, DoorOpen, Eye, FileText, Flag, Layers, LayoutTemplate, LogOut, RefreshCw, School, Menu, X } from "lucide-react";
+import { BarChart3, CalendarDays, ClipboardCheck, DoorOpen, Eye, FileText, Flag, Layers, LayoutTemplate, LogOut, MessageSquareText, RefreshCw, School, Menu, Table2, X } from "lucide-react";
 import SubmissionsAdmin from "./SubmissionsAdmin";
 import ComplaintsAdmin from "./ComplaintsAdmin";
 import RoomsAdmin, { useRooms } from "./RoomsAdmin";
@@ -23,6 +23,9 @@ import Dashboard from "./Dashboard";
 import ClassesAdmin from "./ClassesAdmin";
 import ExamsAdmin from "./ExamsAdmin";
 import BuilderAdmin from "./BuilderAdmin";
+import CalendarAdmin from "./CalendarAdmin";
+import GradebookAdmin from "./GradebookAdmin";
+import MessagesAdmin from "./MessagesAdmin";
 
 const AdminCtx = createContext(null);
 export const useAdmin = () => useContext(AdminCtx);
@@ -77,10 +80,13 @@ function RoomBadge() {
 
 const NAV = [
   ["/admin", "Báo cáo", BarChart3],
+  ["/admin/lich", "Lịch dạy", CalendarDays],
   ["/admin/phong-thi", "Phòng thi", DoorOpen],
   ["/admin/lop", "Lớp học & giao đề", School],
   ["/admin/bai-nop", "Bài nộp & điểm", ClipboardCheck],
+  ["/admin/so-diem", "Sổ điểm", Table2],
   ["/admin/khieu-nai", "Khiếu nại", Flag],
+  ["/admin/tin-nhan", "Mẫu tin nhắn", MessageSquareText],
   ["/admin/de", "Ngân hàng đề", FileText],
   ["/admin/mau", "Mẫu theo mã lớp", Layers],
   ["/admin/giao-dien", "Giao diện trang", LayoutTemplate],
@@ -222,11 +228,11 @@ function Shell({ user, onLogout }) {
   return (
     <AdminCtx.Provider value={ctx}>
       <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[250px_1fr]">
-        <aside className={`fixed inset-y-0 left-0 z-50 w-[250px] border-r border-line bg-white p-4 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${menu ? "translate-x-0" : "-translate-x-full"}`}>
+        <aside className={`fixed inset-y-0 left-0 z-50 flex w-[250px] flex-col border-r border-line bg-white p-4 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${menu ? "translate-x-0" : "-translate-x-full"}`}>
           <div className="flex items-center gap-2 px-1"><Logo size={28} /><span className="font-display text-lg font-extrabold">Quản trị</span>
             <button className="ml-auto lg:hidden" onClick={() => setMenu(false)}><X /></button></div>
           {IS_DEMO && <div className="mt-3 rounded-lg bg-sun px-2 py-1 text-center text-xs font-bold">CHẾ ĐỘ DEMO</div>}
-          <nav className="mt-5 space-y-1">
+          <nav className="scrollbar-thin mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto">
             {NAV.map(([to, label, Icon]) => (
               <NavLink key={to} to={to} end onClick={() => setMenu(false)} className={({ isActive }) => `relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${isActive ? "text-ink" : "text-ink-soft hover:bg-cream"}`}>
                 {({ isActive }) => (<>
@@ -236,7 +242,7 @@ function Shell({ user, onLogout }) {
               </NavLink>
             ))}
           </nav>
-          <div className="absolute inset-x-4 bottom-4 space-y-2">
+          <div className="shrink-0 space-y-2 border-t border-line pt-3">
             {HAS_SALARY && salaryOk !== null && (
               <button type="button" onClick={() => !salaryOk && setAskSalary(true)} className="flex w-full items-center gap-2 px-1 text-left font-mono text-[11px] text-ink-soft">
                 <span className={`h-1.5 w-1.5 rounded-full ${salaryOk ? "bg-mint" : "bg-coral"}`} />
@@ -275,6 +281,9 @@ function Shell({ user, onLogout }) {
                 <Route path="mau" element={<PresetsAdmin />} />
                 <Route path="bai-nop" element={<SubmissionsAdmin />} />
                 <Route path="khieu-nai" element={<ComplaintsAdmin />} />
+                <Route path="lich" element={<CalendarAdmin />} />
+                <Route path="so-diem" element={<GradebookAdmin />} />
+                <Route path="tin-nhan" element={<MessagesAdmin />} />
                 <Route path="phong-thi" element={<RoomsAdmin />} />
               </Routes>
             </div>
