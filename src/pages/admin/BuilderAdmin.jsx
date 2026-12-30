@@ -11,6 +11,7 @@ import { HomeView } from "../student/Home";
 import Spinner from "../../components/Spinner";
 import { toast } from "../../components/Toaster";
 import { useAdmin } from "./AdminApp";
+import AskedQuestions from "./AskedQuestions";
 import { Field, Seg, Select, Toggle } from "./ui";
 
 const TABS = [
@@ -177,6 +178,7 @@ export default function BuilderAdmin() {
               <button onClick={() => setItems([...items, { id: rid(), title: "Trang mới", tag: "Gợi ý", desc: "", url: "https://" }])} className="btn btn-ghost w-full !text-sm"><Plus size={15} /> Thêm gợi ý</button>
             </>}
             {tab === "faq" && <>
+              <AskedQuestions onAdd={(q) => set("faq", [...site.faq, { id: rid(), q, a: "" }])} />
               <Reorder.Group axis="y" values={site.faq} onReorder={(v) => set("faq", v)} className="space-y-2">
                 {site.faq.map((f) => (
                   <SortRow key={f.id} value={f}>

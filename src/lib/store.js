@@ -68,6 +68,9 @@ const demoApi = {
   savePresets: (byCode) => { demo.presets = byCode; saveDemo(); return wait(true); },
   getMessages: () => wait(demo.messages || null),
   saveMessages: (list) => { demo.messages = list; saveDemo(); return wait(true); },
+  logAsk: (q, ai) => { demo.asks ||= {}; const id = uid(); demo.asks[id] = { id, q, ai, at: now() }; saveDemo(); return wait(true); },
+  listAsks: () => wait(Object.values(demo.asks || {}).sort((a, b) => b.at - a.at)),
+  deleteAsks: (ids) => { ids.forEach((id) => delete demo.asks?.[id]); saveDemo(); return wait(true); },
   getClassRaw: (id) => wait(demo.classes[id] ? fixClass(demo.classes[id]) : null),
   getPaperRaw: (classId, cp) => wait(demo.papers[`${classId}/${cp}`] || null),
   getExam: (id) => wait(demo.exams[id] || null),
@@ -265,6 +268,10 @@ const fireApi = {
   // Mẫu tin nhắn soạn sẵn của trang quản trị (null = chưa sửa, dùng mẫu mặc định).
   async getMessages() { const s = await getDoc(doc(db, "hubSite", "messages")); return s.exists() ? s.data().list || null : null; },
   async saveMessages(list) { await setDoc(doc(db, "hubSite", "messages"), { list: clean(list) }); return true; },
+  // Câu hỏi mục Trợ giúp chưa có câu soạn sẵn (đã bỏ thông tin cá nhân), để quản trị bổ sung vào Hỏi đáp.
+  async logAsk(q, ai) { try { await addDoc(collection(db, "hubAsks"), { q: String(q).slice(0, 200), ai: !!ai, at: serverTimestamp() }); } catch { /* không chặn học sinh */ } return true; },
+  async listAsks() { const s = await getDocs(query(collection(db, "hubAsks"), limit(300))); return s.docs.map((d) => ({ id: d.id, ...d.data(), at: toMs(d.data().at) })).sort((a, b) => b.at - a.at); },
+  async deleteAsks(ids) { const b = writeBatch(db); ids.forEach((id) => b.delete(doc(db, "hubAsks", id))); await b.commit(); return true; },
   async getClassRaw(id) { try { const s = await getDoc(doc(db, "hubClasses", id)); return s.exists() ? snap(s) : null; } catch { return null; } },
   async getPaperRaw(classId, cp) { try { const s = await getDoc(doc(db, "hubClasses", classId, "papers", cp)); return s.exists() ? unTs(s.data()) : null; } catch { return null; } },
   // Đọc thẳng từ máy chủ và báo lỗi khi đọc hỏng, để không nhầm "đọc lỗi" với "lớp chưa có học sinh".

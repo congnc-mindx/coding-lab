@@ -5,6 +5,7 @@ import { ArrowRight, MessageCircleQuestion, RotateCcw, Send, X } from "lucide-re
 import { getRecent } from "../hooks/usePrefs";
 import { useSite } from "../hooks/useSite";
 import { answerText, classAnswer, codeIn, findTopic, hiddenOn, suggestionsFor, topicById } from "../lib/guide";
+import { HAS_AI, askAi, scrub } from "../lib/askAi";
 import { api, track } from "../lib/store";
 import { scrollToId } from "./SmoothScroll";
 
@@ -71,6 +72,10 @@ export default function GuideBot({ bottom }) {
         if (!hit) return say({ text: `Chưa thấy lớp ${code}. Kiểm tra lại mã lớp trong nhóm lớp.` });
       }
       if (hit) return reply(hit);
+      // Không có câu soạn sẵn: hỏi AI (nếu đã bật), rồi ghi lại câu hỏi để quản trị bổ sung.
+      const ai = await askAi(q);
+      api.logAsk(scrub(q), !!ai);
+      if (ai) return say({ text: ai, ai: true });
       say({ text: near.length ? "Ý bạn là câu nào dưới đây?" : "Mình chưa có câu trả lời cho câu này. Thử hỏi ngắn hơn, hoặc nhắn vào nhóm lớp để hỏi giáo viên.", ask: near.length ? near : ["enter", "exam", "docs"].map(topicById) });
     });
   };
@@ -103,6 +108,7 @@ export default function GuideBot({ bottom }) {
               {log.map((m, i) => (
                 <div key={i} className={m.from === "me" ? "flex justify-end" : ""}>
                   <div className={`max-w-[88%] whitespace-pre-line break-words rounded-lg px-3 py-2 text-[15px] leading-6 ${m.from === "me" ? "bg-ink text-white" : "w-fit border border-line bg-white"}`}>{m.text}</div>
+                  {m.ai && <p className="mt-1 text-xs text-ink-soft">AI trả lời, có thể sai. Chưa chắc thì hỏi giáo viên.</p>}
                   {m.go && <div className="mt-2 flex flex-wrap gap-2">{m.go.map((g) => <button key={g.label} type="button" onClick={() => act(g)} className="btn btn-primary !px-3 !py-1.5 !text-sm">{g.label} <ArrowRight size={14} /></button>)}</div>}
                   {m.ask && <div className="mt-2 flex flex-col items-start gap-1.5">{m.ask.map((t) => <button key={t.id} type="button" disabled={busy} onClick={() => pick(t)} className="rounded-lg border border-line bg-white px-3 py-1.5 text-left text-sm font-semibold hover:border-ink">{t.q}</button>)}</div>}
                 </div>
@@ -112,10 +118,11 @@ export default function GuideBot({ bottom }) {
             <div data-lenis-prevent className="scrollbar-none flex gap-1.5 overflow-x-auto border-t border-line px-3 pt-2.5">
               {suggestionsFor(pathname).map(topicById).map((t) => <button key={t.id} type="button" disabled={busy} onClick={() => pick(t)} className="shrink-0 rounded-md border border-line bg-paper px-2.5 py-1.5 text-xs font-semibold hover:border-ink">{t.q}</button>)}
             </div>
-            <form onSubmit={ask} className="flex gap-2 p-3">
+            <form onSubmit={ask} className={`flex gap-2 p-3 ${HAS_AI ? "pb-1.5" : ""}`}>
               <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder="Gõ câu hỏi hoặc mã lớp" aria-label="Câu hỏi" className="field !py-2 !text-base" />
               <button disabled={!text.trim() || busy} className="btn btn-primary !px-3" aria-label="Gửi câu hỏi"><Send size={16} /></button>
             </form>
+            {HAS_AI && <p className="px-3 pb-2.5 text-xs text-ink-soft">Câu lạ sẽ do AI trả lời. Đừng gõ họ tên, số điện thoại, địa chỉ.</p>}
           </motion.section>
         )}
       </AnimatePresence>
