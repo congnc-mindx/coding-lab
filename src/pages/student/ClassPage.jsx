@@ -135,7 +135,7 @@ function RankTable({ rows }) {
   );
 }
 
-function ProjectsTable({ cls, students, present, onSlides }) {
+function ProjectsTable({ cls, students, present, onProject }) {
   const rows = students.filter((r) => r.name);
   if (!present) return (
     <section className="mt-12">
@@ -149,11 +149,11 @@ function ProjectsTable({ cls, students, present, onSlides }) {
       <p className="mt-2 font-mono text-xs text-ink-soft">Điểm thang 10, tự chấm khi nộp bài; câu tự luận được chấm thêm sau.</p>
     </section>
   );
-  return <FinalSection cls={cls} rows={rows} onSlides={onSlides} />;
+  return <FinalSection cls={cls} rows={rows} onProject={onProject} />;
 }
 
 // Buổi 14: thuyết trình sản phẩm cuối khoá. Mở sau bài checkpoint 2 (buổi 9).
-function FinalSection({ cls, rows, onSlides }) {
+function FinalSection({ cls, rows, onProject }) {
   const [paste, setPaste] = useState(null); // { id } khi đang mở hộp dán link
   const { presets } = useSite();
   const unlocked = finalUnlocked(cls);
@@ -175,6 +175,8 @@ function FinalSection({ cls, rows, onSlides }) {
       </div>
     </section>
   );
+  // Ô còn trống khi lớp đang nhận dự án: nút mở form cho đúng học sinh ở dòng đó.
+  const add = (r, label, what) => cls.slidesOpen && <button type="button" onClick={() => setPaste({ id: r.id })} aria-label={`Thêm ${what} của ${r.name}`} className="whitespace-nowrap font-medium text-accent hover:underline">{label}</button>;
   return (
     <section id="final" className="mt-12 scroll-mt-24">
       {head}
@@ -191,8 +193,8 @@ function FinalSection({ cls, rows, onSlides }) {
         <div className="min-w-0">
           {cls.slidesOpen && rows.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-mint/40 bg-mint/10 px-4 py-2.5">
-              <p className="min-w-0 flex-1 text-sm"><b>Đang nhận link slides.</b> Dán link Canva của mình vào bảng.</p>
-              <button type="button" onClick={() => setPaste({})} className="btn btn-primary !px-3 !py-1.5 !text-sm"><Link2 size={15} /> Dán link</button>
+              <p className="min-w-0 flex-1 text-sm"><b>Đang nhận dự án.</b> Gửi tên dự án, link slides và link sản phẩm của mình.</p>
+              <button type="button" onClick={() => setPaste({})} className="btn btn-primary !px-3 !py-1.5 !text-sm"><Link2 size={15} /> Gửi dự án</button>
             </div>
           )}
           {rows.length > 0 ? (
@@ -206,11 +208,9 @@ function FinalSection({ cls, rows, onSlides }) {
                     <tr key={r.id} className="border-t border-line first:border-0">
                       <td className="px-4 py-3 font-mono font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
                       <td className="px-4 py-3 font-semibold">{r.name}</td>
-                      <td className="px-4 py-3">{r.product || <span className="text-ink-soft/50">—</span>}</td>
-                      <td className="px-4 py-3">{cls.slidesOpen && !r.slidesUrl
-                        ? <button type="button" onClick={() => setPaste({ id: r.id })} aria-label={`Dán link slides của ${r.name}`} className="whitespace-nowrap font-medium text-accent hover:underline">Dán link</button>
-                        : <Ext href={r.slidesUrl} label="Mở" onClick={() => track("click_slides", cls.id)} />}</td>
-                      <td className="px-4 py-3"><Ext href={r.productUrl} label="Xem" onClick={() => track("click_product", cls.id)} /></td>
+                      <td className="px-4 py-3">{r.product || add(r, "Thêm tên", "tên dự án") || <span className="text-ink-soft/50">—</span>}</td>
+                      <td className="px-4 py-3">{(!r.slidesUrl && add(r, "Dán link", "link slides")) || <Ext href={r.slidesUrl} label="Mở" onClick={() => track("click_slides", cls.id)} />}</td>
+                      <td className="px-4 py-3">{(!r.productUrl && add(r, "Dán link", "link sản phẩm")) || <Ext href={r.productUrl} label="Xem" onClick={() => track("click_product", cls.id)} />}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -219,8 +219,8 @@ function FinalSection({ cls, rows, onSlides }) {
           ) : (
             <p className="rounded-xl border border-dashed border-line px-5 py-6 text-center text-sm text-ink-soft">Thứ tự thuyết trình sẽ được cập nhật sớm.</p>
           )}
-          <p className="mt-2 text-xs text-ink-soft">Thứ tự dòng là thứ tự lên thuyết trình. {cls.slidesOpen ? "Gửi tên dự án và link sản phẩm" : "Gửi tên dự án, link slides và link sản phẩm"} cho thầy cô trước buổi 14.</p>
-          {paste && <SlidesLinkModal cls={cls} rows={rows} studentId={paste.id} onClose={() => setPaste(null)} onSaved={(id, url) => { onSlides(id, url); setPaste(null); }} />}
+          <p className="mt-2 text-xs text-ink-soft">Thứ tự dòng là thứ tự lên thuyết trình. {cls.slidesOpen ? "Bấm Gửi dự án để điền hoặc sửa thông tin của mình." : "Gửi tên dự án, link slides và link sản phẩm cho thầy cô trước buổi 14."}</p>
+          {paste && <SlidesLinkModal cls={cls} rows={rows} studentId={paste.id} onClose={() => setPaste(null)} onSaved={(id, patch) => { onProject(id, patch); setPaste(null); }} />}
         </div>
       </div>
     </section>
@@ -383,7 +383,7 @@ export default function ClassPage() {
         {extra.map((r) => <LinkRow key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={`Tài liệu chung môn ${cls.group}`} onClick={() => track("click_resource", cls.id)} />)}
       </div>
 
-      {robot ? <TeamsSection cls={cls} teams={cls.teams} /> : studentsError ? <LoadError text="Chưa tải được danh sách học sinh." onRetry={reloadStudents} /> : <ProjectsTable cls={cls} students={students || []} present={present} onSlides={(sid, slidesUrl) => setStudents((l) => l.map((s) => (s.id === sid ? { ...s, slidesUrl } : s)))} />}
+      {robot ? <TeamsSection cls={cls} teams={cls.teams} /> : studentsError ? <LoadError text="Chưa tải được danh sách học sinh." onRetry={reloadStudents} /> : <ProjectsTable cls={cls} students={students || []} present={present} onProject={(sid, patch) => setStudents((l) => l.map((s) => (s.id === sid ? { ...s, ...patch } : s)))} />}
 
       <Reveal className="no-print mt-10">
         <p className="max-w-2xl border-l-2 border-accent pl-4 text-sm leading-relaxed text-ink-soft">

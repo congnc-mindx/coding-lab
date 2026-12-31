@@ -241,8 +241,8 @@ function TeamsEditor({ names, teams, onChange, exams = [] }) {
   );
 }
 
-// Link slides không sửa ở form thì không ghi lại, để giữ link học sinh vừa tự dán trong lúc form đang mở.
-const keepPasted = (r, saved) => { const { slidesUrl, ...rest } = r; return saved.some((s) => s.id === r.id && s.slidesUrl === slidesUrl) ? rest : r; };
+// Tên dự án và link không sửa ở form thì không ghi lại, để giữ thông tin học sinh vừa tự gửi trong lúc form đang mở.
+const keepPasted = (r, saved) => { const old = saved.find((s) => s.id === r.id); return old ? Object.fromEntries(Object.entries(r).filter(([k, v]) => !["product", "slidesUrl", "productUrl"].includes(k) || old[k] !== v)) : r; };
 const toRow = (r) => ({ id: r.id, name: r.name || "", product: r.product || "", slidesUrl: r.slidesUrl || "", productUrl: r.productUrl || "" });
 
 function ClassEditor({ cls, onClose }) {
@@ -378,8 +378,8 @@ function ClassEditor({ cls, onClose }) {
           <section className="chunk-sm flex flex-wrap items-center gap-3 p-4">
             <Toggle checked={!!form.finalOpen || finalUnlocked({ ...form, finalOpen: false })} disabled={finalUnlocked({ ...form, finalOpen: false })} onChange={(v) => setForm((f) => ({ ...f, finalOpen: v, slidesOpen: v && f.slidesOpen }))} label="Mở phần thuyết trình buổi 14 cho học sinh" />
             <span className="text-xs text-ink-soft">{finalUnlocked({ ...form, finalOpen: false }) ? "Đã tự mở vì bài checkpoint 2 (buổi 9) đã xong." : "Tự mở sau bài checkpoint 2 (buổi 9); bật để mở sớm."} Yêu cầu đầu ra sửa ở Mẫu theo mã lớp.</span>
-            <Toggle checked={!!form.slidesOpen} onChange={(v) => setForm((f) => ({ ...f, slidesOpen: v, finalOpen: f.finalOpen || (v && !finalUnlocked(f)) }))} label="Cho học sinh tự dán link Canva" />
-            <span className="text-xs text-ink-soft">Bật thì học sinh dán link slides vào bảng ở trang lớp. Nhận đủ link thì tắt để khoá lại.</span>
+            <Toggle checked={!!form.slidesOpen} onChange={(v) => setForm((f) => ({ ...f, slidesOpen: v, finalOpen: f.finalOpen || (v && !finalUnlocked(f)) }))} label="Cho học sinh tự gửi dự án" />
+            <span className="text-xs text-ink-soft">Bật thì học sinh tự điền tên dự án, link slides Canva và link sản phẩm ở trang lớp. Nhận đủ thì tắt để khoá lại.</span>
           </section>
         )}
         {students ? <ProjectsEditor rows={students} onChange={setStudents} onInherit={() => setInherit(true)} robot={robot} />

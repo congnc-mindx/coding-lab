@@ -99,10 +99,10 @@ const demoApi = {
     saveDemo(); return wait({ rosterSkip });
   },
   inheritStudents: demoInherit,
-  setStudentSlides: (classId, id, slidesUrl) => {
+  setStudentProject: (classId, id, patch) => {
     demo = loadDemo(); const s = demo.students?.[classId]?.[id];
     if (!demo.classes[classId]?.slidesOpen || !s) return Promise.reject(Object.assign(new Error("closed"), { code: "slides/closed" }));
-    s.slidesUrl = slidesUrl; saveDemo(); return wait(true);
+    Object.assign(s, patch); saveDemo(); return wait(true);
   },
   logEvent: (type, classId = "", checkpoint = "") => { demo.events.push({ id: uid(), type, classId, checkpoint, at: now() }); demo.events = demo.events.slice(-3000); saveDemo(); return Promise.resolve(); },
 
@@ -302,8 +302,9 @@ const fireApi = {
       return { rosterSkip };
     }));
   },
-  // Học sinh tự dán link slides. Rules chỉ cho ghi khi lớp đang mở (slidesOpen) và link là Canva.
-  async setStudentSlides(classId, id, slidesUrl) { await inTime(updateDoc(doc(db, "hubClasses", classId, "students", id), { slidesUrl })); return true; },
+  // Học sinh tự gửi dự án: patch chỉ gồm các ô vừa đổi trong product, slidesUrl, productUrl.
+  // Rules chỉ cho ghi khi lớp đang mở (slidesOpen), link slides là Canva, link sản phẩm là https.
+  async setStudentProject(classId, id, patch) { await inTime(updateDoc(doc(db, "hubClasses", classId, "students", id), patch)); return true; },
   // Chép học sinh sang lớp mới trong một giao dịch: em nào đã có ở lớp mới (kể cả vừa tự ghi tên) thì giữ nguyên.
   // Chỉ ghi tên và thứ tự; lớp cũ không bị sửa.
   async inheritStudents({ targetId, sourceId, students, skip = [], official, startOrder = 0 }) {

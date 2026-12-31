@@ -1,45 +1,63 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { api } from "../lib/store";
-import { canvaUrl } from "../lib/text";
+import { canvaUrl, webUrl } from "../lib/text";
 import { Modal, Select } from "./ui";
 import { toast } from "./Toaster";
 
-/** Học sinh tự dán link Canva vào bảng thuyết trình (chỉ khi quản trị mở quyền cho lớp). */
+const FIELDS = [
+  { key: "product", label: "Tên dự án", placeholder: "Ví dụ: Mê cung kho báu", hint: "Tối đa 60 ký tự.", read: (v) => v.replace(/\s+/g, " ").trim().slice(0, 60) },
+  { key: "slidesUrl", label: "Link slides Canva", placeholder: "https://www.canva.com/design/...", url: true, read: canvaUrl, bad: "Chỉ nhận link của Canva.", hint: "Trong Canva: Chia sẻ, chọn Bất kỳ ai có liên kết, rồi Sao chép liên kết." },
+  { key: "productUrl", label: "Link sản phẩm", placeholder: "https://", url: true, read: webUrl, bad: "Link chưa đúng, hoặc chỉ mở được trên máy của mình.", hint: "Mở thử ở cửa sổ ẩn danh để chắc người khác xem được." },
+];
+const valuesOf = (row) => Object.fromEntries(FIELDS.map((f) => [f.key, row?.[f.key] || ""]));
+
+/** Học sinh tự gửi tên dự án, link slides và link sản phẩm (chỉ khi quản trị mở quyền cho lớp). */
 export default function SlidesLinkModal({ cls, rows, studentId, onSaved, onClose }) {
   const [id, setId] = useState(() => studentId || (rows.some((r) => r.id === localStorage.getItem(`lm-me:${cls.id}`)) ? localStorage.getItem(`lm-me:${cls.id}`) : ""));
-  const [text, setText] = useState("");
+  const row = rows.find((r) => r.id === id);
+  const [form, setForm] = useState(() => valuesOf(row));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const row = rows.find((r) => r.id === id);
-  const url = canvaUrl(text);
-  const bad = text.trim() && !url;
+  const pick = (v) => { setId(v); setForm(valuesOf(rows.find((r) => r.id === v))); setErr(""); };
+  // Chỉ gửi ô vừa đổi. Ô để trống thì giữ thông tin cũ, không xoá.
+  const edited = FIELDS.filter((f) => form[f.key].trim() && form[f.key] !== (row?.[f.key] || ""));
+  const bad = edited.filter((f) => !f.read(form[f.key])).map((f) => f.key);
+  const patch = Object.fromEntries(edited.map((f) => [f.key, f.read(form[f.key])]).filter(([k, v]) => v !== (row?.[k] || "")));
+  const ready = row && !bad.length && Object.keys(patch).length > 0;
   const save = async (e) => {
     e.preventDefault();
-    if (!row || !url || busy) return;
+    if (!ready || busy) return;
     setBusy(true); setErr("");
     try {
-      await api.setStudentSlides(cls.id, id, url);
-      toast.ok(`Đã lưu link slides của ${row.name}`);
-      onSaved(id, url);
+      await api.setStudentProject(cls.id, id, patch);
+      toast.ok(`Đã lưu dự án của ${row.name}`);
+      onSaved(id, patch);
     } catch (x) {
-      setErr(x.code === "permission-denied" || x.code === "slides/closed" ? "Phần dán link đang đóng. Nhờ thầy cô mở lại." : "Chưa lưu được link. Kiểm tra mạng rồi thử lại.");
+      setErr(x.code === "permission-denied" || x.code === "slides/closed" ? "Phần gửi dự án đang đóng. Nhờ thầy cô mở lại." : "Chưa lưu được. Kiểm tra mạng rồi thử lại.");
       setBusy(false);
     }
   };
   return (
-    <Modal open onClose={onClose} dismissable={!busy} title="Dán link slides Canva" width="max-w-md">
+    <Modal open onClose={onClose} dismissable={!busy} title="Gửi dự án cuối khoá" width="max-w-md">
       <form onSubmit={save}>
         <span className="label">Học sinh</span>
-        <Select label="Học sinh" value={id} onChange={setId} placeholder="Chọn tên" options={rows.map((r, i) => ({ value: r.id, label: r.name, hint: String(i + 1).padStart(2, "0") }))} />
-        <label className="mt-4 block"><span className="label">Link Canva</span>
-          <input className={`field ${bad ? "!border-coral" : ""}`} value={text} onChange={(e) => { setText(e.target.value); setErr(""); }} placeholder="https://www.canva.com/design/..." autoComplete="off" inputMode="url" />
-        </label>
-        <p className={`mt-1.5 text-xs ${bad || err ? "font-semibold text-coral" : ""}`}>{err || (bad ? "Chỉ nhận link của Canva." : "Trong Canva: Chia sẻ, chọn Bất kỳ ai có liên kết, rồi Sao chép liên kết.")}</p>
-        {row?.slidesUrl && <p className="mt-3 rounded-lg bg-sun/20 px-3 py-2 text-ink">{row.name} đã có link slides. Lưu sẽ thay link cũ.</p>}
-        <div className="mt-5 flex gap-2">
+        <Select label="Học sinh" value={id} onChange={pick} placeholder="Chọn tên" options={rows.map((r, i) => ({ value: r.id, label: r.name, hint: String(i + 1).padStart(2, "0") }))} />
+        {FIELDS.map((f) => {
+          const wrong = bad.includes(f.key);
+          return (
+            <div key={f.key} className="mt-4">
+              <label className="block"><span className="label">{f.label}</span>
+                <input className={`field ${wrong ? "!border-coral" : ""}`} value={form[f.key]} onChange={(e) => { setForm((x) => ({ ...x, [f.key]: e.target.value })); setErr(""); }} placeholder={f.placeholder} disabled={!row || busy} maxLength={f.url ? undefined : 60} autoComplete="off" inputMode={f.url ? "url" : "text"} aria-invalid={wrong} />
+              </label>
+              <p className={`mt-1.5 text-xs ${wrong ? "font-semibold text-coral" : ""}`}>{wrong ? f.bad : f.hint}</p>
+            </div>
+          );
+        })}
+        <p className={`mt-4 text-xs ${err ? "font-semibold text-coral" : ""}`} role={err ? "alert" : undefined}>{err || "Chưa có đủ thì để trống, gửi thêm sau."}</p>
+        <div className="mt-4 flex gap-2">
           <button type="button" onClick={onClose} disabled={busy} className="btn btn-ghost flex-1">Huỷ</button>
-          <button disabled={!row || !url || busy} className="btn btn-primary flex-1">{busy ? <><Loader2 size={16} className="animate-spin" /> Đang lưu...</> : "Lưu link"}</button>
+          <button disabled={!ready || busy} className="btn btn-primary flex-1">{busy ? <><Loader2 size={16} className="animate-spin" /> Đang lưu...</> : "Lưu"}</button>
         </div>
       </form>
     </Modal>

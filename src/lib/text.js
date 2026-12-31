@@ -8,3 +8,14 @@ export function canvaUrl(v) {
   const url = `https://${m[1].replace(/^[^/]+/, (h) => h.toLowerCase())}`;
   return url.length <= 500 ? url : "";
 }
+// Lấy link sản phẩm từ nội dung vừa dán: trang nào cũng được, luôn lưu dạng https.
+// Địa chỉ chỉ mở được trên máy của mình (localhost, 127.0.0.1, 192.168...) thì trả về "".
+export function webUrl(v) {
+  const s = String(v ?? "").trim();
+  const raw = s.match(/https?:\/\/[^\s"'<>]+/i)?.[0] || (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/[^\s"'<>]*)?$/i.test(s) ? `https://${s}` : "");
+  try {
+    const u = new URL(raw.replace(/^http:/i, "https:"));
+    if (u.username || u.password || !/\.[a-z][a-z0-9-]*$/i.test(u.hostname) || /\.(local|localhost)$/i.test(u.hostname)) return "";
+    return u.href.length <= 500 ? u.href : "";
+  } catch { return ""; } // không phải địa chỉ web: nơi gọi báo lỗi cho người dùng
+}

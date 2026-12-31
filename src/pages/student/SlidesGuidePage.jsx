@@ -55,7 +55,7 @@ const MISTAKES = [
   ["Nội dung quá chung", "Thay \"game chưa hay\" bằng một điểm cụ thể, ví dụ \"chỉ có 1 màn chơi\"."],
 ];
 const CHECKS = ["Có ít nhất 8 trang", "Đủ 5 trang bắt buộc", "Có ảnh thật của sản phẩm", "Không còn chữ có sẵn của mẫu", "Đọc được từ cuối lớp", "Link sản phẩm mở được trên máy khác", "Đã tập nói, trong khoảng 3 đến 5 phút"];
-const SUBMIT = ["Trong Canva, bấm Chia sẻ", "Chọn Bất kỳ ai có liên kết", "Bấm Sao chép liên kết", "Vào trang lớp trên CodingLab, phần Buổi 14, bấm Dán link"];
+const SUBMIT = ["Trong Canva, bấm Chia sẻ", "Chọn Bất kỳ ai có liên kết", "Bấm Sao chép liên kết", "Vào trang lớp trên CodingLab, phần Buổi 14, bấm Gửi dự án", "Điền tên dự án, dán link slides và link sản phẩm"];
 
 const CHECK_KEY = "lm-slides-check";
 const readChecks = () => { try { const v = JSON.parse(localStorage.getItem(CHECK_KEY)); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -215,9 +215,9 @@ export default function SlidesGuidePage() {
       <div className="mt-4 grid items-start gap-3 md:grid-cols-2">
         <Checklist />
         <div className="chunk p-5">
-          <h3 className="font-display text-xl font-bold">Nộp link Canva</h3>
+          <h3 className="font-display text-xl font-bold">Nộp slides và sản phẩm</h3>
           <ol className="mt-4 space-y-3">{SUBMIT.map((s, i) => <li key={s} className="flex gap-3"><Num color="var(--color-accent)">{i + 1}</Num><span className="pt-0.5">{s}</span></li>)}</ol>
-          <p className="mt-4 border-t border-line pt-3 text-sm text-ink-soft"><b className="text-ink">Chưa thấy nút Dán link?</b> Nút chỉ hiện khi thầy cô mở nhận link. Cứ giữ link lại và dán sau.</p>
+          <p className="mt-4 border-t border-line pt-3 text-sm text-ink-soft"><b className="text-ink">Chưa thấy nút Gửi dự án?</b> Nút chỉ hiện khi thầy cô mở nhận dự án. Cứ giữ link lại và gửi sau.</p>
         </div>
       </div>
     </div>
