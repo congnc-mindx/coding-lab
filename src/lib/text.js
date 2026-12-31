@@ -1,5 +1,7 @@
 export const normalize = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().trim();
 export const isUrl = (v) => /^https?:\/\/\S+$/i.test(String(v || "").trim());
+// Tên dự án: viết hoa chữ cái đầu tiên, còn lại chữ thường.
+export const sentenceCase = (v) => { const s = String(v ?? "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("vi"); return s.replace(/\p{L}/u, (c) => c.toLocaleUpperCase("vi")); };
 // Lấy link Canva từ nội dung vừa dán (kể cả khi kèm chữ hoặc thiếu https://). Không phải Canva thì trả về "".
 // Firestore Rules cũng kiểm tra đúng các tên miền này.
 export function canvaUrl(v) {

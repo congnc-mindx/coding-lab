@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { api } from "../lib/store";
-import { canvaUrl, webUrl } from "../lib/text";
+import { canvaUrl, sentenceCase, webUrl } from "../lib/text";
 import { Modal, Select } from "./ui";
 import { toast } from "./Toaster";
 
 const FIELDS = [
-  { key: "product", label: "Tên dự án", placeholder: "Ví dụ: Mê cung kho báu", hint: "Tối đa 60 ký tự.", read: (v) => v.replace(/\s+/g, " ").trim().slice(0, 60) },
+  { key: "product", label: "Tên dự án", placeholder: "Ví dụ: Mê cung kho báu", hint: "Tự viết hoa chữ cái đầu. Tối đa 60 ký tự.", read: (v) => sentenceCase(v).slice(0, 60) },
   { key: "slidesUrl", label: "Link slides Canva", placeholder: "https://www.canva.com/design/...", url: true, read: canvaUrl, bad: "Chỉ nhận link của Canva.", hint: "Trong Canva: Chia sẻ, chọn Bất kỳ ai có liên kết, rồi Sao chép liên kết." },
   { key: "productUrl", label: "Link sản phẩm", placeholder: "https://", url: true, read: webUrl, bad: "Link chưa đúng, hoặc chỉ mở được trên máy của mình.", hint: "Mở thử ở cửa sổ ẩn danh để chắc người khác xem được." },
 ];
@@ -48,7 +48,7 @@ export default function SlidesLinkModal({ cls, rows, studentId, onSaved, onClose
           return (
             <div key={f.key} className="mt-4">
               <label className="block"><span className="label">{f.label}</span>
-                <input className={`field ${wrong ? "!border-coral" : ""}`} value={form[f.key]} onChange={(e) => { setForm((x) => ({ ...x, [f.key]: e.target.value })); setErr(""); }} placeholder={f.placeholder} disabled={!row || busy} maxLength={f.url ? undefined : 60} autoComplete="off" inputMode={f.url ? "url" : "text"} aria-invalid={wrong} />
+                <input className={`field ${wrong ? "!border-coral" : ""}`} value={form[f.key]} onChange={(e) => { setForm((x) => ({ ...x, [f.key]: e.target.value })); setErr(""); }} onBlur={f.url ? undefined : () => setForm((x) => ({ ...x, [f.key]: f.read(x[f.key]) }))} placeholder={f.placeholder} disabled={!row || busy} maxLength={f.url ? undefined : 60} autoComplete="off" inputMode={f.url ? "url" : "text"} aria-invalid={wrong} />
               </label>
               <p className={`mt-1.5 text-xs ${wrong ? "font-semibold text-coral" : ""}`}>{wrong ? f.bad : f.hint}</p>
             </div>

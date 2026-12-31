@@ -48,7 +48,7 @@ function OutcomesField({ code, value, onChange }) {
         <div className="border-t border-line p-2">
           <textarea rows={7} value={own ? value : defaultOutcomes(code)} onChange={(e) => onChange(e.target.value === defaultOutcomes(code) ? "" : e.target.value)} className="field !py-1.5 text-[13px] leading-5" />
           <div className="mt-1 flex items-center gap-2 text-[11px] text-ink-soft">
-            <span className="flex-1">Mỗi dòng một yêu cầu, hiện ở trang lớp sau bài checkpoint 2.</span>
+            <span className="flex-1">Mỗi dòng một yêu cầu, luôn hiện ở phần Buổi 14 của trang lớp.</span>
             {own && <button type="button" onClick={() => onChange("")} className="flex items-center gap-1 font-semibold hover:text-ink"><RotateCcw size={11} /> Về mặc định</button>}
           </div>
         </div>

@@ -6,11 +6,11 @@ import { api } from "../../lib/store";
 import { ADMIN_DEFAULTS } from "../../lib/salarySync";
 import { checkpointOf, CHECKPOINTS, CLASS_CHECKPOINTS, DIFFICULTIES, LEVELS, STRENGTHS, SUBJECT_GROUPS, difficultyOf, levelOf, strengthOf } from "../../lib/constants";
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
-import { isUrl, normalize } from "../../lib/text";
+import { isUrl, normalize, sentenceCase } from "../../lib/text";
 import { isFinished, statusOf } from "../../lib/visibility";
 import { rosterError, uniqueId } from "../../lib/inherit";
 import { isOpenNow, pickExam, windowOf } from "../../lib/assign";
-import { finalUnlocked, hasPresentation, presetKey } from "../../lib/presets";
+import { hasPresentation, presetKey } from "../../lib/presets";
 import { isRobotics } from "../../lib/subjects";
 import { formatName, nameKey } from "../../lib/names";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
@@ -243,7 +243,7 @@ function TeamsEditor({ names, teams, onChange, exams = [] }) {
 
 // Tên dự án và link không sửa ở form thì không ghi lại, để giữ thông tin học sinh vừa tự gửi trong lúc form đang mở.
 const keepPasted = (r, saved) => { const old = saved.find((s) => s.id === r.id); return old ? Object.fromEntries(Object.entries(r).filter(([k, v]) => !["product", "slidesUrl", "productUrl"].includes(k) || old[k] !== v)) : r; };
-const toRow = (r) => ({ id: r.id, name: r.name || "", product: r.product || "", slidesUrl: r.slidesUrl || "", productUrl: r.productUrl || "" });
+const toRow = (r) => ({ id: r.id, name: r.name || "", product: sentenceCase(r.product), slidesUrl: r.slidesUrl || "", productUrl: r.productUrl || "" });
 
 function ClassEditor({ cls, onClose }) {
   const { classes, exams, setClasses, presets, reconcile, clearReview } = useAdmin();
@@ -269,7 +269,7 @@ function ClassEditor({ cls, onClose }) {
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
   const teamsDirty = JSON.stringify(form.teams || []) !== JSON.stringify(cls.teams || []);
-  const dirty = teamsDirty || ["hidden", "finalOpen", "slidesOpen", "slidesUrl", "productUrl", "resourceUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? "")) || studentsDirty;
+  const dirty = teamsDirty || ["hidden", "slidesOpen", "slidesUrl", "productUrl", "resourceUrl", "noteForStudents", "code", "group", "level", "startDate", "totalSessions", "campus"].some((k) => (form[k] ?? "") !== (cls[k] ?? "")) || studentsDirty;
   const bad = ["slidesUrl", "productUrl", "resourceUrl"].filter((k) => form[k] && !isUrl(form[k])).concat((students || []).flatMap((r) => [r.slidesUrl, r.productUrl]).filter((u) => u && !isUrl(u)));
   const p = estimateSession(form);
 
@@ -283,13 +283,13 @@ function ClassEditor({ cls, onClose }) {
       rows = named.map((r, i) => {
         const name = formatName(r.name); const key = nameKey(name) || rid();
         const id = r._new ? uniqueId(key, taken) : r.id; taken.add(id);
-        return { id, name, nameKey: r._new ? id : undefined, order: i + 1, product: r.product.trim(), slidesUrl: r.slidesUrl.trim(), productUrl: r.productUrl.trim() };
+        return { id, name, nameKey: r._new ? id : undefined, order: i + 1, product: sentenceCase(r.product), slidesUrl: r.slidesUrl.trim(), productUrl: r.productUrl.trim() };
       });
       twins = rows.filter((r, i) => named[i]._new && rows.some((x) => x !== r && x.name === r.name)).map((r) => r.name);
     }
     if (twins.length && !(await confirmBox(`Lớp có hai học sinh cùng tên ${[...new Set(twins)].join(", ")}. Lưu thành hai học sinh riêng? Nên thêm họ hoặc tên đệm để các em chọn đúng tên khi làm bài.`, { title: "Trùng tên học sinh", ok: "Lưu riêng", danger: false }))) return;
     setSaving(true);
-    const patch = { hidden: !!form.hidden, finalOpen: !!form.finalOpen, slidesOpen: !!form.slidesOpen, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
+    const patch = { hidden: !!form.hidden, slidesOpen: !!form.slidesOpen, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
     if (robot && students) { const ok = new Set((students || []).map((r) => formatName(r.name))); const win = windowOf(form, "s14");
       patch.teams = (form.teams || []).map((t, i) => { const ex = examById[t.examId]; return { id: t.id, name: t.name.trim() || `Nhóm ${i + 1}`, members: t.members.filter((m) => ok.has(m)), examId: ex ? ex.id : "", examTitle: ex ? ex.title : "", openAt: win.openAt, closeAt: win.closeAt }; });
       const gone = (cls.teams || []).filter((t) => !patch.teams.some((x) => x.id === t.id)).map((t) => ({ teamId: t.id, exam: null }));
@@ -376,10 +376,8 @@ function ClassEditor({ cls, onClose }) {
 
         {!robot && hasPresentation(cls) && (
           <section className="chunk-sm flex flex-wrap items-center gap-3 p-4">
-            <Toggle checked={!!form.finalOpen || finalUnlocked({ ...form, finalOpen: false })} disabled={finalUnlocked({ ...form, finalOpen: false })} onChange={(v) => setForm((f) => ({ ...f, finalOpen: v, slidesOpen: v && f.slidesOpen }))} label="Mở phần thuyết trình buổi 14 cho học sinh" />
-            <span className="text-xs text-ink-soft">{finalUnlocked({ ...form, finalOpen: false }) ? "Đã tự mở vì bài checkpoint 2 (buổi 9) đã xong." : "Tự mở sau bài checkpoint 2 (buổi 9); bật để mở sớm."} Yêu cầu đầu ra sửa ở Mẫu theo mã lớp.</span>
-            <Toggle checked={!!form.slidesOpen} onChange={(v) => setForm((f) => ({ ...f, slidesOpen: v, finalOpen: f.finalOpen || (v && !finalUnlocked(f)) }))} label="Cho học sinh tự gửi dự án" />
-            <span className="text-xs text-ink-soft">Bật thì học sinh tự điền tên dự án, link slides Canva và link sản phẩm ở trang lớp. Nhận đủ thì tắt để khoá lại.</span>
+            <Toggle checked={!!form.slidesOpen} onChange={(v) => setForm((f) => ({ ...f, slidesOpen: v }))} label="Cho học sinh tự gửi dự án" />
+            <span className="text-xs text-ink-soft">Bật thì học sinh tự điền tên dự án, link slides Canva và link sản phẩm ở trang lớp. Nhận đủ thì tắt để khoá lại. Tiêu chí buổi 14 luôn hiện, sửa ở Mẫu theo mã lớp.</span>
           </section>
         )}
         {students ? <ProjectsEditor rows={students} onChange={setStudents} onInherit={() => setInherit(true)} robot={robot} />

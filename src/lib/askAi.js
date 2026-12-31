@@ -11,11 +11,11 @@ export function scrub(q) {
 }
 
 /** Trả về câu trả lời, hoặc null nếu chưa bật AI, lỗi mạng, hết lượt. */
-export async function askAi(question) {
+export async function askAi(question, admin = false) {
   if (!HAS_AI) return null;
   const stop = new AbortController(); const t = setTimeout(() => stop.abort(), 20000);
   try {
-    const r = await fetch(URL_, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: scrub(question) }), signal: stop.signal });
+    const r = await fetch(URL_, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: scrub(question), ...(admin && { scope: "admin" }) }), signal: stop.signal });
     return r.ok ? (await r.json()).answer?.trim() || null : null;
   } catch { return null; } finally { clearTimeout(t); }
 }

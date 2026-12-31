@@ -1,5 +1,6 @@
 // Trợ giúp dùng web: tìm câu trả lời soạn sẵn theo câu hỏi của học sinh, chạy hoàn toàn trên máy.
 // Câu nào không tìm thấy mới chuyển cho AI, nếu đã cấu hình (xem askAi.js).
+import adminTopics from "./guide-admin-topics.json";
 import topics from "./guide-topics.json";
 import { DEFAULT_SITE } from "./defaults";
 import { CLASS_CHECKPOINTS } from "./constants";
@@ -10,8 +11,10 @@ import { normalize } from "./text";
 // keys: cụm từ không dấu. faq: câu tương ứng trong mục Hỏi đáp; quản trị sửa câu đó thì trợ giúp dùng bản đã sửa.
 // need "class": câu trả lời lấy từ lịch của lớp.
 export const TOPICS = topics;
+// Hướng dẫn cho trang quản trị.
+export const ADMIN_TOPICS = adminTopics;
 
-const byId = Object.fromEntries(TOPICS.map((t) => [t.id, t]));
+const byId = Object.fromEntries([...TOPICS, ...ADMIN_TOPICS].map((t) => [t.id, t]));
 export const topicById = (id) => byId[id];
 
 // Câu trả lời: bản quản trị đã sửa trong Hỏi đáp được ưu tiên hơn bản soạn sẵn.
@@ -28,20 +31,21 @@ const SHORT = { ko: "khong", k: "khong", hok: "khong", kh: "khong", dc: "duoc", 
 const clean = (s) => words(s).map((w) => SHORT[w] || w).join(" ");
 
 // Tìm chủ đề hợp nhất. hit: đủ chắc để trả lời; near: các câu gần giống để gợi ý.
-export function findTopic(text, faq = []) {
+const SMALL = /^(a-)?(hello|thanks)$/;
+export function findTopic(text, faq = [], list = TOPICS) {
   const t = ` ${clean(text)} `;
-  const mine = new Set(TOPICS.map((x) => x.faq).filter(Boolean));
+  const mine = new Set(list.map((x) => x.faq).filter(Boolean));
   const tokens = new Set(t.split(" ").filter((w) => w && !STOP.has(w)));
   const overlap = (q) => { const w = [...new Set(clean(q).split(" "))].filter((x) => x && !STOP.has(x)); const n = w.filter((x) => tokens.has(x)).length; return w.length && tokens.size ? n / Math.max(w.length, tokens.size) : 0; };
   const pool = [
-    ...TOPICS.map((x) => ({ topic: x, score: x.keys.reduce((s, k) => (t.includes(` ${k} `) ? s + k.split(" ").length ** 2 : s), 0) + overlap(x.q) * 4 })),
+    ...list.map((x) => ({ topic: x, score: x.keys.reduce((s, k) => (t.includes(` ${k} `) ? s + k.split(" ").length ** 2 : s), 0) + overlap(x.q) * 4 })),
     // Câu quản trị tự thêm trong Hỏi đáp.
     ...faq.filter((f) => !mine.has(f.id) && f.q && f.a).map((f) => ({ topic: { id: `faq-${f.id}`, q: f.q, a: f.a }, score: overlap(f.q) * 9 })),
   ].sort((a, b) => b.score - a.score);
   // Lời chào kèm câu hỏi thì trả lời câu hỏi.
-  const real = pool.filter((x) => !["hello", "thanks"].includes(x.topic.id));
+  const real = pool.filter((x) => !SMALL.test(x.topic.id));
   const best = real[0]?.score >= 2 ? real[0] : pool[0];
-  return { hit: best && best.score >= (["hello", "thanks"].includes(best.topic.id) ? 1 : 2) ? best.topic : null, near: real.filter((x) => x.score > 0.5 && x.topic.q).slice(0, 3).map((x) => x.topic) };
+  return { hit: best && best.score >= (SMALL.test(best.topic.id) ? 1 : 2) ? best.topic : null, near: real.filter((x) => x.score > 0.5 && x.topic.q).slice(0, 3).map((x) => x.topic) };
 }
 
 // Mã lớp trong câu, ví dụ "lớp em là ptb17".
@@ -64,8 +68,21 @@ export function classAnswer(kind, cls) {
   return `Lớp ${cls.code} đã học xong hoặc chưa có lịch.`;
 }
 
+const ADMIN_HINTS = {
+  "": ["a-sync", "a-room", "a-students", "a-final", "a-grade"],
+  "phong-thi": ["a-room", "a-close", "a-redo", "a-date"],
+  lop: ["a-students", "a-assign", "a-final", "a-project", "a-inherit", "a-hide"],
+  "bai-nop": ["a-grade", "a-redo", "a-book", "a-complain"],
+  "so-diem": ["a-book", "a-grade"],
+  "khieu-nai": ["a-complain", "a-grade"],
+  "tin-nhan": ["a-message", "a-date"],
+  de: ["a-exam", "a-assign"],
+  mau: ["a-links", "a-final"],
+  "giao-dien": ["a-site", "a-preview"],
+};
 // Câu gợi ý theo trang đang xem.
 export function suggestionsFor(path) {
+  if (/^\/admin/.test(path)) return ADMIN_HINTS[path.split("/")[2] || ""] || ADMIN_HINTS[""];
   if (/^\/lop\//.test(path)) return ["exam", "when", "next", "slides", "score"];
   if (/^\/hoc-thu/.test(path)) return ["trial", "submit", "answer", "complain"];
   if (/^\/tai-lieu/.test(path)) return ["docs", "install", "enter"];

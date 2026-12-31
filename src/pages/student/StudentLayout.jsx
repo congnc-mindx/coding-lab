@@ -12,6 +12,7 @@ import Logo from "../../components/Logo";
 import ThemeToggle from "../../components/ThemeToggle";
 import ClassCodeForm from "../../components/ClassCodeForm";
 import GuideBot from "../../components/GuideBot";
+import { setBaseTitle } from "../../hooks/useTitle";
 import { Modal } from "../../components/ui";
 import { hiddenOn } from "../../lib/guide";
 
@@ -223,7 +224,7 @@ export default function StudentLayout() {
     return () => { alive = false; };
   }, []);
   const ctx = { site: data?.site || DEFAULT_SITE, classes: data?.classes || [], resources: data?.resources || [], presets: data?.presets || {}, loading };
-  useEffect(() => { document.title = `${ctx.site.brand} – Đề và tài liệu các lớp lập trình`; }, [ctx.site.brand]);
+  useEffect(() => setBaseTitle(`${ctx.site.brand} – Đề và tài liệu các lớp lập trình`), [ctx.site.brand]);
 
   return (
     <SiteContext.Provider value={ctx}>

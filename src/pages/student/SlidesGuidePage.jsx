@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import useTitle from "../../hooks/useTitle";
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowDown, ArrowLeft, Check, House, Lightbulb, Star } from "lucide-react";
 import SlideExample from "../../components/SlideExamples";
@@ -138,7 +139,7 @@ function Checklist() {
 // Hướng dẫn làm slides thuyết trình cuối khoá, dùng chung cho mọi môn có thuyết trình.
 export default function SlidesGuidePage() {
   const { state } = useLocation();
-  useEffect(() => { const old = document.title; document.title = "Hướng dẫn làm slides – CodingLab"; return () => { document.title = old; }; }, []);
+  useTitle("Hướng dẫn làm slides – CodingLab");
   const easy = PARTS.filter((p) => p.tag !== "flex"); const flex = PARTS.filter((p) => p.tag === "flex");
   return (
     <div className="mx-auto max-w-6xl px-5 pt-6">

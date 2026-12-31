@@ -1,12 +1,13 @@
 // Hàm chạy trên Vercel: nhận một câu hỏi từ mục Trợ giúp, trả lời bằng OpenAI theo nội dung hướng dẫn của CodingLab.
 // Biến môi trường trên Vercel: OPENAI_API_KEY (bắt buộc), OPENAI_MODEL, ALLOWED_ORIGINS (không bắt buộc).
+import adminTopics from "../src/lib/guide-admin-topics.json" with { type: "json" };
 import topics from "../src/lib/guide-topics.json" with { type: "json" };
 
 const BASE = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
 const MODEL = process.env.OPENAI_MODEL || "gpt-5.6-luna";
 const ORIGINS = (process.env.ALLOWED_ORIGINS || "https://congnc-mindx.github.io").split(",").map((x) => x.trim()).filter(Boolean);
 
-const GUIDE = topics.filter((t) => t.q && t.a).map((t) => `Hỏi: ${t.q}\nĐáp: ${t.a}`).join("\n\n");
+const guide = (list) => list.filter((t) => t.q && t.a).map((t) => `Hỏi: ${t.q}\nĐáp: ${t.a}`).join("\n\n");
 const SYSTEM = `Bạn là trợ giúp của CodingLab, trang web cho học sinh tiểu học đến THPT đang học lập trình xem đề kiểm tra, tài liệu và nộp bài.
 Nhiệm vụ duy nhất: hướng dẫn cách dùng trang web CodingLab.
 Quy tắc:
@@ -18,7 +19,18 @@ Quy tắc:
 - Trả lời bằng tiếng Việt đơn giản, tối đa 4 câu ngắn, gọi người hỏi là "bạn", không dùng markdown, không emoji.
 
 HƯỚNG DẪN
-${GUIDE}`;
+${guide(topics)}`;
+// Trợ lý ở trang quản trị: người hỏi là giáo viên. Chỉ có hướng dẫn cách dùng, không có dữ liệu lớp hay học sinh.
+const SYSTEM_ADMIN = `Bạn là trợ lý trang quản trị CodingLab, hướng dẫn giáo viên dùng trang quản trị.
+Quy tắc:
+- Chỉ dựa vào phần HƯỚNG DẪN bên dưới. Không có thông tin thì nói chưa biết. Không đoán tên nút hay chức năng.
+- Không thực hiện thao tác thay, chỉ chỉ cách làm.
+- Câu hỏi ngoài việc dùng trang quản trị: từ chối nhẹ nhàng trong một câu.
+- Không hỏi và không nhắc lại thông tin cá nhân.
+- Trả lời bằng tiếng Việt đơn giản, tối đa 5 câu ngắn, gọi người hỏi là "bạn", không dùng markdown, không emoji.
+
+HƯỚNG DẪN
+${guide(adminTopics)}`;
 
 const SAFE = "Mình không trả lời được câu này. Nếu bạn đang buồn, sợ hoặc gặp chuyện khó, hãy nói ngay với bố mẹ, thầy cô hoặc một người lớn mà bạn tin.";
 
@@ -55,7 +67,7 @@ export default async function handler(req, res) {
     if (mod.results?.[0]?.flagged) return res.status(200).json({ answer: SAFE });
     const out = await call("/chat/completions", {
       model: MODEL, store: false, reasoning_effort: "none", max_completion_tokens: 300,
-      messages: [{ role: "system", content: SYSTEM }, { role: "user", content: question }],
+      messages: [{ role: "system", content: req.body.scope === "admin" ? SYSTEM_ADMIN : SYSTEM }, { role: "user", content: question }],
     });
     const answer = out.choices?.[0]?.message?.content?.trim();
     if (!answer) throw new Error("empty");

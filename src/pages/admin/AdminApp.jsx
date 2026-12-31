@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { NavLink, Route, Routes, Link, useLocation } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, Link, useLocation } from "react-router-dom";
 import { motion } from "motion/react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { BarChart3, CalendarDays, ClipboardCheck, DoorOpen, Eye, FileText, Flag, Layers, LayoutTemplate, LogOut, MessageSquareText, RefreshCw, School, Menu, Table2, X } from "lucide-react";
+import { BarChart3, ClipboardCheck, DoorOpen, Eye, FileText, Flag, Layers, LayoutTemplate, LogOut, MessageSquareText, RefreshCw, School, Menu, Table2, X } from "lucide-react";
 import SubmissionsAdmin from "./SubmissionsAdmin";
 import ComplaintsAdmin from "./ComplaintsAdmin";
 import RoomsAdmin, { useRooms } from "./RoomsAdmin";
@@ -16,6 +16,7 @@ import InheritModal from "./InheritModal";
 import { HAS_SALARY, IS_DEMO, isAdminUser } from "../../lib/firebase";
 import { auth, getSalary } from "../../lib/firebaseAuth";
 import { api } from "../../lib/store";
+import GuideBot from "../../components/GuideBot";
 import Logo from "../../components/Logo";
 import Spinner from "../../components/Spinner";
 import { toast } from "../../components/Toaster";
@@ -23,7 +24,6 @@ import Dashboard from "./Dashboard";
 import ClassesAdmin from "./ClassesAdmin";
 import ExamsAdmin from "./ExamsAdmin";
 import BuilderAdmin from "./BuilderAdmin";
-import CalendarAdmin from "./CalendarAdmin";
 import GradebookAdmin from "./GradebookAdmin";
 import MessagesAdmin from "./MessagesAdmin";
 
@@ -80,7 +80,6 @@ function RoomBadge() {
 
 const NAV = [
   ["/admin", "Báo cáo", BarChart3],
-  ["/admin/lich", "Lịch dạy", CalendarDays],
   ["/admin/phong-thi", "Phòng thi", DoorOpen],
   ["/admin/lop", "Lớp học & giao đề", School],
   ["/admin/bai-nop", "Bài nộp & điểm", ClipboardCheck],
@@ -225,12 +224,15 @@ function Shell({ user, onLogout }) {
   };
 
   const ctx = { classes, setClasses, exams, setExams, presets, setPresets, reload, loading, user, reconcile, reconcileAll, roster, openReview, clearReview };
+  // Đồng bộ và sáng/tối: nằm cùng dòng chữ Quản trị (máy tính ở thanh bên, điện thoại ở thanh trên).
+  const tools = <><button type="button" onClick={() => sync()} disabled={syncing} aria-label={syncing ? "Đang đồng bộ" : "Đồng bộ từ Salary Tracker"} title={syncing ? "Đang đồng bộ..." : "Đồng bộ từ Salary Tracker"} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-white text-ink-soft transition hover:border-ink hover:text-ink disabled:opacity-60"><RefreshCw size={16} className={syncing ? "animate-spin" : ""} /></button><ThemeToggle className="h-9 w-9 justify-center !p-0" /></>;
   return (
     <AdminCtx.Provider value={ctx}>
       <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[250px_1fr]">
         <aside className={`fixed inset-y-0 left-0 z-50 flex w-[250px] flex-col border-r border-line bg-white p-4 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${menu ? "translate-x-0" : "-translate-x-full"}`}>
           <div className="flex items-center gap-2 px-1"><Logo size={28} /><span className="font-display text-lg font-extrabold">Quản trị</span>
-            <button className="ml-auto lg:hidden" onClick={() => setMenu(false)}><X /></button></div>
+            <span className="ml-auto hidden items-center gap-1.5 lg:flex">{tools}</span>
+            <button className="ml-auto lg:hidden" onClick={() => setMenu(false)} aria-label="Đóng menu"><X /></button></div>
           {IS_DEMO && <div className="mt-3 rounded-lg bg-sun px-2 py-1 text-center text-xs font-bold">CHẾ ĐỘ DEMO</div>}
           <nav className="scrollbar-thin mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto">
             {NAV.map(([to, label, Icon]) => (
@@ -249,10 +251,6 @@ function Shell({ user, onLogout }) {
                 {salaryOk ? "Salary Tracker: đã kết nối" : "Salary Tracker: chưa kết nối"}
               </button>
             )}
-            <button onClick={() => sync()} disabled={syncing} className="btn btn-sun w-full !text-sm">
-              <RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> {syncing ? "Đang đồng bộ..." : "Đồng bộ"}
-            </button>
-            <ThemeToggle label className="w-full justify-center !py-2" />
             <button onClick={() => { startPreview(); window.open("#/", "_blank"); }} className="btn btn-ghost w-full !text-sm" title="Xem trang học sinh, thấy cả lớp ẩn và đề chưa mở"><Eye size={16} /> Xem thử trang học sinh</button>
             <div className="flex items-center gap-2 px-1 pt-1 text-xs text-ink-soft">
               <span className="min-w-0 flex-1"><span className="block truncate">{user.email || "demo"}</span><button type="button" onClick={() => { navigator.clipboard?.writeText(user.uid); toast.ok("Đã sao chép UID"); }} className="block max-w-full truncate font-mono text-[10px] hover:text-ink" title="Bấm để sao chép UID">UID: {user.uid}</button></span>
@@ -270,9 +268,10 @@ function Shell({ user, onLogout }) {
           <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-white px-4 py-2 lg:hidden">
             <button onClick={() => setMenu(true)} className="rounded-lg p-1.5 hover:bg-cream"><Menu /></button>
             <span className="font-display text-xl font-extrabold">Quản trị</span>
+            <span className="ml-auto flex items-center gap-1.5">{tools}</span>
           </div>
           {loading ? <div className="py-24"><Spinner /></div> : (
-            <div className="mx-auto max-w-7xl p-4 sm:p-6">
+            <div className="mx-auto max-w-7xl p-4 pb-24 sm:p-6 sm:pb-24">
               <Routes>
                 <Route index element={<Dashboard onSync={() => sync()} syncing={syncing} />} />
                 <Route path="lop" element={<ClassesAdmin onSync={() => sync()} syncing={syncing} />} />
@@ -281,14 +280,15 @@ function Shell({ user, onLogout }) {
                 <Route path="mau" element={<PresetsAdmin />} />
                 <Route path="bai-nop" element={<SubmissionsAdmin />} />
                 <Route path="khieu-nai" element={<ComplaintsAdmin />} />
-                <Route path="lich" element={<CalendarAdmin />} />
                 <Route path="so-diem" element={<GradebookAdmin />} />
                 <Route path="tin-nhan" element={<MessagesAdmin />} />
                 <Route path="phong-thi" element={<RoomsAdmin />} />
+                <Route path="*" element={<Navigate to="/admin" replace />} />
               </Routes>
             </div>
           )}
         </main>
+        <GuideBot admin bottom="1.25rem" />
       </div>
     </AdminCtx.Provider>
   );

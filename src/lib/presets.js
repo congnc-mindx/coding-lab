@@ -1,6 +1,4 @@
 // Mẫu link theo mã môn (GB, PTB, CSB...): lớp nào để trống link thì dùng link của mẫu.
-import { sessionDatesOf } from "./progress";
-import { todayISO } from "./schedule";
 
 export const LINK_KEYS = ["slidesUrl", "productUrl", "resourceUrl"];
 // Trang hướng dẫn làm slides trong web, dùng chung cho mọi môn có thuyết trình.
@@ -45,13 +43,3 @@ export const DEFAULT_OUTCOMES = {
 };
 export const defaultOutcomes = (code) => [...(DEFAULT_OUTCOMES[code] || ["Sản phẩm hoàn chỉnh, chạy được, đúng chủ đề đã chọn", "Dùng được các kiến thức chính của khoá học"]), ...COMMON].join("\n");
 export const outcomesOf = (cls, presets) => (presets?.[presetKey(cls)]?.outcomes || "").trim() || defaultOutcomes(presetKey(cls));
-
-// Phần buổi 14 (thuyết trình) mở cho học sinh sau bài checkpoint 2 (buổi 9):
-// phòng thi buổi 9 đã đóng, hoặc ngày buổi 9 đã qua, hoặc quản trị bật mở sớm.
-export function finalUnlocked(cls) {
-  if (cls?.finalOpen) return true;
-  const close = cls?.assignments?.s9?.closeAt;
-  if (close && close < Date.now()) return true;
-  const d9 = sessionDatesOf(cls)[8];
-  return !!d9 && d9 < todayISO();
-}
