@@ -23,7 +23,7 @@ const TITLES = { slidesUrl: "Sách bài học", productUrl: "Sản phẩm tham k
 function LinkField({ k, value, onChange }) {
   const bad = value && !isUrl(value);
   return (
-    <label title={TITLES[k]} className={`flex items-center overflow-hidden rounded-lg border bg-white text-[13px] focus-within:border-ink ${bad ? "border-coral" : "border-line"}`}>
+    <label title={TITLES[k]} className={`flex items-center overflow-hidden rounded-lg border bg-field text-[13px] focus-within:border-ink ${bad ? "border-coral" : "border-field-line"}`}>
       <span className={`w-[84px] shrink-0 self-stretch whitespace-nowrap border-r border-line px-2 py-1.5 text-[11px] font-semibold leading-5 ${value && !bad ? "bg-mint/10 text-[#167a5c]" : "bg-paper text-ink-soft"}`}>{LABELS[k]}</span>
       <input className="min-w-0 flex-1 bg-transparent px-2 py-1.5 outline-none placeholder:text-ink-soft/50" placeholder="https://" value={value || ""} onChange={(e) => onChange(e.target.value)} />
       {isUrl(value) && <a href={value} target="_blank" rel="noreferrer" className="shrink-0 px-2 text-ink-soft hover:text-ink" title="Mở thử"><ExternalLink size={13} /></a>}
@@ -61,7 +61,7 @@ function OutcomesField({ code, value, onChange }) {
 function ToolsField({ items, own, onChange, onReset }) {
   const [open, setOpen] = useState(false);
   const patch = (i, k, v) => onChange(items.map((t, j) => (j === i ? { ...t, [k]: v } : t)));
-  const input = "min-w-0 rounded-md border border-line bg-white px-2 py-1.5 outline-none focus:border-ink";
+  const input = "min-w-0 rounded-md border border-field-line bg-field px-2 py-1.5 outline-none focus:border-ink";
   return (
     <div className="border-b border-line text-[13px]">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-2 text-left">

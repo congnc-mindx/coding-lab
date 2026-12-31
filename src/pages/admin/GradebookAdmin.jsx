@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Download, RotateCcw } from "lucide-react";
-import useAsync from "../../hooks/useAsync";
+import useLive from "../../hooks/useLive";
 import Spinner from "../../components/Spinner";
 import { PASS, buildGradebook, score1 } from "../../lib/gradebook";
 import { rosterError } from "../../lib/inherit";
@@ -23,9 +23,9 @@ function Status({ r }) {
 
 function Book({ cls }) {
   const nav = useNavigate();
-  const { data, loading, error, reload } = useAsync(() => api.listStudents(cls.id).catch((e) => { throw new Error(rosterError(e)); }), [cls.id]);
+  const { data, loading, error, reload } = useLive((cb, err) => api.watchStudents(cls.id, cb, err), [cls.id]);
   if (loading) return <div className="chunk mt-4 p-8"><Spinner /></div>;
-  if (error) return <div className="chunk mt-4 p-8 text-center"><p className="text-sm">{error}</p><button type="button" onClick={reload} className="btn btn-ghost mt-3">Thử lại</button></div>;
+  if (error) return <div className="chunk mt-4 p-8 text-center"><p className="text-sm">{rosterError(error)}</p><button type="button" onClick={reload} className="btn btn-ghost mt-3">Thử lại</button></div>;
   const { cols, rows, stats } = buildGradebook(cls, data || []);
   if (!rows.length) return (
     <div className="chunk mt-4 p-8 text-center"><p className="text-sm text-ink-soft">Lớp {cls.code} chưa có danh sách học sinh.</p>

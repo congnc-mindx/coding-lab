@@ -25,7 +25,7 @@ export default function ClassCodeForm({ autoFocus = false, onDone, showRecent = 
   const recent = showRecent ? getRecent() : [];
   return (
     <div className="w-full max-w-xl">
-      <form onSubmit={go} className="flex items-center gap-2 rounded-xl border border-line bg-white p-1.5 pl-4 transition focus-within:border-ink focus-within:ring-4 focus-within:ring-ink/5">
+      <form onSubmit={go} className="flex items-center gap-2 rounded-xl border border-field-line bg-field p-1.5 pl-4 transition focus-within:border-ink focus-within:ring-4 focus-within:ring-ink/5">
         <Search className="shrink-0 text-ink-soft" size={18} />
         <input id={id} value={q} onChange={(e) => { setQ(e.target.value); setMsg(""); }} autoFocus={autoFocus} placeholder="Mã lớp, ví dụ PTB17" aria-label="Mã lớp"
           className="min-w-0 flex-1 bg-transparent py-2 font-mono text-lg font-semibold uppercase outline-none placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:normal-case placeholder:text-ink-soft/70" />

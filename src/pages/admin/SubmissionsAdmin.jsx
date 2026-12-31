@@ -61,7 +61,7 @@ function Detail({ sub, quiz, levels, title, onClose, onSave }) {
                 <span className="font-mono text-xs text-ink-soft">{{ choice: "trắc nghiệm", code: "code", web: "trang web", task: "thực hành" }[q.type] || "tự luận"}</span>
                 <span className="ml-auto flex items-center gap-1.5 text-sm">
                   <input type="number" step="0.25" min="0" max={pointsOf(q)} value={manual[q.id] ?? ""} placeholder={s === null ? "?" : fmt(s)}
-                    onChange={(e) => setManual((m) => ({ ...m, [q.id]: e.target.value }))} className="w-16 rounded-md border border-line px-2 py-1 text-right font-mono text-sm" title="Điểm chấm tay (để trống = điểm tự chấm)" />
+                    onChange={(e) => setManual((m) => ({ ...m, [q.id]: e.target.value }))} className="w-16 rounded-md border border-field-line bg-field px-2 py-1 text-right font-mono text-sm" title="Điểm chấm tay (để trống = điểm tự chấm)" />
                   <span className="font-mono text-xs text-ink-soft">/ {pointsOf(q)}</span>
                 </span>
               </div>
@@ -114,13 +114,23 @@ export default function SubmissionsAdmin() {
   const byClass = useMemo(() => Object.fromEntries(classes.map((c) => [c.id, c])), [classes]);
   const examById = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, e])), [exams]);
 
-  const loadSubs = () => {
+  // Bài mới nộp tự hiện, không cần bấm tải lại.
+  const [turn, setTurn] = useState(0);
+  const loadSubs = () => setTurn((n) => n + 1);
+  const watched = withExams.map((c) => c.id).join();
+  useEffect(() => {
     setSubs(null);
-    if (trial) { api.listTrialSubs().then(setSubs).catch((e) => { toast.err(e.message); setSubs([]); }); return; }
-    Promise.all(withExams.map((c) => api.listSubmissions(c.id).then((l) => l.map((x) => ({ ...x, classId: c.id }))).catch(() => [])))
-      .then((all) => setSubs(all.flat())).catch((e) => { toast.err(e.message); setSubs([]); });
-  };
-  useEffect(loadSubs, [trial, withExams.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (trial) return api.watchTrialSubs(setSubs, (e) => { toast.err(e.message); setSubs((l) => l || []); });
+    const ids = watched ? watched.split(",") : [];
+    if (!ids.length) { setSubs([]); return; }
+    const parts = {}; let warned = false;
+    const put = (id, l) => { parts[id] = l.map((x) => ({ ...x, classId: id })); if (ids.every((x) => parts[x])) setSubs(ids.flatMap((x) => parts[x])); };
+    const stops = ids.map((id) => api.watchSubmissions(id, (l) => put(id, l), () => {
+      if (!warned) { warned = true; toast.err("Có lớp chưa tải được bài nộp, bấm Tải lại để thử lại"); }
+      if (!parts[id]) put(id, []);
+    }));
+    return () => stops.forEach((f) => f());
+  }, [trial, watched, turn]);
   const saveG = async (s, g) => {
     if (trial) return api.saveTrialGrade(s.id, g);
     await api.saveGrade(s.classId, s.id, g);

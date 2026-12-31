@@ -4,6 +4,7 @@ import { MotionConfig } from "motion/react";
 import Toaster from "./components/Toaster";
 import { DialogHost } from "./components/ui";
 import Spinner from "./components/Spinner";
+import UpdateNotice from "./components/UpdateNotice";
 import StudentLayout from "./pages/student/StudentLayout";
 import Home from "./pages/student/Home";
 import ClassPage from "./pages/student/ClassPage";
@@ -33,6 +34,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <HashRouter>
         <ScrollTop />
+        <UpdateNotice />
         <Routes>
           <Route element={<StudentLayout />}>
             <Route index element={<Home />} />

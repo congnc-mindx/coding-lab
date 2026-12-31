@@ -11,6 +11,7 @@ import { scrollToId, scrollToTop, useSmoothScroll } from "../../components/Smoot
 import Logo from "../../components/Logo";
 import ThemeToggle from "../../components/ThemeToggle";
 import ClassCodeForm from "../../components/ClassCodeForm";
+import { toast } from "../../components/Toaster";
 import GuideBot from "../../components/GuideBot";
 import { setBaseTitle } from "../../hooks/useTitle";
 import { Modal } from "../../components/ui";
@@ -211,17 +212,15 @@ export default function StudentLayout() {
   const [data, setData] = useState(readCache);
   const [loading, setLoading] = useState(!data);
   useEffect(() => {
-    let alive = true;
+    // Theo dõi trực tiếp: giáo viên sửa trong quản trị thì trang đổi theo, không cần tải lại.
+    const stop = api.watchPublic((next) => {
+      setData((d) => ({ ...d, ...next })); setLoading(false);
+      if (!isPreview()) try { localStorage.setItem(CACHE, JSON.stringify({ ...next, classes: [] })); } catch { /* đầy */ }
+    }, () => setLoading(false));
     // Không tải danh sách lớp cho học sinh (mỗi bạn chỉ vào lớp của mình bằng mã lớp). Xem thử thì có.
-    Promise.all([api.getSite(), isPreview() ? api.listPublicClasses() : Promise.resolve([]), api.listResources(), api.getPresets()])
-      .then(([site, classes, resources, presets]) => {
-        if (!alive) return;
-        const next = { site, classes, resources, presets };
-        setData(next); setLoading(false);
-        if (!isPreview()) try { localStorage.setItem(CACHE, JSON.stringify(next)); } catch { /* đầy */ }
-      })
-      .catch(() => alive && setLoading(false));
-    return () => { alive = false; };
+    let alive = true;
+    if (isPreview()) api.listPublicClasses().then((classes) => alive && setData((d) => ({ ...d, classes }))).catch(() => toast.err("Chưa tải được danh sách lớp để xem thử"));
+    return () => { alive = false; stop(); };
   }, []);
   const ctx = { site: data?.site || DEFAULT_SITE, classes: data?.classes || [], resources: data?.resources || [], presets: data?.presets || {}, loading };
   useEffect(() => setBaseTitle(`${ctx.site.brand} – Đề và tài liệu các lớp lập trình`), [ctx.site.brand]);

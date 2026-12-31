@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Eye, EyeOff, ExternalLink, Lock, Pencil, Plus, RefreshCw, Shuffle, Sparkles, Trash2, Unlock, Users } from "lucide-react";
@@ -12,6 +12,7 @@ import { rosterError, uniqueId } from "../../lib/inherit";
 import { isOpenNow, pickExam, windowOf } from "../../lib/assign";
 import { hasPresentation, presetKey } from "../../lib/presets";
 import { isRobotics } from "../../lib/subjects";
+import { mergeRows } from "../../lib/roster";
 import { formatName, nameKey } from "../../lib/names";
 import { GroupEmoji, LevelPill } from "../../components/Badges";
 import { scheduleText } from "../../components/ClassCard";
@@ -131,7 +132,7 @@ function ProjectsEditor({ rows, onChange, onInherit, robot }) {
     if (!names.length) return toast.err("Không thấy tên mới nào để thêm");
     onChange([...rows, ...names.map((name) => ({ id: rid(), name, _new: true, product: "", slidesUrl: "", productUrl: "" }))]); setPaste(null); toast.ok(`Đã thêm ${names.length} học sinh`);
   };
-  const cell = "w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm outline-none hover:border-line focus:border-ink focus:bg-white";
+  const cell = "w-full rounded-md border border-field-line bg-field px-2 py-1.5 text-sm outline-none hover:border-ink-soft focus:border-ink";
   return (
     <section className="chunk-sm p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -156,11 +157,11 @@ function ProjectsEditor({ rows, onChange, onInherit, robot }) {
             {rows.map((r, i) => (
               <tr key={r.id} className="border-t border-line">
                 <td className="px-2 font-mono text-sm font-semibold text-accent">{String(i + 1).padStart(2, "0")}</td>
-                <td className="min-w-[200px]"><input className={cell} value={r.name} onChange={(e) => set(r.id, "name", e.target.value)} placeholder="Họ tên" /></td>
+                <td className="min-w-[200px] p-1"><input className={cell} value={r.name} onChange={(e) => set(r.id, "name", e.target.value)} placeholder="Họ tên" /></td>
                 {!robot && <>
-                <td><input className={cell} value={r.product} onChange={(e) => set(r.id, "product", e.target.value)} placeholder="Tên dự án" /></td>
-                <td><input className={`${cell} ${r.slidesUrl && !isUrl(r.slidesUrl) ? "!border-coral" : ""}`} value={r.slidesUrl} onChange={(e) => set(r.id, "slidesUrl", e.target.value)} placeholder="https://" /></td>
-                <td><input className={`${cell} ${r.productUrl && !isUrl(r.productUrl) ? "!border-coral" : ""}`} value={r.productUrl} onChange={(e) => set(r.id, "productUrl", e.target.value)} placeholder="https://" /></td>
+                <td className="p-1"><input className={cell} value={r.product} onChange={(e) => set(r.id, "product", e.target.value)} placeholder="Tên dự án" /></td>
+                <td className="p-1"><input className={`${cell} ${r.slidesUrl && !isUrl(r.slidesUrl) ? "!border-coral" : ""}`} value={r.slidesUrl} onChange={(e) => set(r.id, "slidesUrl", e.target.value)} placeholder="https://" /></td>
+                <td className="p-1"><input className={`${cell} ${r.productUrl && !isUrl(r.productUrl) ? "!border-coral" : ""}`} value={r.productUrl} onChange={(e) => set(r.id, "productUrl", e.target.value)} placeholder="https://" /></td>
                 </>}
                 <td className="whitespace-nowrap text-right">
                   <button type="button" onClick={() => move(i, -1)} className="rounded p-1 text-ink-soft hover:bg-cream" title="Lên"><ChevronDown size={15} className="rotate-180" /></button>
@@ -212,7 +213,7 @@ function TeamsEditor({ names, teams, onChange, exams = [] }) {
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {teams.map((t) => (
             <div key={t.id} className="rounded-lg border border-line bg-white p-3">
-              <input value={t.name} onChange={(e) => rename(t.id, e.target.value)} maxLength={40} className="w-full rounded-md border border-transparent px-1.5 py-1 font-display text-lg font-bold outline-none hover:border-line focus:border-ink" />
+              <input value={t.name} onChange={(e) => rename(t.id, e.target.value)} maxLength={40} className="w-full rounded-md border border-field-line bg-field px-1.5 py-1 font-display text-lg font-bold outline-none hover:border-ink-soft focus:border-ink" />
               <div className="mb-2 mt-1"><Select size="sm" value={t.examId || ""} onChange={(v) => setExam(t.id, v)} placeholder="Đề buổi 14 của nhóm" options={[{ value: "", label: "— Chưa có đề —" }, ...exams.map((e) => { const d = difficultyOf(e.difficulty); return { value: e.id, label: e.title, tag: { label: d.label, color: d.color } }; })]} /></div>
               <ul className="mt-1 space-y-1">
                 {t.members.map((m) => (
@@ -252,16 +253,25 @@ function ClassEditor({ cls, onClose }) {
   const [form, setForm] = useState(() => ({ ...cls, teams: cls.teams || [] }));
   const robot = isRobotics(cls);
   const [students, setStudents] = useState(null);
-  const [studentsSaved, setStudentsSaved] = useState([]);
+  const [studentsSaved, keepSaved] = useState([]);
+  const savedRef = useRef([]); const savingRef = useRef(false); const waiting = useRef(null);
+  const setStudentsSaved = (v) => { savedRef.current = typeof v === "function" ? v(savedRef.current) : v; keepSaved(savedRef.current); };
+  // Học sinh tự ghi tên hoặc gửi dự án thì bảng cập nhật ngay, chỗ đang sửa dở giữ nguyên. Đang lưu thì chờ lưu xong mới trộn.
+  const receive = (rows) => {
+    if (savingRef.current) { waiting.current = rows; return; }
+    const saved = savedRef.current;
+    setStudents((l) => (l ? mergeRows(l, saved, rows) : rows)); setStudentsSaved(rows);
+  };
   const [studentsErr, setStudentsErr] = useState("");
   const [inherit, setInherit] = useState(false);
-  const loadStudents = () => { setStudentsErr(""); api.listStudents(cls.id).then((l) => { const rows = l.map(toRow); setStudents(rows); setStudentsSaved(rows); }).catch((e) => setStudentsErr(rosterError(e))); };
-  useEffect(loadStudents, [cls.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [turn, setTurn] = useState(0);
+  const loadStudents = () => setTurn((n) => n + 1);
+  useEffect(() => { setStudentsErr(""); return api.watchStudents(cls.id, (l) => { setStudentsErr(""); receive(l.map(toRow)); }, (e) => setStudentsErr(rosterError(e))); }, [cls.id, turn]); // eslint-disable-line react-hooks/exhaustive-deps
   // Thêm các em vừa kế thừa vào bảng đang mở, giữ nguyên những chỗ đang sửa dở.
   const inherited = (r) => {
-    const known = new Set(studentsSaved.map((s) => s.id));
+    const known = new Set(savedRef.current.map((s) => s.id));
     const rows = [...r.added, ...r.existed].filter((s) => !known.has(s.id)).map(toRow);
-    setStudents((l) => [...l, ...rows]); setStudentsSaved((l) => [...l, ...rows]);
+    setStudents((l) => [...l, ...rows.filter((x) => !l.some((y) => y.id === x.id))]); setStudentsSaved((l) => [...l, ...rows]);
     setForm((f) => ({ ...f, ...r.patch })); setClasses((l) => l.map((c) => (c.id === cls.id ? { ...c, ...r.patch } : c)));
     clearReview(cls.id); setInherit(false);
   };
@@ -288,7 +298,7 @@ function ClassEditor({ cls, onClose }) {
       twins = rows.filter((r, i) => named[i]._new && rows.some((x) => x !== r && x.name === r.name)).map((r) => r.name);
     }
     if (twins.length && !(await confirmBox(`Lớp có hai học sinh cùng tên ${[...new Set(twins)].join(", ")}. Lưu thành hai học sinh riêng? Nên thêm họ hoặc tên đệm để các em chọn đúng tên khi làm bài.`, { title: "Trùng tên học sinh", ok: "Lưu riêng", danger: false }))) return;
-    setSaving(true);
+    setSaving(true); savingRef.current = true;
     const patch = { hidden: !!form.hidden, slidesOpen: !!form.slidesOpen, slidesUrl: (form.slidesUrl || "").trim(), productUrl: (form.productUrl || "").trim(), resourceUrl: (form.resourceUrl || "").trim(), noteForStudents: (form.noteForStudents || "").trim() };
     if (robot && students) { const ok = new Set((students || []).map((r) => formatName(r.name))); const win = windowOf(form, "s14");
       patch.teams = (form.teams || []).map((t, i) => { const ex = examById[t.examId]; return { id: t.id, name: t.name.trim() || `Nhóm ${i + 1}`, members: t.members.filter((m) => ok.has(m)), examId: ex ? ex.id : "", examTitle: ex ? ex.title : "", openAt: win.openAt, closeAt: win.closeAt }; });
@@ -308,7 +318,8 @@ function ClassEditor({ cls, onClose }) {
       toast.ok("Đã lưu");
     }
     catch (e) { toast.err(rosterError(e)); }
-    setSaving(false);
+    setSaving(false); savingRef.current = false;
+    if (waiting.current) { const rows = waiting.current; waiting.current = null; receive(rows); }
   };
   // Đổi cách giao đề một buổi: tự động theo lực học / không giao / chọn đề cụ thể.
   const onMode = async (cp, v) => {

@@ -74,6 +74,14 @@ const demoApi = {
   getClassRaw: (id) => wait(demo.classes[id] ? fixClass(demo.classes[id]) : null),
   getPaperRaw: (classId, cp) => wait(demo.papers[`${classId}/${cp}`] || null),
   getExam: (id) => wait(demo.exams[id] || null),
+  // Theo dõi thay đổi (demo: đọc lại localStorage định kỳ).
+  watchClass: (id, cb) => poll(() => (demo.classes[id] ? fixClass(demo.classes[id]) : null), cb),
+  watchStudents: (classId, cb) => poll(() => sortStudents(Object.values(demo.students?.[classId] || {})), cb),
+  watchPublic: (cb) => poll(() => ({ site: mergeSite(demo.site), resources: Object.values(demo.resources || {}), presets: demo.presets || {} }), cb),
+  watchSubmissions: (classId, cb) => poll(() => Object.entries(demo.subs || {}).filter(([k]) => k.startsWith(`${classId}/`)).map(([, v]) => v), cb),
+  watchTrialSubs: (cb) => poll(() => Object.values(demo.trialSubs || {}), cb),
+  watchComplaints: (cb) => poll(() => Object.values(demo.complaints || {}).sort((a, b) => b.at - a.at), cb),
+  watchComplaint: (id, cb) => poll(() => demo.complaints?.[id] || null, cb),
   listStudents: (classId) => wait(sortStudents(Object.values(demo.students?.[classId] || {}))),
   registerStudent: (classId, name, key, order) => {
     demo.students ||= {}; demo.students[classId] ||= {};
@@ -220,7 +228,39 @@ async function readClass(id) {
 // Firestore tự chờ mạng rất lâu; quá thời gian thì báo để giao diện không bị treo.
 const inTime = (p, ms = 20000) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error("Quá thời gian chờ"), { code: "roster/timeout" })), ms); })]).finally(() => clearTimeout(t)); };
 
+// Theo dõi trực tiếp: gọi cb mỗi khi dữ liệu trên máy chủ đổi. Lần đầu phải là dữ liệu từ máy chủ,
+// để mất mạng không bị hiểu thành "chưa có gì"; quá lâu chưa có thì gọi err.
+function live(ref, read, cb, err = () => {}, ms = 20000) {
+  let got = false;
+  const t = setTimeout(() => !got && err(Object.assign(new Error("Quá thời gian chờ"), { code: "roster/timeout" })), ms);
+  const stop = onSnapshot(ref, { includeMetadataChanges: true }, (s) => {
+    if (!got && s.metadata.fromCache) return;
+    if (got && (s.docChanges ? !s.docChanges().length : s.metadata.fromCache)) return;
+    got = true; clearTimeout(t); cb(read(s));
+  }, (e) => { clearTimeout(t); err(e); });
+  return () => { clearTimeout(t); stop(); };
+}
+const readDocs = (time) => (s) => s.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { id: d.id, ...x, [time]: toMs(x[time]) }; });
+const byNewest = (l) => l.sort((a, b) => (b.at || 0) - (a.at || 0));
+
 const fireApi = {
+  watchClass: (id, cb, err) => live(doc(db, "hubClasses", id), (s) => (s.exists() ? snap(s) : null), cb, err),
+  watchStudents: (classId, cb, err) => live(collection(db, "hubClasses", classId, "students"), (s) => sortStudents(readDocs("createdAt")(s)), cb, err),
+  // Nội dung trang, link theo mã lớp và tài nguyên: gọi cb khi đã có đủ cả ba, sau đó mỗi lần một phần thay đổi.
+  watchPublic(cb, err) {
+    const now = {};
+    const put = (k) => (v) => { now[k] = v; if (now.site && now.presets && now.resources) cb({ ...now }); };
+    const stops = [
+      live(doc(db, "hubSite", "main"), (s) => mergeSite(s.exists() ? s.data() : null), put("site"), err),
+      live(doc(db, "hubSite", "presets"), (s) => (s.exists() ? s.data().byCode || {} : {}), put("presets"), err),
+      live(collection(db, "hubResources"), (s) => s.docs.map(snap), put("resources"), err),
+    ];
+    return () => stops.forEach((f) => f());
+  },
+  watchSubmissions: (classId, cb, err) => live(collection(db, "hubClasses", classId, "submissions"), readDocs("submittedAt"), cb, err),
+  watchTrialSubs: (cb, err) => live(collection(db, "hubTrialSubs"), readDocs("submittedAt"), cb, err),
+  watchComplaints: (cb, err) => live(collection(db, "hubComplaints"), (s) => byNewest(readDocs("at")(s)), cb, err),
+  watchComplaint: (id, cb, err) => live(doc(db, "hubComplaints", id), (s) => (s.exists() ? { id: s.id, ...s.data() } : null), cb, err),
   async getSite() { const s = await getDoc(doc(db, "hubSite", "main")); return mergeSite(s.exists() ? s.data() : null); },
   async saveSite(site) { await setDoc(doc(db, "hubSite", "main"), clean(site)); return true; },
   async listPublicClasses() { const s = await getDocs(query(collection(db, "hubClasses"), where("hidden", "==", false))); return s.docs.map(snap).filter(isVisible); },

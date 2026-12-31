@@ -11,6 +11,9 @@
   --color-ink: #16181D;
   --color-ink-soft: #5E626B;
   --color-line: #DEDAD2;
+  /* Ô nhập: nền và viền khác hẳn nền thẻ để thấy ngay là chỗ gõ được. */
+  --color-field: #FAF8F4;
+  --color-field-line: #98938A;
   --color-accent: #E8590C;
   --color-accent-soft: #FDEBDD;
   /* tên cũ giữ lại để các component dùng chung bảng màu mới */
@@ -36,6 +39,8 @@ html.dark {
   --color-ink: #ECEDEF;
   --color-ink-soft: #9CA2AD;
   --color-line: #2A303B;
+  --color-field: #262D39;
+  --color-field-line: #6B7383;
   --color-white: #171B22;
   --color-accent-soft: #3A2516;
   --color-violet-soft: #3A2516;
@@ -63,7 +68,7 @@ body { @apply bg-paper text-ink font-sans antialiased; font-feature-settings: "s
   .btn-ghost { @apply bg-white text-ink hover:border-ink; }
   .btn-mint { @apply border-mint bg-mint text-white hover:brightness-110; }
   .btn-danger { @apply border-coral bg-coral text-white; }
-  .field { @apply w-full rounded-lg border border-line bg-white px-3 py-2.5 text-[15px] outline-none transition focus:border-ink focus:ring-4 focus:ring-ink/5; }
+  .field { @apply w-full rounded-lg border border-field-line bg-field text-ink placeholder:text-ink-soft/80 hover:border-ink-soft disabled:opacity-60 disabled:cursor-not-allowed px-3 py-2.5 text-[15px] outline-none transition focus:border-ink focus:ring-4 focus:ring-ink/5; }
   .label { @apply block text-[13px] font-semibold text-ink-soft mb-1.5; }
   .kicker { @apply font-mono text-[12px] font-semibold uppercase tracking-[0.14em] text-accent; }
 }

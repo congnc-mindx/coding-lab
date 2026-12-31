@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, CircleCheck, FolderOpen, Link2, Lock, BookOpen, Presentation, Rocket, Trophy } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
+import useLive from "../../hooks/useLive";
 import { useSite } from "../../hooks/useSite";
 import { pushRecent } from "../../hooks/usePrefs";
 import useTitle from "../../hooks/useTitle";
@@ -292,9 +293,13 @@ export default function ClassPage() {
   useEffect(() => {
     if (fetched && fetched.id !== id) { rememberFrom(fetched.id, id); pushRecent(fetched, id); toast.info(`Lớp đã lên khoá mới: ${fetched.code}`); nav(`/lop/${fetched.id}`, { replace: true }); }
   }, [fetched, id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const raw = cached || (fetched?.id === id ? fetched : null);
+  const first = cached || (fetched?.id === id ? fetched : null);
+  // Giáo viên sửa lớp thì trang đổi theo ngay. Lớp vừa bị ẩn thì giữ nội dung đang xem.
+  const [live, setLive] = useState(null);
+  useEffect(() => (first ? api.watchClass(id, (c) => c && setLive(c), () => {}) : undefined), [id, !!first]); // eslint-disable-line react-hooks/exhaustive-deps
+  const raw = first && (live || first);
   const cls = raw ? withPreset(raw, presets) : null;
-  const { data: students, setData: setStudents, error: studentsError, reload: reloadStudents } = useAsync(() => api.listStudents(id), [id]);
+  const { data: students, setData: setStudents, error: studentsError, reload: reloadStudents } = useLive((cb, err) => api.watchStudents(id, cb, err), [id]);
   useEffect(() => { if (cls) { pushRecent(cls); track("view_class", cls.id); } }, [cls?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useTitle(cls && `Lớp ${cls.code}`);
   if (!cls && loading) return <div className="py-24"><Spinner /></div>;

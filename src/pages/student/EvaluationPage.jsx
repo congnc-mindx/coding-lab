@@ -174,7 +174,7 @@ export default function EvaluationPage() {
         <p className="mt-4 font-bold">2. Nhận xét của giáo viên</p>
         {exporting
           ? <p className="mt-2 min-h-[120px] whitespace-pre-wrap border-b border-dotted border-ink/30 pb-2">{f.comment}</p>
-          : <textarea value={f.comment} onChange={set("comment")} rows={6} className="mt-2 w-full rounded-lg border border-line p-3 outline-none focus:border-ink" placeholder="Nhận xét về học viên…" />}
+          : <textarea value={f.comment} onChange={set("comment")} rows={6} className="mt-2 w-full rounded-lg border border-field-line bg-field p-3 outline-none focus:border-ink" placeholder="Nhận xét về học viên…" />}
         <p className="mt-6 text-right text-xs text-ink-soft">{new Date().toLocaleDateString("vi-VN")} · {site.brand}</p>
       </div>
 

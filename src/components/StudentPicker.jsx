@@ -48,21 +48,25 @@ export default function StudentPicker({ classId, prevId, cp, save, value, onChan
   const [failed, setFailed] = useState(false);
   const memKey = `lm-me:${classId}`;
 
-  const load = () => {
+  const [turn, setTurn] = useState(0);
+  const load = () => setTurn((n) => n + 1);
+  useEffect(() => {
     if (!save) { setRoster([]); return; }
     setFailed(false);
-    api.listStudents(classId).then((all) => {
+    let first = true;
+    return api.watchStudents(classId, (all) => {
       const list = all.filter((s) => s.name);
-      setRoster(list);
+      setRoster(list); setFailed(false);
+      if (!first) return; // các lần sau chỉ cập nhật danh sách, không đổi chỗ học sinh đang thao tác
+      first = false;
       // Lớp vừa lên khoá: máy này từng chọn tên ở lớp trước thì chọn lại đúng tên đó.
       const mine = localStorage.getItem(memKey) || (prevId && localStorage.getItem(`lm-me:${prevId}`));
       const found = list.find((s) => s.id === mine);
       if (found && !value) choose(found);
       // Đã có danh sách lớp (kể cả nhập sẵn trước buổi 5) thì chọn tên luôn, chưa có thì ghi tên mới.
       setMode(list.length ? "pick" : "new");
-    }).catch(() => setFailed(true));
-  };
-  useEffect(load, [classId, save]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, () => first && setFailed(true));
+  }, [classId, save, turn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choose = (s) => { localStorage.setItem(memKey, s.id); onChange(s.name); setMsg(""); };
   const register = async (name) => {
@@ -73,7 +77,7 @@ export default function StudentPicker({ classId, prevId, cp, save, value, onChan
     setBusy(true);
     try {
       const s = await api.registerStudent(classId, name, key, (roster?.length || 0) + 1);
-      setRoster((r) => [...(r || []), s]); choose(s);
+      setRoster((r) => ((r || []).some((x) => x.id === s.id) ? r : [...(r || []), s])); choose(s);
     } catch (e) {
       setMsg(e.code === "student/exists" ? "Tên này đã có trong danh sách lớp, hãy chọn tên bên dưới." : "Chưa lưu được tên, thử lại sau ít phút.");
       if (e.code === "student/exists") { setMode("pick"); load(); }

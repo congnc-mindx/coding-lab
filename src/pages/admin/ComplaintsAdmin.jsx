@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, RotateCcw, X } from "lucide-react";
+import useLive from "../../hooks/useLive";
 import { api } from "../../lib/store";
 import { parseQuiz } from "../../lib/quiz";
 import { pointsOf, scoreSubmission } from "../../lib/grading";
@@ -74,7 +75,7 @@ function Item({ c, quiz, onDone }) {
       </div>
       {c.status === "open" ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-sm">Điểm câu này <input type="number" step="0.25" min="0" max={c.max} value={score} onChange={(e) => setScore(e.target.value)} className="w-20 rounded-md border border-line px-2 py-1.5 text-right font-mono" />/ {fmt(c.max)}</label>
+          <label className="flex items-center gap-1.5 text-sm">Điểm câu này <input type="number" step="0.25" min="0" max={c.max} value={score} onChange={(e) => setScore(e.target.value)} className="w-20 rounded-md border border-field-line bg-field px-2 py-1.5 text-right font-mono" />/ {fmt(c.max)}</label>
           <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Trả lời học sinh (không bắt buộc)" className="field min-w-0 flex-1 !py-2 text-sm" />
           <button onClick={accept} disabled={busy} className="btn btn-primary !py-2 text-sm"><Check size={15} /> Chấp nhận</button>
           <button onClick={reject} disabled={busy} className="btn btn-ghost !py-2 text-sm"><X size={15} /> Từ chối</button>
@@ -88,10 +89,10 @@ function Item({ c, quiz, onDone }) {
 
 export default function ComplaintsAdmin() {
   const { exams } = useAdmin();
-  const [list, setList] = useState(null);
+  const { data, error, reload: load } = useLive((cb, err) => api.watchComplaints(cb, err), []);
+  const list = data || (error ? [] : null);
+  useEffect(() => { if (error) toast.err(error.message); }, [error]);
   const [tab, setTab] = useState("open");
-  const load = () => { setList(null); api.listComplaints().then(setList).catch((e) => { toast.err(e.message); setList([]); }); };
-  useEffect(load, []);
   const quizOf = useMemo(() => { const m = {}; exams.forEach((e) => { m[e.id] = parseQuiz(e.content || ""); }); return m; }, [exams]);
   const shown = (list || []).filter((c) => (tab === "open" ? c.status === "open" : c.status !== "open"));
   const nOpen = (list || []).filter((c) => c.status === "open").length;
@@ -103,7 +104,7 @@ export default function ComplaintsAdmin() {
       </div>
       <div className="mt-5"><Seg value={tab} onChange={setTab} options={[{ id: "open", label: `Đang chờ${nOpen ? ` (${nOpen})` : ""}` }, { id: "done", label: "Đã xử lý" }]} /></div>
       <div className="mt-4 space-y-3">
-        {list === null ? <Spinner /> : shown.length ? shown.map((c) => <Item key={c.id} c={c} quiz={quizOf[c.examId]} onDone={load} />)
+        {list === null ? <Spinner /> : shown.length ? shown.map((c) => <Item key={c.id} c={c} quiz={quizOf[c.examId]} onDone={() => {}} />)
           : <p className="chunk p-10 text-center text-sm text-ink-soft">{tab === "open" ? "Không có khiếu nại nào đang chờ." : "Chưa có khiếu nại đã xử lý."}</p>}
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Navigate, NavLink, Route, Routes, Link, useLocation } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { BarChart3, ClipboardCheck, DoorOpen, Eye, FileText, Flag, Layers, LayoutTemplate, LogOut, MessageSquareText, RefreshCw, School, Menu, Table2, X } from "lucide-react";
@@ -125,8 +125,7 @@ function Shell({ user, onLogout }) {
   const [syncing, setSyncing] = useState(false);
   const [menu, setMenu] = useState(false);
   const [openComplaints, setOpenComplaints] = useState(0);
-  const { pathname: adminPath } = useLocation();
-  useEffect(() => { if (user) api.listComplaints().then((l) => setOpenComplaints(l.filter((c) => c.status === "open").length)).catch(() => {}); }, [user, adminPath]);
+  useEffect(() => (user ? api.watchComplaints((l) => setOpenComplaints(l.filter((c) => c.status === "open").length), () => {}) : undefined), [user]);
   const [askSalary, setAskSalary] = useState(false);
 
   // Đồng bộ đề đã giao của một lớp với lực học, ngân hàng đề và lịch buổi học.

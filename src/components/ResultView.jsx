@@ -185,7 +185,8 @@ export default function ResultView({ full, answers, score, levels, name, title, 
   const [ids, setIds] = useState(() => { try { return JSON.parse(localStorage.getItem(cKey)) || {}; } catch { return {}; } });
   const [status, setStatus] = useState({});
   useEffect(() => {
-    Object.entries(ids).forEach(([qid, id]) => api.getComplaint(id).then((c) => c && setStatus((s) => ({ ...s, [qid]: c }))));
+    const stops = Object.entries(ids).map(([qid, id]) => api.watchComplaint(id, (c) => c && setStatus((s) => ({ ...s, [qid]: c })), () => {}));
+    return () => stops.forEach((f) => f());
   }, [ids]);
   const released = !reviewAt || Date.now() >= reviewAt;
   const pct = report.pct;

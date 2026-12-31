@@ -59,7 +59,7 @@ export default function Select({ value, onChange, options, placeholder = "Chọn
   };
 
   const sz = size === "sm" ? "h-9 px-2.5 text-sm" : "h-11 px-3 text-[15px]";
-  const skin = tone === "dark" ? "border-white/20 bg-ink text-white hover:border-white/50" : "border-line bg-white text-ink hover:border-ink/40";
+  const skin = tone === "dark" ? "border-white/20 bg-ink text-white hover:border-white/50" : "border-field-line bg-field text-ink hover:border-ink-soft";
   return (
     <>
       <button ref={btn} type="button" disabled={disabled} onClick={() => setOpen((o) => !o)} onKeyDown={onKey} aria-haspopup="listbox" aria-expanded={open} aria-controls={id} aria-label={label}
