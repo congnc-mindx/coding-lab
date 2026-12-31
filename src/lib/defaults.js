@@ -17,14 +17,14 @@ export const DEFAULT_SITE = {
   heroTitle: "Đề kiểm tra và tài liệu của từng lớp",
   heroSubtitle: "Đề checkpoint, sách bài học và tài nguyên của từng lớp. Gõ mã lớp để vào xem.",
   announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra.", tone: "sun" },
-  // Thứ tự mục trang chủ: phần học sinh trong lớp hay dùng nằm trên, học thử (cho bạn chưa có lớp) nằm gần cuối.
+  // Thứ tự mục trang chủ: phần học sinh trong lớp hay dùng nằm trên, học thử tắt sẵn vì đã có trên thanh menu (bật lại ở Giao diện trang, thẻ Bố cục).
   layoutVersion: 3,
   sections: [
     { id: "resources", visible: true },
     { id: "slides", visible: true },
     { id: "journey", visible: true },
     { id: "selfstudy", visible: true },
-    { id: "trial", visible: true },
+    { id: "trial", visible: false },
     { id: "faq", visible: true },
   ],
   // Thư mục Drive chứa slides mẫu của học sinh. Để trống thì các nút Slides mẫu tự ẩn.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useOutlet } from "react-router-dom";
-import { ArrowUp, ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Menu, MessageSquarePlus, X } from "lucide-react";
 import { AnimatePresence, motion, useScroll } from "motion/react";
 import { SiteContext } from "../../hooks/useSite";
 import { api } from "../../lib/store";
@@ -38,7 +38,7 @@ function Nav({ brand }) {
     if (pathname !== "/") { nav("/"); setTimeout(f, 80); } else f();
   };
   const links = [["journey", "Lộ trình"], ["selfstudy", "Tự học thêm"]];
-  const route = (to, label) => <Link to={to} className={`hidden rounded-md px-3 py-2 text-sm font-medium transition hover:text-ink sm:block ${pathname.startsWith(to) ? "text-ink" : "text-ink-soft"}`}>{label}</Link>;
+  const route = (to, label) => <Link to={to} className={`hidden whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition hover:text-ink md:block ${pathname.startsWith(to) ? "text-ink" : "text-ink-soft"}`}>{label}</Link>;
   return (
     <header className={`no-print sticky top-0 z-40 border-b transition-colors ${scrolled ? "border-line bg-paper/85 backdrop-blur" : "border-transparent bg-paper"}`}>
       <nav className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-5">
@@ -52,6 +52,8 @@ function Nav({ brand }) {
           ))}
           {route("/tai-lieu", "Tài nguyên")}
           {route(GUIDE_PATH, "Làm slides")}
+          {route("/hoc-thu", "Học thử")}
+          {!hiddenOn(pathname) && <button type="button" onClick={openFeedback} className="hidden rounded-md px-3 py-2 text-sm font-medium text-ink-soft transition hover:text-ink lg:block">Góp ý</button>}
           <ThemeToggle className="ml-1 !py-2.5 max-sm:hidden" />
           <button onClick={enter} className="btn btn-primary ml-2 py-2 text-sm">Vào lớp</button>
           <button onClick={() => setMenu((m) => !m)} className="ml-1 grid h-10 w-10 place-items-center rounded-lg border border-line bg-white lg:hidden" aria-label="Menu" aria-expanded={menu}>{menu ? <X size={18} /> : <Menu size={18} />}</button>
@@ -59,10 +61,11 @@ function Nav({ brand }) {
       </nav>
       {menu && (
         <div className="border-t border-line bg-paper px-5 pb-4 pt-2 lg:hidden" onClick={() => setMenu(false)}>
-          {[["/", "Trang chủ"], ["/tai-lieu", "Tài nguyên môn học"], [GUIDE_PATH, "Làm slides"], ["/hoc-thu", "Học thử"]].map(([to, label]) => (
+          {[["/", "Trang chủ"], ["/tai-lieu", "Tài nguyên môn học"], [GUIDE_PATH, "Làm slides"], ["/hoc-thu", "Học thử"], ["/hoc-thu/danh-gia", "Phiếu đánh giá trải nghiệm"]].map(([to, label]) => (
             <Link key={to} to={to} className={`block rounded-lg px-3 py-3 font-semibold ${pathname === to ? "bg-white text-ink" : "text-ink-soft"}`}>{label}</Link>
           ))}
           {links.map(([id, label]) => <button key={id} onClick={() => go(id)} className="block w-full rounded-lg px-3 py-3 text-left font-semibold text-ink-soft">{label}</button>)}
+          {!hiddenOn(pathname) && <button type="button" onClick={openFeedback} className="block w-full rounded-lg px-3 py-3 text-left font-semibold text-ink-soft">Góp ý về trang web</button>}
           <div className="mt-2 px-1 sm:hidden" onClick={(e) => e.stopPropagation()}><ThemeToggle label /></div>
         </div>
       )}
@@ -95,6 +98,23 @@ function BackToTop() {
   );
 }
 
+// Dải mời góp ý ngay trên chân trang, có ở mọi trang trừ lúc làm bài.
+function FeedbackStrip() {
+  const { pathname } = useLocation();
+  if (hiddenOn(pathname)) return null;
+  return (
+    <section className="no-print mx-auto mt-20 max-w-6xl px-5 sm:mt-24">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-line bg-accent-soft p-5">
+        <div className="min-w-0 flex-1 basis-72">
+          <h2 className="font-display text-xl font-bold">Trang web có gì cần sửa không?</h2>
+          <p className="mt-1 text-ink-soft">Thấy lỗi, muốn thêm gì hoặc thích phần nào thì viết vài dòng. Không cần ghi tên.</p>
+        </div>
+        <button type="button" onClick={openFeedback} className="btn btn-primary"><MessageSquarePlus size={16} /> Gửi góp ý</button>
+      </div>
+    </section>
+  );
+}
+
 // Chân trang: thương hiệu + 3 cột liên kết + dòng ghi công. Trên điện thoại xếp 2 cột gọn.
 function Footer({ site }) {
   const nav = useNavigate();
@@ -118,7 +138,7 @@ function Footer({ site }) {
   );
   const item = "group inline-flex max-w-full items-center gap-1.5 text-ink/80 transition hover:text-accent";
   return (
-    <footer className="no-print relative mt-24 overflow-hidden border-t border-line bg-white sm:mt-28">
+    <footer className="no-print relative mt-16 overflow-hidden border-t border-line bg-white">
       {/* vệt sáng chạy dọc mép trên */}
       <motion.div aria-hidden className="absolute inset-x-0 top-0 h-px" style={{ background: "linear-gradient(90deg, transparent, #2F7DE1, #7A4FE0, #E8590C, transparent)", backgroundSize: "200% 100%" }}
         animate={{ backgroundPositionX: ["0%", "200%"] }} transition={{ repeat: Infinity, duration: 6, ease: "linear" }} />
@@ -199,6 +219,7 @@ export default function StudentLayout() {
       <div className="relative min-h-screen overflow-x-clip">
         <Nav brand={ctx.site.brand} />
         <main>{outlet}</main>
+        <FeedbackStrip />
         <Footer site={ctx.site} />
       </div>
       <BackToTop />
