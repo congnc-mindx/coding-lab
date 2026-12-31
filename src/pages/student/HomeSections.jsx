@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
-import { ArrowLeft, ArrowRight, BookOpen, Clock, FolderOpen, KeyRound, Rocket } from "lucide-react";
-import { CLASS_CHECKPOINTS, DIFFICULTIES, LEVELS, SUBJECT_GROUPS, groupStyle } from "../../lib/constants";
-import { api } from "../../lib/store";
+import { ArrowRight, BookOpen, FolderOpen, KeyRound, Rocket } from "lucide-react";
+import { CLASS_CHECKPOINTS, SUBJECT_GROUPS, groupStyle } from "../../lib/constants";
+import { GUIDE_PATH, SAMPLES_PATH } from "../../lib/presets";
+import { track } from "../../lib/store";
+import { isUrl } from "../../lib/text";
 import Reveal from "../../components/Reveal";
-import Spinner from "../../components/Spinner";
+import SlideExample from "../../components/SlideExamples";
 import Tilt from "../../components/Tilt";
 
 /* Tiêu đề mục: số thứ tự + nhãn nhỏ + tiêu đề lớn, phần mô tả xuống dòng trên điện thoại. */
@@ -149,7 +151,41 @@ export function JourneySection({ n }) {
   );
 }
 
-/* ============================ 3. Học thử (thanh trượt) ============================ */
+/* ============================ 3. Slides thuyết trình ============================ */
+export function SlidesSection({ n, samplesUrl }) {
+  const has = isUrl(samplesUrl);
+  return (
+    <section id="slides" className="mx-auto mt-20 max-w-6xl scroll-mt-24 px-5 sm:mt-24">
+      <SectionTitle n={n} kicker="Buổi 14" title="Làm slides thuyết trình" desc="Slides làm ở nhà, ít nhất 8 trang. Xem hướng dẫn trước, rồi mở bài của các bạn khoá trước để lấy ý tưởng." />
+      <div className={`grid gap-4 ${has ? "md:grid-cols-2" : ""}`}>
+        <Link to={GUIDE_PATH} onClick={() => track("click_resource")} className="chunk group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:border-ink/40 hover:shadow-chunk-lg">
+          <div className="grid grid-cols-3 gap-2 border-b border-line bg-cream p-3 sm:p-4">
+            {["cover", "toc", "demo"].map((x) => <div key={x} className="overflow-hidden rounded-md border border-line"><SlideExample name={x} /></div>)}
+          </div>
+          <div className="flex flex-1 flex-col p-5">
+            <h3 className="font-display text-xl font-bold group-hover:text-accent">Hướng dẫn làm slides</h3>
+            <p className="mt-1.5 flex-1 text-ink-soft">Từng trang cần có gì, trang nào dễ thì làm trước, kèm ví dụ và danh sách tự kiểm tra.</p>
+            <span className="mt-4 flex items-center gap-1.5 font-semibold text-accent">Xem hướng dẫn <ArrowRight size={16} className="transition group-hover:translate-x-0.5" /></span>
+          </div>
+        </Link>
+        {has && (
+          <Link to={SAMPLES_PATH} onClick={() => track("click_product")} className="chunk group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:border-ink/40 hover:shadow-chunk-lg">
+            <div className="grid grid-cols-3 gap-2 border-b border-line bg-cream p-3 sm:p-4">
+              {["me", "cute", "clean"].map((x) => <div key={x} className="overflow-hidden rounded-md border border-line"><SlideExample name={x} /></div>)}
+            </div>
+            <div className="flex flex-1 flex-col p-5">
+              <h3 className="font-display text-xl font-bold group-hover:text-accent">Slides mẫu của học sinh</h3>
+              <p className="mt-1.5 flex-1 text-ink-soft">Bài thuyết trình thật của các bạn khoá trước. Xem cách các bạn trình bày rồi làm theo cách của mình.</p>
+              <span className="mt-4 flex items-center gap-1.5 font-semibold text-accent">Xem slides mẫu <ArrowRight size={16} className="transition group-hover:translate-x-0.5" /></span>
+            </div>
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* ============================ 4. Học thử (dải gọn, cho bạn chưa có lớp) ============================ */
 export const TRIAL_DESC = {
   Scratch: "Kéo thả khối lệnh, làm chú mèo chào, đi dạo và bắt chuột.",
   "Game Maker": "Tạo nhân vật, nhặt đồng xu, né thiên thạch trong game đầu tiên.",
@@ -160,72 +196,16 @@ export const TRIAL_DESC = {
   ARM: "Lắp ráp, điều khiển cánh tay robot bằng lệnh.",
 };
 
-function TrialSlide({ group, papers }) {
-  const g = groupStyle(group);
-  const mins = [...new Set(papers.map((p) => p.durationMin).filter(Boolean))].sort((a, b) => a - b);
+export function TrialSection() {
   return (
-    <div className="w-[82%] shrink-0 snap-start sm:w-[320px]">
-      <Tilt max={6} className="rounded-xl">
-        <div className="chunk relative flex h-full flex-col overflow-hidden p-5">
-          <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-25 blur-2xl" style={{ background: g.color }} />
-          <div className="relative flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-lg font-mono text-sm font-bold text-[#fff]" style={{ background: g.color, boxShadow: `0 8px 20px -8px ${g.color}` }}>{g.mono}</span>
-            <div className="min-w-0">
-              <h3 className="truncate font-display text-lg font-bold">{group}</h3>
-              {mins.length > 0 && <p className="flex items-center gap-1 font-mono text-[11px] text-ink-soft"><Clock size={12} />{mins.length > 1 ? `${mins[0]}–${mins[mins.length - 1]}` : mins[0]} phút</p>}
-            </div>
-          </div>
-          <p className="relative mt-3 line-clamp-2 min-h-[2.5rem] text-sm leading-5 text-ink-soft">{TRIAL_DESC[group] || "Bài làm ngắn để thử sức trước khi vào khoá học."}</p>
-          <div className="relative mt-4 grid grid-cols-3 gap-1.5">
-            {DIFFICULTIES.map((d) => {
-              const p = papers.find((x) => (x.difficulty || "medium") === d.id);
-              return p ? (
-                <Link key={d.id} to={`/hoc-thu/${p.examId}`} className="rounded-lg border py-2 text-center text-sm font-semibold transition hover:-translate-y-0.5 hover:shadow-md" style={{ background: `${d.color}2e`, borderColor: d.color }}>{d.label}</Link>
-              ) : <span key={d.id} title="Chưa có đề mức này" className="cursor-not-allowed rounded-lg border border-dashed border-line py-2 text-center text-sm text-ink-soft/50">{d.label}</span>;
-            })}
-          </div>
+    <section id="trial" className="mx-auto mt-20 max-w-6xl scroll-mt-24 px-5 sm:mt-24">
+      <div className="chunk flex flex-wrap items-center gap-x-6 gap-y-4 p-5">
+        <div className="min-w-0 flex-1 basis-72">
+          <h2 className="font-display text-xl font-bold">Chưa có lớp? Làm bài học thử</h2>
+          <p className="mt-1 text-ink-soft">Không cần mã lớp. Chọn môn và mức đề, làm xong có điểm ngay.</p>
         </div>
-      </Tilt>
-    </div>
-  );
-}
-
-export function TrialSection({ n }) {
-  const [papers, setPapers] = useState(null);
-  const track = useRef(null);
-  const [edge, setEdge] = useState({ start: true, end: false });
-  useEffect(() => { let on = true; api.listTrialPapers().then((l) => on && setPapers(l)).catch(() => on && setPapers([])); return () => { on = false; }; }, []);
-  const onScroll = () => { const el = track.current; if (!el) return; setEdge({ start: el.scrollLeft < 8, end: el.scrollLeft + el.clientWidth > el.scrollWidth - 8 }); };
-  useEffect(onScroll, [papers]);
-  if (papers && !papers.length) return null;
-  const groups = Object.entries((papers || []).reduce((m, p) => ((m[p.group] ||= []).push(p), m), {})).sort(([a], [b]) => a.localeCompare(b));
-  const slide = (dir) => { const el = track.current; if (el) el.scrollBy({ left: dir * Math.min(el.clientWidth * 0.85, 680), behavior: "smooth" }); };
-  const arrows = (
-    <div className="flex items-center gap-2">
-      <Link to="/hoc-thu" className="mr-1 text-sm font-semibold text-ink-soft hover:text-accent">Xem tất cả</Link>
-      <button type="button" onClick={() => slide(-1)} disabled={edge.start} aria-label="Trước" className="grid h-10 w-10 place-items-center rounded-full border border-line bg-white transition hover:border-ink disabled:opacity-35"><ArrowLeft size={17} /></button>
-      <button type="button" onClick={() => slide(1)} disabled={edge.end} aria-label="Sau" className="grid h-10 w-10 place-items-center rounded-full border border-line bg-white transition hover:border-ink disabled:opacity-35"><ArrowRight size={17} /></button>
-    </div>
-  );
-  return (
-    <section id="trial" className="mt-20 scroll-mt-24 sm:mt-24">
-      <div className="mx-auto max-w-6xl px-5">
-        <SectionTitle n={n} kicker="Học thử" title="Làm bài học thử" desc="Không cần mã lớp. Chọn môn, chọn mức Dễ, Vừa hoặc Khó rồi làm bài, có điểm ngay." right={papers && groups.length > 1 ? arrows : null} />
+        <Link to="/hoc-thu" className="btn btn-ghost">Chọn bài học thử <ArrowRight size={16} /></Link>
       </div>
-      {!papers ? <Spinner /> : (
-        <div className="relative mx-auto max-w-6xl">
-          <div ref={track} onScroll={onScroll} data-lenis-prevent
-            className="scrollbar-none flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-5 px-5 pb-4 pt-2 sm:gap-4">
-            {groups.map(([g, list]) => <TrialSlide key={g} group={g} papers={list} />)}
-            <Link to="/hoc-thu/danh-gia" className="chunk flex w-[60%] shrink-0 snap-start flex-col justify-between border-dashed p-5 transition hover:border-ink sm:w-[220px]">
-              <span className="font-mono text-xs uppercase tracking-wider text-ink-soft">Sau khi làm</span>
-              <span className="font-display text-lg font-bold leading-snug">Phiếu đánh giá trải nghiệm <ArrowRight size={16} className="inline" /></span>
-            </Link>
-          </div>
-          {!edge.start && <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-paper to-transparent" />}
-          {!edge.end && <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-paper to-transparent" />}
-        </div>
-      )}
     </section>
   );
 }

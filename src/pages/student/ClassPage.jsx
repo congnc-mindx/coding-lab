@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, CircleCheck, FolderOpen, Link2, Lock, BookOpen, Presentation, Rocket, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, CircleCheck, FolderOpen, Link2, Lock, BookOpen, Images, Package, Presentation, Rocket, Trophy } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
 import useLive from "../../hooks/useLive";
 import { useSite } from "../../hooks/useSite";
 import { pushRecent } from "../../hooks/usePrefs";
 import useTitle from "../../hooks/useTitle";
 import useWake from "../../hooks/useWake";
-import { sentenceCase } from "../../lib/text";
+import { isUrl, sentenceCase } from "../../lib/text";
 import { api, track } from "../../lib/store";
 import { CLASS_CHECKPOINTS, groupStyle } from "../../lib/constants";
 import { dateOfSession, estimateSession, fmtDate } from "../../lib/progress";
@@ -23,7 +23,7 @@ import { scrollToId } from "../../components/SmoothScroll";
 import NotFound from "./NotFound";
 import { isOpenNow, teamAssignment } from "../../lib/assign";
 import { isRobotics } from "../../lib/subjects";
-import { GUIDE_PATH, SHOWDOWN_URL, hasPresentation, outcomesOf, withPreset } from "../../lib/presets";
+import { GUIDE_PATH, SAMPLES_PATH, SHOWDOWN_URL, hasPresentation, outcomeLines, outcomesOf, splitOutcomes, withPreset } from "../../lib/presets";
 
 // Nhớ lớp cũ đã dẫn tới lớp mới, để mở lại lớp mới trước ngày khai giảng.
 const fromKey = (id) => `lm-from:${id}`;
@@ -149,13 +149,27 @@ function ProjectsTable({ cls, students, present, onProject }) {
   return <FinalSection cls={cls} rows={rows} onProject={onProject} />;
 }
 
+// Một phần của tiêu chí buổi 14 (Sản phẩm, hoặc Slides và thuyết trình).
+function Outcomes({ icon: Icon, title, lines, className = "mt-3" }) {
+  return (
+    <div className={className}>
+      <h3 className="flex items-center gap-2 font-display text-lg font-bold"><Icon size={18} className="shrink-0 text-ink-soft" /> {title}</h3>
+      {lines.length > 0 ? <ul className="mt-2.5 space-y-2.5">
+        {lines.map((o, i) => (
+          <li key={i} className="flex gap-2.5 text-[15px] leading-6"><CircleCheck size={18} className="mt-0.5 shrink-0 text-mint" /><span>{o}</span></li>
+        ))}
+      </ul> : <p className="mt-2 text-sm text-ink-soft">Chưa có tiêu chí. Các bạn chờ giáo viên cập nhật nhé.</p>}
+    </div>
+  );
+}
+
 // Buổi 14: thuyết trình sản phẩm cuối khoá. Tiêu chí và danh sách lớp luôn hiện, chưa có thì nhắc chờ cập nhật.
 function FinalSection({ cls, rows, onProject }) {
   const [paste, setPaste] = useState(null); // { id } khi đang mở hộp dán link
-  const { presets } = useSite();
+  const { presets, site } = useSite();
   const c = CLASS_CHECKPOINTS.find((x) => x.id === "s14");
   const when = dateOfSession(cls, 14) || (cls.totalSessions ? dateOfSession(cls, Number(cls.totalSessions)) : null);
-  const outcomes = outcomesOf(cls, presets).split("\n").map((x) => x.replace(/^\s*[-*•\d.)]+\s*/, "").trim()).filter(Boolean);
+  const need = splitOutcomes(outcomesOf(cls, presets));
   const head = (
     <Reveal className="flex flex-wrap items-end gap-3">
       <div className="flex-1"><p className="kicker">03 — Buổi 14</p><h2 className="mt-2 font-display text-2xl font-extrabold">Thuyết trình sản phẩm cuối khoá</h2></div>
@@ -170,12 +184,12 @@ function FinalSection({ cls, rows, onProject }) {
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="chunk p-5">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-wide" style={{ color: c?.color }}>Yêu cầu đầu ra tối thiểu</p>
-          {outcomes.length > 0 ? <ul className="mt-3 space-y-2.5">
-            {outcomes.map((o, i) => (
-              <li key={i} className="flex gap-2.5 text-[15px] leading-6"><CircleCheck size={18} className="mt-0.5 shrink-0 text-mint" /><span>{o}</span></li>
-            ))}
-          </ul> : <p className="mt-3 text-sm text-ink-soft">Chưa có tiêu chí. Các bạn chờ giáo viên cập nhật nhé.</p>}
-          <Link to={GUIDE_PATH} state={{ classId: cls.id, code: cls.code }} onClick={() => track("click_resource", cls.id)} className="btn btn-ghost mt-5 w-full sm:w-auto"><Presentation size={16} /> Hướng dẫn làm slides <ArrowRight size={15} /></Link>
+          <Outcomes icon={Package} title="Sản phẩm" lines={outcomeLines(need.product)} />
+          <Outcomes icon={Presentation} title="Slides và thuyết trình" lines={outcomeLines(need.slides)} className="mt-5 border-t border-line pt-5" />
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Link to={GUIDE_PATH} state={{ classId: cls.id, code: cls.code }} onClick={() => track("click_resource", cls.id)} className="btn btn-ghost w-full sm:w-auto"><Presentation size={16} /> Hướng dẫn làm slides <ArrowRight size={15} /></Link>
+            {isUrl(site.slides?.samplesUrl) && <Link to={SAMPLES_PATH} state={{ classId: cls.id, code: cls.code }} onClick={() => track("click_product", cls.id)} className="btn btn-ghost w-full sm:w-auto"><Images size={16} /> Slides mẫu của học sinh <ArrowRight size={15} /></Link>}
+          </div>
         </div>
         <div className="min-w-0">
           {cls.slidesOpen && rows.length > 0 && (
@@ -278,7 +292,7 @@ function LinkRow({ href, to, state, icon: Icon, title, desc, onClick }) {
 
 export default function ClassPage() {
   const { id } = useParams();
-  const { resources, classes, presets } = useSite();
+  const { resources, classes, presets, site } = useSite();
   const cached = classes.find((c) => c.id === id);
   const { data: fetched, loading, error, reload } = useAsync(async () => {
     if (cached) return cached;
@@ -353,6 +367,7 @@ export default function ClassPage() {
         {!robot && <LinkRow href={cls.productUrl} icon={Rocket} title="Sản phẩm tham khảo" desc="Bài của các khoá trước, xem để lấy ý tưởng" onClick={() => track("click_product", cls.id)} />}
         <LinkRow href={cls.resourceUrl} icon={FolderOpen} title="Tài nguyên môn học" desc="File mẫu, hình ảnh, âm thanh, bài giải" onClick={() => track("click_resource", cls.id)} />
         {present && <LinkRow to={GUIDE_PATH} state={{ classId: cls.id, code: cls.code }} icon={Presentation} title="Hướng dẫn làm slides" desc="Dùng cho bài thuyết trình buổi 14" onClick={() => track("click_resource", cls.id)} />}
+        {present && isUrl(site.slides?.samplesUrl) && <LinkRow to={SAMPLES_PATH} state={{ classId: cls.id, code: cls.code }} icon={Images} title="Slides mẫu của học sinh" desc="Bài thuyết trình của các bạn khoá trước" onClick={() => track("click_product", cls.id)} />}
         {extra.map((r) => <LinkRow key={r.id} href={r.url} icon={FolderOpen} title={r.title} desc={`Tài liệu chung môn ${cls.group}`} onClick={() => track("click_resource", cls.id)} />)}
       </div>
 

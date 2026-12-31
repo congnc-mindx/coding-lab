@@ -1,9 +1,11 @@
 import useTitle from "../../hooks/useTitle";
-import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { ArrowDown, ArrowLeft, Check, House, Lightbulb, Star } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { ArrowDown, ArrowLeft, ArrowUpRight, Check, House, Lightbulb, Star } from "lucide-react";
 import SlideExample from "../../components/SlideExamples";
 import { scrollToId } from "../../components/SmoothScroll";
+import { useSite } from "../../hooks/useSite";
+import { isUrl } from "../../lib/text";
 
 const TAGS = {
   must: { label: "Dễ, bắt buộc", color: "var(--color-mint)" },
@@ -136,10 +138,35 @@ function Checklist() {
   );
 }
 
+// Slides thật của học sinh, lấy trực tiếp từ thư mục Drive: thêm file vào thư mục là ở đây có ngay.
+function Samples({ url }) {
+  const id = url.match(/\/folders\/([\w-]+)/)?.[1];
+  return (
+    <>
+      <Head id="mau" kicker="Bài thật" title="Slides mẫu của học sinh">Bài của các bạn khoá trước. Bấm vào một bài để xem. Mã lớp nằm ở cuối tên file, ví dụ SB, SA, SI là Scratch, GA là Game Maker.</Head>
+      {id && (
+        <div className="mt-4 overflow-hidden rounded-xl border border-line bg-[#fff]">
+          <iframe title="Slides mẫu của học sinh trên Google Drive" src={`https://drive.google.com/embeddedfolderview?id=${id}#grid`} loading="lazy" className="block h-[420px] w-full sm:h-[480px]" />
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a href={url} target="_blank" rel="noreferrer" className="btn btn-ghost">Mở thư mục trên Drive <ArrowUpRight size={16} /></a>
+        <p className="min-w-0 flex-1 basis-64 text-sm text-ink-soft">Xem để lấy ý tưởng về bố cục và cách kể, không chép lại nội dung.</p>
+      </div>
+    </>
+  );
+}
+
 // Hướng dẫn làm slides thuyết trình cuối khoá, dùng chung cho mọi môn có thuyết trình.
 export default function SlidesGuidePage() {
-  const { state } = useLocation();
+  const { state, key } = useLocation();
   useTitle("Hướng dẫn làm slides – CodingLab");
+  const { site } = useSite();
+  const samples = isUrl(site.slides?.samplesUrl) ? site.slides.samplesUrl : "";
+  // Vào từ nút Slides mẫu: cuộn thẳng tới phần đó.
+  const [params] = useSearchParams();
+  const toSamples = params.get("muc") === "mau" && !!samples;
+  useEffect(() => { if (!toSamples) return; const t = setTimeout(() => scrollToId("mau"), 350); return () => clearTimeout(t); }, [toSamples, key]);
   const easy = PARTS.filter((p) => p.tag !== "flex"); const flex = PARTS.filter((p) => p.tag === "flex");
   return (
     <div className="mx-auto max-w-6xl px-5 pt-6">
@@ -151,7 +178,10 @@ export default function SlidesGuidePage() {
           <h1 className="mt-2 font-display text-3xl font-extrabold leading-tight sm:text-5xl sm:leading-[1.1]">Làm slides thuyết trình cuối khoá</h1>
           <p className="mt-4 max-w-xl text-lg text-ink-soft">Phần nào dễ thì làm trước, phần nào khó thì để dành. Có gợi ý và ví dụ cho từng trang.</p>
           <p className="mt-5 flex items-center gap-3 rounded-lg bg-accent-soft px-4 py-3"><House size={20} className="shrink-0 text-accent" /><span>Làm slides là <b>nhiệm vụ ở nhà</b>, không làm tại lớp.</span></p>
-          <button type="button" onClick={() => scrollToId("ban-do")} className="btn btn-primary mt-5">Xem {PARTS.length} phần <ArrowDown size={16} /></button>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button type="button" onClick={() => scrollToId("ban-do")} className="btn btn-primary">Xem {PARTS.length} phần <ArrowDown size={16} /></button>
+            {samples && <button type="button" onClick={() => scrollToId("mau")} className="btn btn-ghost">Xem slides mẫu <ArrowDown size={16} /></button>}
+          </div>
         </div>
         <Frame name="cover" />
       </section>
@@ -163,6 +193,8 @@ export default function SlidesGuidePage() {
         ))}
       </div>
       <p className="mt-3 text-[15px]">Thời lượng nói: <b>3 đến 5 phút</b>, gồm cả phần chạy thử.</p>
+
+      {samples && <Samples url={samples} />}
 
       <Head id="ban-do" kicker={`${PARTS.length} phần`} title="Phần nào dễ, phần nào khó?">Năm phần màu xanh lá là bắt buộc, chọn thêm ít nhất 3 trang nữa cho đủ 8. Càng nhiều sao càng dễ. Bấm vào một phần để xem ví dụ.</Head>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

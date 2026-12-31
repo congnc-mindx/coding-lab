@@ -2,9 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Navigate, NavLink, Route, Routes, Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { BarChart3, ClipboardCheck, DoorOpen, Eye, FileText, Flag, Layers, LayoutTemplate, LogOut, MessageSquareText, RefreshCw, School, Menu, Table2, X } from "lucide-react";
+import { BarChart3, ClipboardCheck, DoorOpen, Eye, FileText, Flag, Layers, LayoutTemplate, Lightbulb, LogOut, MessageSquareText, RefreshCw, School, Menu, Table2, X } from "lucide-react";
 import SubmissionsAdmin from "./SubmissionsAdmin";
 import ComplaintsAdmin from "./ComplaintsAdmin";
+import FeedbackAdmin from "./FeedbackAdmin";
 import RoomsAdmin, { useRooms } from "./RoomsAdmin";
 import ThemeToggle from "../../components/ThemeToggle";
 import { Modal } from "../../components/ui";
@@ -85,6 +86,7 @@ const NAV = [
   ["/admin/bai-nop", "Bài nộp & điểm", ClipboardCheck],
   ["/admin/so-diem", "Sổ điểm", Table2],
   ["/admin/khieu-nai", "Khiếu nại", Flag],
+  ["/admin/gop-y", "Góp ý về web", Lightbulb],
   ["/admin/tin-nhan", "Mẫu tin nhắn", MessageSquareText],
   ["/admin/de", "Ngân hàng đề", FileText],
   ["/admin/mau", "Mẫu theo mã lớp", Layers],
@@ -125,6 +127,8 @@ function Shell({ user, onLogout }) {
   const [syncing, setSyncing] = useState(false);
   const [menu, setMenu] = useState(false);
   const [openComplaints, setOpenComplaints] = useState(0);
+  const [openFeedback, setOpenFeedback] = useState(0);
+  useEffect(() => (user ? api.watchFeedback((l) => setOpenFeedback(l.filter((f) => f.status === "open").length), () => {}) : undefined), [user]);
   useEffect(() => (user ? api.watchComplaints((l) => setOpenComplaints(l.filter((c) => c.status === "open").length), () => {}) : undefined), [user]);
   const [askSalary, setAskSalary] = useState(false);
 
@@ -238,7 +242,7 @@ function Shell({ user, onLogout }) {
               <NavLink key={to} to={to} end onClick={() => setMenu(false)} className={({ isActive }) => `relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${isActive ? "text-ink" : "text-ink-soft hover:bg-cream"}`}>
                 {({ isActive }) => (<>
                   {isActive && <motion.span layoutId="adm-nav" className="absolute inset-0 rounded-lg bg-paper ring-1 ring-line" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
-                  <Icon size={18} className="relative" /><span className="relative">{label}</span>{to === "/admin/khieu-nai" && openComplaints > 0 && <span className="relative ml-auto rounded-full bg-coral px-1.5 font-mono text-[11px] font-bold text-white">{openComplaints}</span>}{to === "/admin/phong-thi" && <RoomBadge />}
+                  <Icon size={18} className="relative" /><span className="relative">{label}</span>{to === "/admin/khieu-nai" && openComplaints > 0 && <span className="relative ml-auto rounded-full bg-coral px-1.5 font-mono text-[11px] font-bold text-white">{openComplaints}</span>}{to === "/admin/gop-y" && openFeedback > 0 && <span className="relative ml-auto rounded-full bg-coral px-1.5 font-mono text-[11px] font-bold text-white">{openFeedback}</span>}{to === "/admin/phong-thi" && <RoomBadge />}
                 </>)}
               </NavLink>
             ))}
@@ -279,6 +283,7 @@ function Shell({ user, onLogout }) {
                 <Route path="mau" element={<PresetsAdmin />} />
                 <Route path="bai-nop" element={<SubmissionsAdmin />} />
                 <Route path="khieu-nai" element={<ComplaintsAdmin />} />
+                <Route path="gop-y" element={<FeedbackAdmin />} />
                 <Route path="so-diem" element={<GradebookAdmin />} />
                 <Route path="tin-nhan" element={<MessagesAdmin />} />
                 <Route path="phong-thi" element={<RoomsAdmin />} />

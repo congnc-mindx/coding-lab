@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, BookOpen, Check, CodeXml, Copy, Database, Download, FolderOpen, Gamepad2, GitBranch, Globe, LayoutTemplate, NotebookPen, Package, Presentation, Puzzle, Rocket, Terminal } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, Check, CodeXml, Copy, Database, Download, FolderOpen, Gamepad2, GitBranch, Globe, LayoutTemplate, NotebookPen, Package, Images, Presentation, Puzzle, Rocket, Terminal } from "lucide-react";
 import { useSite } from "../../hooks/useSite";
 import { LEVEL_SUFFIX, LEVELS, SUBJECT_GROUPS, SUBJECT_PREFIX, RESOURCE_KINDS } from "../../lib/constants";
 import { isRobotics } from "../../lib/subjects";
 import { track } from "../../lib/store";
+import { isUrl } from "../../lib/text";
 import { toolsOf } from "../../lib/tools";
-import { GUIDE_PATH, NO_PRESENTATION } from "../../lib/presets";
+import { GUIDE_PATH, NO_PRESENTATION, SAMPLES_PATH } from "../../lib/presets";
 import SubjectChips from "../../components/SubjectChips";
 import { GroupEmoji } from "../../components/Badges";
 import { groupStyle } from "../../lib/constants";
@@ -100,12 +101,14 @@ function Tools({ group, items, color }) {
 // Computer Science chưa chốt cách thuyết trình nên tạm chưa hiện.
 const NO_GUIDE = ["Computer Science"];
 function SlidesGuide({ group }) {
+  const { site } = useSite();
   const prefix = SUBJECT_PREFIX[group];
   if (isRobotics({ code: prefix }) || NO_GUIDE.includes(group)) return null;
   const skip = LEVELS.filter((l) => NO_PRESENTATION.includes(`${prefix}${LEVEL_SUFFIX[l.id]}`)).map((l) => l.label);
   return (
     <section className="chunk mt-4 overflow-hidden">
       <Row to={GUIDE_PATH} icon={Presentation} title="Hướng dẫn làm slides" desc={`Thuyết trình buổi 14, ${skip.length ? `trừ khoá ${skip.join(", ")}` : "dùng cho mọi khoá"}`} />
+      {isUrl(site.slides?.samplesUrl) && <Row to={SAMPLES_PATH} icon={Images} title="Slides mẫu của học sinh" desc="Bài thuyết trình của các bạn khoá trước" />}
     </section>
   );
 }

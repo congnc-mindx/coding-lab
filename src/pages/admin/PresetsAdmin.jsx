@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, ChevronDown, Download, ExternalLink, ListChecks, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { api } from "../../lib/store";
 import { isRobotics } from "../../lib/subjects";
-import { LINK_KEYS, NO_PRESENTATION, defaultOutcomes, presetKey } from "../../lib/presets";
+import { LINK_KEYS, NO_PRESENTATION, defaultOutcomes, joinOutcomes, outcomeLines, presetKey, splitOutcomes } from "../../lib/presets";
 import { TOOLS_KEY, toolsOf } from "../../lib/tools";
 import { isActive } from "../../lib/visibility";
 import { isUrl } from "../../lib/text";
@@ -35,18 +35,26 @@ function LinkField({ k, value, onChange }) {
 function OutcomesField({ code, value, onChange }) {
   const [open, setOpen] = useState(false);
   const own = (value || "").trim();
-  const n = (own || defaultOutcomes(code)).split("\n").filter((x) => x.trim()).length;
+  const base = splitOutcomes(defaultOutcomes(code));
+  const parts = own ? splitOutcomes(value) : base;
+  const edit = (k, text) => { const next = { ...parts, [k]: text }; onChange(next.product === base.product && next.slides === base.slides ? "" : joinOutcomes(next)); };
+  const n = { product: outcomeLines(parts.product).length, slides: outcomeLines(parts.slides).length };
   return (
     <div className="rounded-lg border border-line bg-white text-[13px]">
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-2 py-1.5 text-left">
         <ListChecks size={14} className="shrink-0 text-ink-soft" />
         <span className="font-semibold">Đầu ra buổi 14</span>
-        <span className="truncate text-[11px] text-ink-soft">{n} yêu cầu · {own ? "đã sửa" : "mặc định"}</span>
+        <span className="truncate text-[11px] text-ink-soft">{n.product} sản phẩm, {n.slides} slides · {own ? "đã sửa" : "mặc định"}</span>
         <ChevronDown size={14} className={`ml-auto shrink-0 text-ink-soft transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <div className="border-t border-line p-2">
-          <textarea rows={7} value={own ? value : defaultOutcomes(code)} onChange={(e) => onChange(e.target.value === defaultOutcomes(code) ? "" : e.target.value)} className="field !py-1.5 text-[13px] leading-5" />
+          {[["product", "Sản phẩm", 5], ["slides", "Slides và thuyết trình", 4]].map(([k, label, rows]) => (
+            <label key={k} className="mb-2 block">
+              <span className="mb-1 block font-semibold">{label}</span>
+              <textarea rows={rows} value={parts[k]} onChange={(e) => edit(k, e.target.value)} className="field !py-1.5 text-[13px] leading-5" />
+            </label>
+          ))}
           <div className="mt-1 flex items-center gap-2 text-[11px] text-ink-soft">
             <span className="flex-1">Mỗi dòng một yêu cầu, luôn hiện ở phần Buổi 14 của trang lớp.</span>
             {own && <button type="button" onClick={() => onChange("")} className="flex items-center gap-1 font-semibold hover:text-ink"><RotateCcw size={11} /> Về mặc định</button>}

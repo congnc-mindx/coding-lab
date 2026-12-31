@@ -6,6 +6,7 @@ import { getRecent } from "../hooks/usePrefs";
 import { useSite } from "../hooks/useSite";
 import { ADMIN_TOPICS, TOPICS, answerText, classAnswer, codeIn, findTopic, hiddenOn, suggestionsFor, topicById } from "../lib/guide";
 import { HAS_AI, askAi, scrub } from "../lib/askAi";
+import { openFeedback } from "../lib/feedback";
 import { api, track } from "../lib/store";
 import { scrollToId } from "./SmoothScroll";
 
@@ -87,6 +88,7 @@ export default function GuideBot({ bottom, admin = false }) {
   const act = (g) => {
     if (window.innerWidth < 640 || g.act) setOpen(false);
     if (g.to) return nav(g.to);
+    if (g.act === "feedback") return openFeedback();
     const go = () => (g.act === "code" ? (window.scrollTo({ top: 0 }), document.getElementById("class-code")?.focus()) : scrollToId(g.act));
     if (pathname !== "/") { nav("/"); setTimeout(go, 150); } else go();
   };
@@ -106,6 +108,7 @@ export default function GuideBot({ bottom, admin = false }) {
             className="no-print fixed inset-x-2 bottom-2 z-40 flex h-[min(560px,78dvh)] flex-col overflow-hidden rounded-xl border border-line bg-white shadow-chunk-lg sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[380px]">
             <header className="flex items-center gap-1 border-b border-line px-4 py-2.5">
               <h2 className="flex-1 font-display text-lg font-bold">{admin ? "Trợ lý quản trị" : "Trợ giúp"}</h2>
+              {!admin && <button type="button" onClick={() => act({ act: "feedback" })} className="rounded-md px-2 py-1.5 text-sm font-semibold text-accent hover:bg-cream">Góp ý</button>}
               <button type="button" onClick={() => { setLog([hello]); setWait(""); last.current = null; }} disabled={log.length < 2} className="rounded-md p-2 text-ink-soft hover:bg-cream hover:text-ink disabled:opacity-35" aria-label="Hỏi lại từ đầu" title="Hỏi lại từ đầu"><RotateCcw size={16} /></button>
               <button type="button" onClick={close} className="rounded-md p-2 text-ink-soft hover:bg-cream hover:text-ink" aria-label="Đóng trợ giúp"><X size={18} /></button>
             </header>

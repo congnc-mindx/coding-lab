@@ -3,6 +3,8 @@
 export const LINK_KEYS = ["slidesUrl", "productUrl", "resourceUrl"];
 // Trang hướng dẫn làm slides trong web, dùng chung cho mọi môn có thuyết trình.
 export const GUIDE_PATH = "/huong-dan-slides";
+// Mở trang hướng dẫn ngay tại phần slides mẫu của học sinh.
+export const SAMPLES_PATH = `${GUIDE_PATH}?muc=mau`;
 export const presetKey = (c) => (c?.subjectCode || String(c?.code || "").toUpperCase().match(/^[A-Z]+/)?.[0] || "").toUpperCase();
 export function withPreset(cls, presets) {
   const p = presets?.[presetKey(cls)] || {};
@@ -43,3 +45,17 @@ export const DEFAULT_OUTCOMES = {
 };
 export const defaultOutcomes = (code) => [...(DEFAULT_OUTCOMES[code] || ["Sản phẩm hoàn chỉnh, chạy được, đúng chủ đề đã chọn", "Dùng được các kiến thức chính của khoá học"]), ...COMMON].join("\n");
 export const outcomesOf = (cls, presets) => (presets?.[presetKey(cls)]?.outcomes || "").trim() || defaultOutcomes(presetKey(cls));
+
+// Tiêu chí lưu thành một đoạn chữ, chia hai phần bằng dòng tiêu đề này. Đoạn lưu từ trước chưa có dòng tiêu đề
+// thì dòng nào mở đầu bằng "Slides", "Các trang còn lại" hoặc "Thuyết trình" được xếp vào phần slides.
+const SLIDES_HEAD = "Slides và thuyết trình:";
+const bare = (x) => x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim();
+export function splitOutcomes(text = "") {
+  const lines = text.split("\n");
+  const at = lines.findIndex((x) => x.trim() === SLIDES_HEAD);
+  if (at >= 0) return { product: lines.slice(0, at).join("\n"), slides: lines.slice(at + 1).join("\n") };
+  const isSlides = (x) => /^(slides?|các trang còn lại|thuyết trình)(?=[\s:]|$)/i.test(bare(x));
+  return { product: lines.filter((x) => !isSlides(x)).join("\n"), slides: lines.filter(isSlides).join("\n") };
+}
+export const joinOutcomes = ({ product, slides }) => (product.trim() || slides.trim() ? `${product}\n${SLIDES_HEAD}\n${slides}` : "");
+export const outcomeLines = (text) => text.split("\n").map(bare).filter(Boolean);

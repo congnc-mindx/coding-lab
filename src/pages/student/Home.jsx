@@ -10,7 +10,7 @@ import Reveal from "../../components/Reveal";
 import Spinner from "../../components/Spinner";
 import { GroupEmoji } from "../../components/Badges";
 import Tilt from "../../components/Tilt";
-import { JourneySection, ResourcesSection, SectionTitle, TrialSection } from "./HomeSections";
+import { JourneySection, ResourcesSection, SectionTitle, SlidesSection, TrialSection } from "./HomeSections";
 
 /* ------------------------------- Đầu trang ------------------------------- */
 
@@ -162,9 +162,11 @@ function FaqSection({ faq, n }) {
 export { SectionTitle };
 export function HomeView({ site, classes, resources, loading, preview }) {
   const visible = site.sections.filter((s) => s.visible);
-  const num = (id) => String(visible.findIndex((s) => s.id === id) + 1).padStart(2, "0");
+  // Dải học thử không đánh số.
+  const num = (id) => String(visible.filter((s) => s.id !== "trial").findIndex((s) => s.id === id) + 1).padStart(2, "0");
   const render = {
-    trial: () => <TrialSection n={num("trial")} />,
+    trial: () => <TrialSection />,
+    slides: () => <SlidesSection n={num("slides")} samplesUrl={site.slides?.samplesUrl} />,
     journey: () => <JourneySection n={num("journey")} />,
     resources: () => <ResourcesSection n={num("resources")} />,
     selfstudy: () => <SelfStudySection data={site.selfStudy} n={num("selfstudy")} />,

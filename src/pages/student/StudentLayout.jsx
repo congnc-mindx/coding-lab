@@ -5,54 +5,18 @@ import { AnimatePresence, motion, useScroll } from "motion/react";
 import { SiteContext } from "../../hooks/useSite";
 import { api } from "../../lib/store";
 import { DEFAULT_SITE } from "../../lib/defaults";
-import { INTENTS } from "../../lib/constants";
 import { isPreview, stopPreview } from "../../lib/preview";
 import { scrollToId, scrollToTop, useSmoothScroll } from "../../components/SmoothScroll";
 import Logo from "../../components/Logo";
 import ThemeToggle from "../../components/ThemeToggle";
-import ClassCodeForm from "../../components/ClassCodeForm";
 import { toast } from "../../components/Toaster";
+import FeedbackModal from "../../components/FeedbackModal";
 import GuideBot from "../../components/GuideBot";
 import { setBaseTitle } from "../../hooks/useTitle";
-import { Modal } from "../../components/ui";
+import { openFeedback } from "../../lib/feedback";
 import { hiddenOn } from "../../lib/guide";
-
-// Lần đầu vào trang: hỏi mục đích để đưa thẳng tới đúng chỗ.
-function IntentModal() {
-  const { pathname } = useLocation();
-  const nav = useNavigate();
-  const [open, setOpen] = useState(() => { try { return pathname === "/" && !localStorage.getItem("lm-intent") && !isPreview(); } catch { return false; } });
-  const [step, setStep] = useState("ask");
-  // Mỗi máy chỉ ghi 1 lần lựa chọn để thống kê trong trang quản trị.
-  const log = (v) => { try { if (localStorage.getItem("lm-intent-log")) return; localStorage.setItem("lm-intent-log", v); } catch { return; } api.logEvent("intent", "", v).catch(() => {}); };
-  const close = (v) => { log(v); try { localStorage.setItem("lm-intent", v); } catch { /* ẩn danh */ } setOpen(false); };
-  const opts = [
-    { id: "class", t: "Vào lớp của mình", d: "Làm bài kiểm tra, xem sách bài học của lớp", act: () => { log("class"); setStep("code"); } },
-    { id: "trial", t: "Làm bài học thử", d: "Chọn môn, chọn mức đề rồi làm bài, có điểm ngay", act: () => { close("trial"); nav("/hoc-thu"); } },
-    { id: "lib", t: "Tìm tài liệu", d: "Sách bài học, sản phẩm tham khảo theo môn", act: () => { close("lib"); nav("/tai-lieu"); } },
-    { id: "look", t: "Xem quanh trang", d: "Tự do khám phá", act: () => close("look") },
-  ];
-  return (
-    <Modal open={open} width="max-w-md" onClose={() => close(step === "code" ? "class" : "skip")} kicker="Chào bạn" title={step === "code" ? "Nhập mã lớp" : "Bạn vào CodingLab để làm gì?"}>
-      {step === "ask" ? (
-        <div className="grid gap-2">
-          {opts.map((o) => (
-            <button key={o.id} type="button" onClick={o.act} style={{ borderLeftColor: INTENTS.find((x) => x.id === o.id)?.color }} className="flex items-center gap-3 rounded-lg border border-l-4 border-line bg-white px-4 py-3 text-left transition hover:border-ink">
-              <span className="min-w-0 flex-1"><span className="block font-semibold">{o.t}</span><span className="block truncate text-sm text-ink-soft">{o.d}</span></span>
-              <span className="text-ink-soft">→</span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div>
-          <p className="mb-3 text-sm text-ink-soft">Mã lớp được gửi trong nhóm lớp, ví dụ PTB17.</p>
-          <ClassCodeForm autoFocus showRecent onDone={() => close("class")} />
-          <button type="button" onClick={() => setStep("ask")} className="mt-3 text-sm font-semibold text-ink-soft hover:text-ink">← Quay lại</button>
-        </div>
-      )}
-    </Modal>
-  );
-}
+import { GUIDE_PATH, SAMPLES_PATH } from "../../lib/presets";
+import { isUrl } from "../../lib/text";
 
 function Nav({ brand }) {
   const [scrolled, setScrolled] = useState(false);
@@ -87,7 +51,7 @@ function Nav({ brand }) {
             <button key={id} onClick={() => go(id)} className="hidden rounded-md px-3 py-2 text-sm font-medium text-ink-soft transition hover:text-ink lg:block">{label}</button>
           ))}
           {route("/tai-lieu", "Tài nguyên")}
-          {route("/hoc-thu", "Học thử")}
+          {route(GUIDE_PATH, "Làm slides")}
           <ThemeToggle className="ml-1 !py-2.5 max-sm:hidden" />
           <button onClick={enter} className="btn btn-primary ml-2 py-2 text-sm">Vào lớp</button>
           <button onClick={() => setMenu((m) => !m)} className="ml-1 grid h-10 w-10 place-items-center rounded-lg border border-line bg-white lg:hidden" aria-label="Menu" aria-expanded={menu}>{menu ? <X size={18} /> : <Menu size={18} />}</button>
@@ -95,7 +59,7 @@ function Nav({ brand }) {
       </nav>
       {menu && (
         <div className="border-t border-line bg-paper px-5 pb-4 pt-2 lg:hidden" onClick={() => setMenu(false)}>
-          {[["/", "Trang chủ"], ["/hoc-thu", "Học thử"], ["/tai-lieu", "Tài nguyên môn học"], ["/hoc-thu/danh-gia", "Phiếu đánh giá trải nghiệm"]].map(([to, label]) => (
+          {[["/", "Trang chủ"], ["/tai-lieu", "Tài nguyên môn học"], [GUIDE_PATH, "Làm slides"], ["/hoc-thu", "Học thử"]].map(([to, label]) => (
             <Link key={to} to={to} className={`block rounded-lg px-3 py-3 font-semibold ${pathname === to ? "bg-white text-ink" : "text-ink-soft"}`}>{label}</Link>
           ))}
           {links.map(([id, label]) => <button key={id} onClick={() => go(id)} className="block w-full rounded-lg px-3 py-3 text-left font-semibold text-ink-soft">{label}</button>)}
@@ -138,6 +102,8 @@ function Footer({ site }) {
   const go = (id) => { if (pathname !== "/") { nav("/"); setTimeout(() => scrollToId(id), 80); } else scrollToId(id); };
   const explore = [
     ["Tài nguyên môn học", () => nav("/tai-lieu")],
+    ["Hướng dẫn làm slides", () => nav(GUIDE_PATH)],
+    ...(isUrl(site.slides?.samplesUrl) ? [["Slides mẫu của học sinh", () => nav(SAMPLES_PATH)]] : []),
     ["Lộ trình checkpoint", () => go("journey")],
     ["Làm bài học thử", () => nav("/hoc-thu")],
     ["Phiếu đánh giá trải nghiệm", () => nav("/hoc-thu/danh-gia")],
@@ -178,6 +144,7 @@ function Footer({ site }) {
             <li key={l.url}><a href={l.url} target={l.url.startsWith("mailto:") ? undefined : "_blank"} rel="noreferrer" className={item}><span className="truncate">{l.label}</span><ArrowUpRight size={13} className="shrink-0 opacity-0 transition group-hover:opacity-100" /></a></li>
           ))}
           <li><button type="button" onClick={() => document.getElementById("class-code") ? document.getElementById("class-code").focus() : nav("/")} className={`${item} text-left`}>Vào lớp bằng mã lớp</button></li>
+          {!hiddenOn(pathname) && <li><button type="button" onClick={openFeedback} className={`${item} text-left`}>Góp ý về trang web</button></li>}
         </Col>
       </div>
       <div className="relative border-t border-line">
@@ -232,11 +199,11 @@ export default function StudentLayout() {
       <div className="relative min-h-screen overflow-x-clip">
         <Nav brand={ctx.site.brand} />
         <main>{outlet}</main>
-        <IntentModal />
         <Footer site={ctx.site} />
       </div>
       <BackToTop />
       <GuideBot bottom={cornerBottom(pathname)} />
+      <FeedbackModal />
     </SiteContext.Provider>
   );
 }

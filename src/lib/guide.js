@@ -75,19 +75,20 @@ const ADMIN_HINTS = {
   "bai-nop": ["a-grade", "a-redo", "a-book", "a-complain"],
   "so-diem": ["a-book", "a-grade"],
   "khieu-nai": ["a-complain", "a-grade"],
+  "gop-y": ["a-feedback", "a-complain"],
   "tin-nhan": ["a-message", "a-date"],
   de: ["a-exam", "a-assign"],
   mau: ["a-links", "a-final"],
-  "giao-dien": ["a-site", "a-preview"],
+  "giao-dien": ["a-site", "a-samples", "a-preview"],
 };
 // Câu gợi ý theo trang đang xem.
 export function suggestionsFor(path) {
   if (/^\/admin/.test(path)) return ADMIN_HINTS[path.split("/")[2] || ""] || ADMIN_HINTS[""];
-  if (/^\/lop\//.test(path)) return ["exam", "when", "next", "slides", "score"];
+  if (/^\/lop\//.test(path)) return ["exam", "when", "next", "slides", "samples", "score"];
   if (/^\/hoc-thu/.test(path)) return ["trial", "submit", "answer", "complain"];
   if (/^\/tai-lieu/.test(path)) return ["docs", "install", "enter"];
-  if (/^\/huong-dan-slides/.test(path)) return ["slides", "present"];
-  return ["enter", "exam", "when", "docs", "trial"];
+  if (/^\/huong-dan-slides/.test(path)) return ["samples", "slides", "present"];
+  return ["enter", "exam", "when", "docs", "present", "samples"];
 }
 
 // Trang đang làm bài: không hiện trợ giúp, để không che đề và không thành chỗ hỏi bài.

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Reorder, useDragControls } from "motion/react";
-import { Eye, EyeOff, GripVertical, Laptop, Megaphone, MessageCircleQuestion, Plus, RotateCcw, Rows3, Smartphone, Sparkles, Trash2, Type, UploadCloud, FolderOpen } from "lucide-react";
+import { Eye, EyeOff, GripVertical, Laptop, Megaphone, MessageCircleQuestion, Plus, Presentation, RotateCcw, Rows3, Smartphone, Sparkles, Trash2, Type, UploadCloud, FolderOpen } from "lucide-react";
 import useAsync from "../../hooks/useAsync";
 import { api } from "../../lib/store";
 import { SECTION_META } from "../../lib/defaults";
@@ -18,6 +18,7 @@ const TABS = [
   ["hero", "Đầu trang", Type],
   ["notice", "Thông báo", Megaphone],
   ["layout", "Bố cục", Rows3],
+  ["slides", "Slides mẫu", Presentation],
   ["self", "Góc tự học", Sparkles],
   ["faq", "Hỏi đáp", MessageCircleQuestion],
   ["res", "Tài nguyên môn", FolderOpen],
@@ -159,6 +160,10 @@ export default function BuilderAdmin() {
                   </SortRow>
                 ))}
               </Reorder.Group>
+            </>}
+            {tab === "slides" && <>
+              <Field label="Link thư mục slides mẫu"><input className={`field ${site.slides.samplesUrl && !isUrl(site.slides.samplesUrl) ? "!border-coral" : ""}`} value={site.slides.samplesUrl} onChange={(e) => setIn("slides", "samplesUrl", e.target.value.trim())} placeholder="https://drive.google.com/drive/folders/..." /></Field>
+              <p className="text-sm text-ink-soft">Dùng chung cho mọi môn. Thêm hoặc xoá file ngay trong thư mục Drive, web tự cập nhật. Thư mục cần chia sẻ ở mức Bất kỳ ai có đường liên kết, quyền Người xem. Để trống thì web ẩn phần slides mẫu.</p>
             </>}
             {tab === "self" && <>
               <Field label="Tiêu đề mục"><input className="field" value={site.selfStudy.title} onChange={(e) => setIn("selfStudy", "title", e.target.value)} /></Field>

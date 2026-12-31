@@ -1,5 +1,6 @@
 export const SECTION_META = {
   journey: { label: "Lộ trình checkpoint" },
+  slides: { label: "Slides thuyết trình" },
   resources: { label: "Tài nguyên môn học" },
   selfstudy: { label: "Tự học thêm" },
   faq: { label: "Hỏi nhanh – đáp gọn" },
@@ -16,15 +17,18 @@ export const DEFAULT_SITE = {
   heroTitle: "Đề kiểm tra và tài liệu của từng lớp",
   heroSubtitle: "Đề checkpoint, sách bài học và tài nguyên của từng lớp. Gõ mã lớp để vào xem.",
   announcement: { enabled: true, text: "Đề checkpoint chỉ mở trong buổi kiểm tra.", tone: "sun" },
-  // Thứ tự mục trang chủ: tài nguyên ngay dưới ô tìm lớp, rồi lộ trình, học thử (thanh trượt).
-  layoutVersion: 2,
+  // Thứ tự mục trang chủ: phần học sinh trong lớp hay dùng nằm trên, học thử (cho bạn chưa có lớp) nằm gần cuối.
+  layoutVersion: 3,
   sections: [
     { id: "resources", visible: true },
+    { id: "slides", visible: true },
     { id: "journey", visible: true },
-    { id: "trial", visible: true },
     { id: "selfstudy", visible: true },
+    { id: "trial", visible: true },
     { id: "faq", visible: true },
   ],
+  // Thư mục Drive chứa slides mẫu của học sinh. Để trống thì các nút Slides mẫu tự ẩn.
+  slides: { samplesUrl: "https://drive.google.com/drive/folders/1RryL2G2Oxp3MN6UMpCzbNo0QVVgS5uoA?usp=sharing" },
   selfStudy: {
     title: "Tự học thêm",
     subtitle: "Các trang tiếng Việt để ôn bài và luyện thêm.",
@@ -68,6 +72,7 @@ export function mergeSite(saved) {
   s.announcement = { ...DEFAULT_SITE.announcement, ...(fresh?.announcement || {}) };
   if (s.announcement.text === "Đề checkpoint chỉ mở trong buổi kiểm tra. Tự làm bài, sai thì sửa — cách làm cũng được tính điểm.") s.announcement.text = DEFAULT_SITE.announcement.text;
   s.selfStudy = { ...DEFAULT_SITE.selfStudy, ...(fresh?.selfStudy || {}) };
+  s.slides = { ...DEFAULT_SITE.slides, ...(fresh?.slides || {}) };
   s.maker = { ...DEFAULT_SITE.maker, ...(fresh?.maker || {}) };
   const known = new Set((s.sections || []).map((x) => x.id));
   // Mục mới được chèn vào đúng vị trí mặc định, giữ nguyên thứ tự đã sắp.
